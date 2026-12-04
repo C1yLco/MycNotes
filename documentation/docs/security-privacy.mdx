@@ -29,6 +29,14 @@ By default, enabling the app lock protects the user interface with authenticatio
 Optionally, you can enable **Encrypt Database via Biometric** (powered by SQLCipher). Please note that database encryption is an **optional EXPERIMENTAL feature** and should be used with caution, as it is not yet fully stable. It is particularly useful if you store your data in a public folder, but you should always maintain regular backups of your notes when using this feature.
 :::
 
+### Database recovery
+
+Turning database encryption on or off checkpoints the database and verifies the converted copy, including its table row counts, before replacing the active file. If the app stops during conversion, the next launch resolves the unfinished change.
+
+If MycNotes cannot open the database, for example after loss of its Android Keystore key, it keeps the original files for recovery. You can retry, restore the latest automatic backup from the configured folder, or export the raw database and any SQLite journal files as a ZIP. Keep that ZIP private. An encrypted database in the ZIP still requires its original key.
+
+Restoring from the recovery dialog replaces the active database with the backup and keeps a private copy of the previous files. Notes reflect the backup date. The restored database is plaintext and app lock is off. A password-protected backup requires its backup password.
+
 ## Backup Encryption (Password Protection)
 
 You can set a password to encrypt your exported backup files:

@@ -110,7 +110,11 @@ fun getInitializedCipherForDecryption(
     iv: ByteArray,
 ): Cipher {
     val cipher = getCipher()
-    val secretKey = getOrCreateSecretKey(keyName)
+    val keyStore = KeyStore.getInstance(ANDROID_KEYSTORE).apply { load(null) }
+    val secretKey =
+        requireNotNull(keyStore.getKey(keyName, null) as? SecretKey) {
+            "Database key is missing from Android Keystore"
+        }
     cipher.init(Cipher.DECRYPT_MODE, secretKey, IvParameterSpec(iv))
     return cipher
 }

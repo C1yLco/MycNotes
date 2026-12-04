@@ -16,6 +16,7 @@ import androidx.lifecycle.lifecycleScope
 import androidx.viewbinding.ViewBinding
 import com.philkes.notallyx.NotallyXApplication
 import com.philkes.notallyx.R
+import com.philkes.notallyx.data.NotallyDatabase
 import com.philkes.notallyx.presentation.setupProgressDialog
 import com.philkes.notallyx.presentation.viewmodel.preference.NotallyXPreferences
 import com.philkes.notallyx.presentation.viewmodel.preference.Theme
@@ -111,32 +112,77 @@ abstract class LockedActivity<T : ViewBinding> : AppCompatActivity() {
         EXCEPTION_HANDLER_MUTEX_LAST_TIMESTAMP?.let { it.secondsBetween(time) < 20 } ?: false
 
     override fun onResume() {
-        if (preferences.isLockEnabled) {
-            if (hasToAuthenticateWithBiometric()) {
-                hide()
-                showLockScreen()
-            } else {
-                show()
+        super.onResume()
+        if (!::binding.isInitialized) return
+        if (NotallyDatabase.instance.value != null) {
+            updateLockScreen()
+        } else {
+            hide()
+            lifecycleScope.launch {
+                val ready =
+                    withContext(Dispatchers.IO) { NotallyDatabase.openDatabase(application) }
+                if (isFinishing || isDestroyed) return@launch
+                if (!ready) {
+                    openDatabaseRecovery()
+                } else if (
+                    lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)
+                ) {
+                    updateLockScreen()
+                }
             }
         }
-        super.onResume()
+    }
+
+    private fun updateLockScreen() {
+        if (preferences.isLockEnabled && hasToAuthenticateWithBiometric()) {
+            hide()
+            showLockScreen()
+        } else {
+            show()
+        }
     }
 
     override fun onPause() {
         super.onPause()
-        if (preferences.isLockEnabled && notallyXApplication.locked.value) {
+        if (
+            ::binding.isInitialized && preferences.isLockEnabled && notallyXApplication.locked.value
+        ) {
             hide()
         }
     }
 
     open fun showLockScreen() {
-        AuthenticatorProvider.instance.authenticate(
-            this,
-            preferences.iv.value,
-            isForDecrypt = true,
-            onSuccess = { unlock() },
-            onError = { finish() },
+        try {
+            AuthenticatorProvider.instance.authenticate(
+                this,
+                preferences.iv.value,
+                isForDecrypt = true,
+                onSuccess = { unlock() },
+                onError = { finish() },
+            )
+        } catch (e: Exception) {
+            lifecycleScope.launch {
+                val failed =
+                    withContext(Dispatchers.IO) {
+                        if (!preferences.biometricLockEncryptsDb.value) return@withContext false
+                        NotallyDatabase.withStartupBlocked {
+                            NotallyDatabase.clearInstance()
+                            !NotallyDatabase.openDatabase(application, retry = true)
+                        }
+                    }
+                if (failed) openDatabaseRecovery() else finish()
+            }
+        }
+    }
+
+    private fun openDatabaseRecovery() {
+        if (isFinishing || isDestroyed) return
+        startActivity(
+            Intent(this, DatabaseRecoveryActivity::class.java).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+            }
         )
+        finish()
     }
 
     private fun unlock() {

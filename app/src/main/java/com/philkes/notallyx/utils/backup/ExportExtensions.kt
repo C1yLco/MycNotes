@@ -68,10 +68,10 @@ import com.philkes.notallyx.utils.getLogFileUri
 import com.philkes.notallyx.utils.keepOnlyNewest
 import com.philkes.notallyx.utils.listZipFiles
 import com.philkes.notallyx.utils.log
-import com.philkes.notallyx.utils.sha256Hash
 import com.philkes.notallyx.utils.resolveAttachmentFile
 import com.philkes.notallyx.utils.security.decryptDatabase
 import com.philkes.notallyx.utils.security.getInitializedCipherForDecryption
+import com.philkes.notallyx.utils.sha256Hash
 import com.philkes.notallyx.utils.verify
 import com.philkes.notallyx.utils.wrapWithChooser
 import java.io.File
@@ -763,11 +763,15 @@ suspend fun ContextWrapper.copyDatabase(
                 "IV cannot be null when decrypting database for backup export"
             }
         val cipher = getInitializedCipherForDecryption(iv = initializationVector)
-        val passphrase = cipher.doFinal(preferences.databaseEncryptionKey.value)
         val decryptedFile =
             withContext(Dispatchers.IO) { createTempFile(DATABASE_NAME, suffix, cacheDir) }
-        decryptDatabase(this, passphrase, databaseFile, decryptedFile)
-        Pair(database, decryptedFile)
+        val passphrase = cipher.doFinal(preferences.databaseEncryptionKey.value)
+        try {
+            decryptDatabase(this, passphrase, databaseFile, decryptedFile)
+            Pair(database, decryptedFile)
+        } finally {
+            passphrase.fill(0)
+        }
     } else {
         val dbFile = withContext(Dispatchers.IO) { createTempFile(DATABASE_NAME, suffix, cacheDir) }
         databaseFile.copyToLarge(dbFile, overwrite = true)
