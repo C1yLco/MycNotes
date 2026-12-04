@@ -752,32 +752,44 @@ suspend fun ContextWrapper.exportAsZip(
 suspend fun ContextWrapper.copyDatabase(
     decrypt: Boolean = true,
     suffix: String = "",
-): Pair<NotallyDatabase, File> {
-    val database = NotallyDatabase.getDatabase(this@copyDatabase).value
-    database!!.checkpoint()
-    val preferences = NotallyXPreferences.getInstance(this)
-    val databaseFile = NotallyDatabase.getCurrentDatabaseFile(this)
-    return if (decrypt && preferences.biometricLockEncryptsDb.value && preferences.isLockEnabled) {
-        val initializationVector =
-            requireNotNull(preferences.iv.value) {
-                "IV cannot be null when decrypting database for backup export"
+): Pair<NotallyDatabase, File> =
+    withContext(Dispatchers.IO) {
+        NotallyDatabase.withStartupBlocked {
+            val database =
+                checkNotNull(NotallyDatabase.getDatabase(this@copyDatabase).value) {
+                    "Database is unavailable for backup"
+                }
+            database.checkpointForReplacement()
+            val preferences = NotallyXPreferences.getInstance(this@copyDatabase)
+            val source = NotallyDatabase.getCurrentDatabaseFile(this@copyDatabase)
+            val copy = createTempFile(DATABASE_NAME, suffix, cacheDir)
+            try {
+                if (
+                    decrypt &&
+                        preferences.biometricLockEncryptsDb.value &&
+                        preferences.isLockEnabled
+                ) {
+                    val iv =
+                        requireNotNull(preferences.iv.value) {
+                            "Missing database key IV for backup"
+                        }
+                    val cipher = getInitializedCipherForDecryption(iv = iv)
+                    val passphrase = cipher.doFinal(preferences.databaseEncryptionKey.value)
+                    try {
+                        decryptDatabase(this@copyDatabase, passphrase, source, copy)
+                    } finally {
+                        passphrase.fill(0)
+                    }
+                } else {
+                    source.copyToLarge(copy, overwrite = true)
+                }
+                Pair(database, copy)
+            } catch (e: Exception) {
+                copy.delete()
+                throw e
             }
-        val cipher = getInitializedCipherForDecryption(iv = initializationVector)
-        val decryptedFile =
-            withContext(Dispatchers.IO) { createTempFile(DATABASE_NAME, suffix, cacheDir) }
-        val passphrase = cipher.doFinal(preferences.databaseEncryptionKey.value)
-        try {
-            decryptDatabase(this, passphrase, databaseFile, decryptedFile)
-            Pair(database, decryptedFile)
-        } finally {
-            passphrase.fill(0)
         }
-    } else {
-        val dbFile = withContext(Dispatchers.IO) { createTempFile(DATABASE_NAME, suffix, cacheDir) }
-        databaseFile.copyToLarge(dbFile, overwrite = true)
-        Pair(database, dbFile)
     }
-}
 
 private fun List<String>.toFileAttachments(): Sequence<FileAttachment> {
     return asSequence().flatMap { string -> Converters.jsonToFiles(string) }
