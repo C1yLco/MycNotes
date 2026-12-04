@@ -1,9 +1,12 @@
 package com.philkes.notallyx.presentation.activity.main
 
+import android.content.DialogInterface
 import android.content.Intent
 import android.os.SystemClock
 import android.view.View
+import android.view.ViewGroup
 import androidx.annotation.IdRes
+import androidx.appcompat.app.AlertDialog
 import androidx.core.view.GravityCompat
 import androidx.core.widget.NestedScrollView
 import androidx.drawerlayout.widget.DrawerLayout
@@ -27,6 +30,7 @@ import com.github.takahirom.roborazzi.RobolectricDeviceQualifiers
 import com.github.takahirom.roborazzi.RoborazziOptions
 import com.github.takahirom.roborazzi.RoborazziRule
 import com.github.takahirom.roborazzi.captureRoboImage
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.philkes.notallyx.R
 import com.philkes.notallyx.data.ShadowContextImplMedia
 import com.philkes.notallyx.data.imports.google.GoogleKeepImporterTest.Companion.createBaseNote
@@ -53,6 +57,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
 import org.junit.After
+import org.junit.Assert.assertEquals
 import org.junit.BeforeClass
 import org.junit.Rule
 import org.junit.Test
@@ -133,6 +138,37 @@ class ScreenshotTests {
                 .captureRoboImage(
                     "${ScreenshotTests::class.java.simpleName}/editNote/01_title_and_body.png"
                 )
+        }
+    }
+
+    @Test
+    fun alertActionsUseFullWidth() {
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            lateinit var dialog: AlertDialog
+            scenario.onActivity { activity ->
+                dialog =
+                    MaterialAlertDialogBuilder(activity)
+                        .setTitle(R.string.appearance)
+                        .setMessage(R.string.theme)
+                        .setPositiveButton(R.string.save, null)
+                        .setNegativeButton(R.string.cancel, null)
+                        .show()
+                val actions = listOf(DialogInterface.BUTTON_POSITIVE, DialogInterface.BUTTON_NEGATIVE)
+                for (which in actions) {
+                    assertEquals(
+                        ViewGroup.LayoutParams.MATCH_PARENT,
+                        dialog.getButton(which).layoutParams.width,
+                    )
+                }
+            }
+
+            try {
+                onView(isRoot())
+                    .inRoot(isDialog())
+                    .captureRoboImage("${ScreenshotTests::class.java.simpleName}/design/alert.png")
+            } finally {
+                scenario.onActivity { dialog.dismiss() }
+            }
         }
     }
 

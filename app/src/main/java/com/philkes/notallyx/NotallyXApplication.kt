@@ -14,7 +14,6 @@ import androidx.work.PeriodicWorkRequest
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import cat.ereza.customactivityoncrash.config.CaocConfig
-import com.google.android.material.color.DynamicColors
 import com.philkes.notallyx.NotallyXApplication.Companion.AUTO_REMOVE_DELETED_NOTES
 import com.philkes.notallyx.NotallyXApplication.Companion.TAG
 import com.philkes.notallyx.data.NotallyDatabase
@@ -78,13 +77,7 @@ class NotallyXApplication : Application(), Application.ActivityLifecycleCallback
         CaocConfig.Builder.create().customCrashDataCollector(PidCrashDataCollector()).apply()
         registerActivityLifecycleCallbacks(this)
         preferences = NotallyXPreferences.getInstance(this)
-        if (preferences.useDynamicColors.value) {
-            if (DynamicColors.isDynamicColorAvailable()) {
-                DynamicColors.applyToActivitiesIfAvailable(this)
-            }
-        } else {
-            setTheme(R.style.AppTheme)
-        }
+        setTheme(R.style.AppTheme)
         if (isTestRunner()) return
         restorePinnedNotifications()
 

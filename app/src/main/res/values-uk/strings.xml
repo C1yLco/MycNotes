@@ -405,7 +405,6 @@
     <string name="text_size_overview">Розмір тексту (огляд)</string>
     <string name="text_size_preview">Зразок розміру тексту</string>
     <string name="theme">Тема</string>
-    <string name="theme_use_dynamic_colors">Використовувати кольори системних шпалер</string>
     <string name="time">Час</string>
     <string name="time_24h">24-годинний</string>
     <string name="time_am_pm">12-годинний</string>

@@ -49,8 +49,8 @@
             android:layout_width="match_parent"
             android:layout_height="180dp"
             android:layout_marginTop="12dp"
-            app:cardBackgroundColor="?attr/colorSurfaceContainerHigh"
-            app:cardCornerRadius="12dp"
+            app:cardBackgroundColor="@color/design_card"
+            app:cardCornerRadius="@dimen/design_group_radius"
             app:cardElevation="0dp"
             app:strokeWidth="0dp">
 
@@ -138,7 +138,7 @@
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/RestartButton"
-                style="@style/Widget.Material3.Button"
+                style="@style/Design.Button"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:text="@string/restart_app"
@@ -147,7 +147,7 @@
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/ReportButton"
-                style="@style/Widget.Material3.Button.OutlinedButton"
+                style="@style/Design.ButtonOutline"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="8dp"
@@ -158,7 +158,7 @@
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/ExportBackupButton"
-                style="@style/Widget.Material3.Button.TextButton"
+                style="@style/Design.ButtonText"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="4dp"
@@ -169,7 +169,7 @@
             <!-- Auxiliary Action Link -->
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/ViewLogsButton"
-                style="@style/Widget.Material3.Button.TextButton"
+                style="@style/Design.ButtonText"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="4dp"

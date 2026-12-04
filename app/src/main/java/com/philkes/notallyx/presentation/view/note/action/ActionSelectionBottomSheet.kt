@@ -98,7 +98,7 @@ class ActionSelectionBottomSheet(
                             }
                     TextViewCompat.setTextAppearance(
                         this,
-                        com.google.android.material.R.style.TextAppearance_Material3_TitleMedium,
+                        com.philkes.notallyx.R.style.DesignText_Title,
                     )
                     context?.let { ctx ->
                         setTextColor(ctx.getColorFromAttr(androidx.appcompat.R.attr.colorPrimary))
@@ -106,7 +106,7 @@ class ActionSelectionBottomSheet(
                 }
             titleContainer.addView(titleView)
 
-            layout.addView(titleContainer, 0)
+            layout.addView(titleContainer, 1)
         }
         return view
     }

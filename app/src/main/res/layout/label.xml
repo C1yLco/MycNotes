@@ -2,9 +2,10 @@
 <TextView xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="wrap_content"
     android:layout_height="wrap_content"
+    android:background="@drawable/design_filter_tray"
     android:includeFontPadding="false"
     android:paddingHorizontal="12dp"
     android:paddingVertical="6dp"
     android:textIsSelectable="false"
-    android:textAppearance="?attr/textAppearanceBodyMedium"
+    android:textAppearance="@style/DesignText.Small"
     android:textColor="?attr/colorControlNormal" />

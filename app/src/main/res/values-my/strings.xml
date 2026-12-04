@@ -393,7 +393,6 @@
     <string name="text_size_overview">စာသားအရွယ်အစား (ခြုံငုံသုံးသပ်ချက်)</string>
     <string name="text_size_preview">လိုရမ် အစ်စပမ် ဒိုလော ရစ်</string>
     <string name="theme">နောက်ခံပုံစံ</string>
-    <string name="theme_use_dynamic_colors">စနစ်၏ နောက်ခံပုံအရောင်များကို အသုံးပြုပါ။</string>
     <string name="time">အချိန်</string>
     <string name="time_24h">၂၄ နာရီ</string>
     <string name="time_am_pm">မနက်/ည</string>

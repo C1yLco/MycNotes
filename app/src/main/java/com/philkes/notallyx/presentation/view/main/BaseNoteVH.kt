@@ -5,6 +5,7 @@ import android.view.View.GONE
 import android.view.View.VISIBLE
 import android.widget.LinearLayout
 import android.widget.TextView
+import androidx.core.graphics.ColorUtils
 import androidx.core.view.children
 import androidx.core.view.isVisible
 import androidx.core.view.updateLayoutParams
@@ -96,17 +97,13 @@ class BaseNoteVH(
         }
     }
 
-    fun updateCheck(checked: Boolean, color: String) {
-        if (checked) {
-            binding.root.strokeWidth = 3.dp
-        } else {
-            binding.root.strokeWidth = if (color == BaseNote.COLOR_DEFAULT) 1.dp else 0
-        }
+    fun updateCheck(checked: Boolean) {
+        binding.root.strokeWidth = if (checked) 2.dp else 0
         binding.root.isChecked = checked
     }
 
     fun bind(baseNote: BaseNote, imageRoot: File?, checked: Boolean, sortBy: NotesSortBy) {
-        updateCheck(checked, baseNote.color)
+        updateCheck(checked)
 
         when (baseNote.type) {
             Type.NOTE -> bindNote(baseNote, searchKeyword)
@@ -300,7 +297,8 @@ class BaseNoteVH(
 
     private fun setColor(color: String) {
         binding.root.apply {
-            val colorInt = context.extractColor(color)
+            val surface = context.getColor(R.color.design_card)
+            val colorInt = ColorUtils.blendARGB(surface, context.extractColor(color), 0.22f)
             setCardBackgroundColor(colorInt)
             setControlsContrastColorForAllViews(colorInt)
         }

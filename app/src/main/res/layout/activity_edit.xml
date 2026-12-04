@@ -27,8 +27,12 @@
                     android:id="@+id/EnterSearchKeyword"
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
-                    android:background="@null"
+                    android:background="@drawable/design_filter_tray"
                     android:layout_weight="9"
+                    android:drawableStart="@drawable/search"
+                    android:drawablePadding="@dimen/design_gap"
+                    android:paddingStart="@dimen/design_gap"
+                    android:paddingEnd="@dimen/design_gap"
                     android:hint="@string/search"
                     android:inputType="textFilter"
                     android:paddingTop="10dp"
@@ -114,7 +118,7 @@
                     android:paddingTop="16dp"
                     android:paddingEnd="24dp"
                     android:paddingBottom="8dp"
-                    android:textAppearance="?attr/textAppearanceHeadline6" />
+                    android:textAppearance="@style/DesignText.LargeTitle" />
 
                 <androidx.constraintlayout.widget.ConstraintLayout
                     android:layout_width="match_parent"
@@ -266,6 +270,7 @@
         android:layout_height="wrap_content"
         android:layout_gravity="bottom"
         android:backgroundTint="?attr/colorSurface"
+        android:elevation="0dp"
         app:elevation="0dp"
         app:hideOnScroll="false">
         <androidx.constraintlayout.widget.ConstraintLayout

@@ -1,0 +1,340 @@
+<resources>
+    <style name="NavigationView" parent="Widget.MaterialComponents.NavigationView">
+        <item name="android:background">?android:attr/colorBackground</item>
+        <item name="android:elevation">0dp</item>
+        <item name="itemBackground">@drawable/design_drawer_row</item>
+        <item name="itemHorizontalPadding">@dimen/design_inset</item>
+        <item name="itemTextAppearance">@style/DesignText.Body</item>
+        <item name="itemVerticalPadding">6dp</item>
+        <item name="dividerInsetStart">@dimen/design_inset</item>
+        <item name="dividerInsetEnd">@dimen/design_inset</item>
+    </style>
+
+    <style name="FileChip" parent="Design.Chip">
+        <item name="ensureMinTouchTargetSize">false</item>
+        <item name="android:stateListAnimator">@null</item>
+        <item name="android:paddingBottom">16dp</item>
+        <item name="android:maxLines">1</item>
+        <item name="android:ellipsize">end</item>
+        <item name="android:textAppearance">?attr/textAppearanceBodySmall</item>
+        <item name="android:textColor">?attr/colorOnSurface</item>
+        <item name="chipIconSize">18dp</item>
+        <item name="chipIconTint">?attr/colorOnSurface</item>
+        <item name="chipStartPadding">4dp</item>
+        <item name="textStartPadding">2dp</item>
+        <item name="android:clickable">false</item>
+    </style>
+
+    <style name="FileChip.ListItem" parent="Widget.AppCompat.TextView">
+        <item name="android:textAppearance">@style/DesignText.Small</item>
+        <item name="android:paddingBottom">4dp</item>
+        <item name="android:drawablePadding">8dp</item>
+    </style>
+
+    <style name="TextView.Clickable" parent="Widget.AppCompat.TextView">
+        <item name="android:clickable">true</item>
+        <item name="android:focusable">true</item>
+    </style>
+
+
+    <style name="FilterChip" parent="Widget.MaterialComponents.Chip.Choice">
+        <item name="checkedIconVisible">false</item>
+        <item name="chipBackgroundColor">@color/design_segment</item>
+        <item name="chipStrokeWidth">0dp</item>
+        <item name="shapeAppearanceOverlay">@style/DesignShape.Label</item>
+        <item name="chipSurfaceColor">@android:color/transparent</item>
+        <item name="android:textColor">@color/design_segment_text</item>
+        <item name="android:textAppearance">@style/DesignText.Small</item>
+        <item name="android:stateListAnimator">@null</item>
+        <item name="chipMinHeight">40dp</item>
+        <item name="rippleColor">@color/design_highlight</item>
+        <item name="ensureMinTouchTargetSize">false</item>
+    </style>
+
+    <style name="Preference" parent="TextView.Clickable">
+        <item name="android:padding">@dimen/design_inset</item>
+        <item name="android:background">@drawable/design_group</item>
+        <item name="android:foreground">?attr/selectableItemBackground</item>
+        <item name="android:drawableEnd">@drawable/design_chevron</item>
+        <item name="android:drawablePadding">8dp</item>
+        <item name="android:textAppearance">?attr/textAppearanceBodyLarge</item>
+    </style>
+
+    <style name="PreferenceHeader" parent="Widget.AppCompat.TextView">
+        <item name="android:paddingEnd">16dp</item>
+        <item name="android:paddingTop">16dp</item>
+        <item name="android:paddingStart">16dp</item>
+        <item name="android:paddingBottom">8dp</item>
+        <item name="android:textColor">@color/design_secondary_text</item>
+        <item name="android:textAppearance">?attr/textAppearanceSubtitle2</item>
+    </style>
+
+    <style name="WidgetPreview.ListItem" parent="Widget.AppCompat.TextView">
+        <item name="android:drawablePadding">8dp</item>
+        <item name="android:drawableStart">@drawable/checkbox_outline_16</item>
+        <item name="android:textAppearance">@style/TextAppearance.MaterialComponents.Body2</item>
+    </style>
+
+    <style name="BottomSheetText" parent="DesignText.Body">
+        <item name="android:padding">8dp</item>
+        <item name="android:drawablePadding">16dp</item>
+        <item name="android:clickable">true</item>
+        <item name="android:layout_marginBottom">10dp</item>
+    </style>
+
+    <style name="ThemeOverlay.App.BottomSheetDialog" parent="ThemeOverlay.MaterialComponents.BottomSheetDialog">
+        <item name="bottomSheetStyle">@style/ModalBottomSheet</item>
+        <item name="android:windowIsFloating">false</item>
+    </style>
+
+    <style name="ModalBottomSheet" parent="Widget.MaterialComponents.BottomSheet.Modal">
+        <item name="shapeAppearance">@style/DesignShape.Sheet</item>
+        <item name="behavior_draggable">true</item>
+        <item name="shouldRemoveExpandedCorners">false</item>
+        <item name="backgroundTint">@color/design_card</item>
+        <item name="android:elevation">0dp</item>
+    </style>
+
+    <style name="FloatingActionButtonPrimary" parent="Widget.MaterialComponents.FloatingActionButton">
+        <item name="backgroundTint">@color/design_accent</item>
+        <item name="shapeAppearanceOverlay">@style/RoundedCorners</item>
+        <item name="elevation">0dp</item>
+        <item name="pressedTranslationZ">0dp</item>
+        <item name="hoveredFocusedTranslationZ">0dp</item>
+        <item name="tint">?attr/colorOnPrimary</item>
+    </style>
+
+    <style name="RoundedTextInput" parent="Design.TextInput">
+        <item name="boxBackgroundMode">filled</item>
+        <item name="boxBackgroundColor">@color/design_field</item>
+        <item name="boxStrokeWidth">0dp</item>
+        <item name="boxStrokeWidthFocused">0dp</item>
+        <item name="hintEnabled">false</item>
+        <item name="shapeAppearanceOverlay">@style/DesignShape.Field</item>
+    </style>
+
+    <style name="RoundedCorners">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSize">50%</item>
+    </style>
+
+    <style name="ReminderChip" parent="Design.Chip">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_marginStart">12dp</item>
+        <item name="android:visibility">gone</item>
+        <item name="android:clickable">true</item>
+        <item name="android:focusable">true</item>
+        <item name="android:textAppearance">?attr/textAppearanceLabelSmall</item>
+        <item name="chipMinTouchTargetSize">20dp</item>
+        <item name="chipIcon">@drawable/notifications</item>
+        <item name="chipIconSize">20dp</item>
+        <item name="textStartPadding">4dp</item>
+        <item name="textEndPadding">4dp</item>
+        <item name="closeIconVisible">false</item>
+        <item name="closeIcon">@drawable/repetition</item>
+        <item name="closeIconSize">16dp</item>
+    </style>
+    <style name="StepperButton" parent="@style/Design.ButtonText">
+        <item name="android:layout_width">36dp</item>
+        <item name="android:layout_height">36dp</item>
+    </style>
+    <style name="ShapeAppearance.Stepper.Left" parent="DesignShape.Field">
+        <item name="cornerSizeTopRight">0dp</item>
+        <item name="cornerSizeBottomRight">0dp</item>
+    </style>
+
+    <style name="ShapeAppearance.Stepper.Right" parent="DesignShape.Field">
+        <item name="cornerSizeTopLeft">0dp</item>
+        <item name="cornerSizeBottomLeft">0dp</item>
+    </style>
+
+    <style name="DesignText.Body" parent="TextAppearance.AppCompat.Body1">
+        <item name="android:fontFamily">sans-serif</item>
+        <item name="android:textSize">@dimen/design_body</item>
+    </style>
+
+    <style name="DesignText.Small" parent="DesignText.Body">
+        <item name="android:textSize">13sp</item>
+    </style>
+
+    <style name="DesignText.Title" parent="DesignText.Body">
+        <item name="android:textSize">19sp</item>
+        <item name="android:textStyle">bold</item>
+    </style>
+
+    <style name="DesignText.LargeTitle" parent="DesignText.Title">
+        <item name="android:textSize">@dimen/design_large_title</item>
+    </style>
+
+    <style name="DesignShape.Group" parent="">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSize">@dimen/design_group_radius</item>
+    </style>
+
+    <style name="DesignShape.Field" parent="DesignShape.Group">
+        <item name="cornerSize">@dimen/design_field_radius</item>
+    </style>
+
+    <style name="DesignShape.Label" parent="DesignShape.Group">
+        <item name="cornerSize">@dimen/design_small_radius</item>
+    </style>
+
+    <style name="DesignShape.Square" parent="DesignShape.Group">
+        <item name="cornerSize">0dp</item>
+    </style>
+
+    <style name="DesignShape.Dialog" parent="DesignShape.Group">
+        <item name="cornerSize">@dimen/design_dialog_radius</item>
+    </style>
+
+    <style name="DesignShape.Sheet" parent="DesignShape.Dialog">
+        <item name="cornerSizeBottomLeft">0dp</item>
+        <item name="cornerSizeBottomRight">0dp</item>
+    </style>
+
+    <style name="Design.Toolbar" parent="Widget.MaterialComponents.Toolbar">
+        <item name="android:background">?android:attr/colorBackground</item>
+        <item name="android:elevation">0dp</item>
+        <item name="titleTextAppearance">@style/DesignText.Title</item>
+    </style>
+
+    <style name="Design.Card" parent="Widget.MaterialComponents.CardView">
+        <item name="cardBackgroundColor">@color/design_card</item>
+        <item name="cardElevation">0dp</item>
+        <item name="strokeWidth">0dp</item>
+        <item name="shapeAppearance">@style/DesignShape.Group</item>
+    </style>
+
+    <style name="Design.Chip" parent="Widget.MaterialComponents.Chip.Action">
+        <item name="closeIconVisible">false</item>
+        <item name="checkedIconVisible">false</item>
+        <item name="chipBackgroundColor">@color/design_field</item>
+        <item name="shapeAppearanceOverlay">@style/DesignShape.Label</item>
+        <item name="chipSurfaceColor">@android:color/transparent</item>
+        <item name="chipStrokeWidth">0dp</item>
+        <item name="android:textAppearance">@style/DesignText.Small</item>
+        <item name="android:textColor">@color/design_text</item>
+        <item name="android:stateListAnimator">@null</item>
+    </style>
+
+    <style name="Design.Button" parent="Widget.MaterialComponents.Button">
+        <item name="android:stateListAnimator">@null</item>
+        <item name="android:textAllCaps">false</item>
+        <item name="android:textAppearance">@style/DesignText.Body</item>
+        <item name="android:textColor">@color/design_button_text</item>
+        <item name="backgroundTint">@color/design_button</item>
+        <item name="shapeAppearance">@style/DesignShape.Field</item>
+    </style>
+
+    <style name="Design.ButtonText" parent="Widget.MaterialComponents.Button.TextButton">
+        <item name="android:textAllCaps">false</item>
+        <item name="android:textAppearance">@style/DesignText.Body</item>
+        <item name="android:textColor">@color/design_action_text</item>
+        <item name="iconTint">@color/design_action_text</item>
+        <item name="shapeAppearance">@style/DesignShape.Field</item>
+    </style>
+
+    <style name="Design.ButtonOutline" parent="Design.ButtonText">
+        <item name="strokeColor">@color/design_separator</item>
+        <item name="strokeWidth">@dimen/design_separator_size</item>
+    </style>
+
+    <style name="Design.TextInput" parent="Widget.MaterialComponents.TextInputLayout.OutlinedBox">
+        <item name="boxBackgroundColor">@color/design_field</item>
+        <item name="boxStrokeWidth">0dp</item>
+        <item name="boxStrokeWidthFocused">1dp</item>
+        <item name="shapeAppearance">@style/DesignShape.Field</item>
+    </style>
+
+    <style name="Design.TextInputDropdown" parent="Widget.MaterialComponents.TextInputLayout.OutlinedBox.ExposedDropdownMenu">
+        <item name="boxBackgroundColor">@color/design_field</item>
+        <item name="boxStrokeWidth">0dp</item>
+        <item name="boxStrokeWidthFocused">1dp</item>
+        <item name="shapeAppearance">@style/DesignShape.Field</item>
+    </style>
+
+    <style name="Design.TextInputDense" parent="Design.TextInput">
+        <item name="android:minHeight">40dp</item>
+    </style>
+
+    <style name="Design.AlertBody" parent="MaterialAlertDialog.MaterialComponents.Body.Text">
+        <item name="android:textAppearance">@style/DesignText.Body</item>
+    </style>
+
+    <style name="ThemeOverlay.App.Alert" parent="ThemeOverlay.MaterialComponents.MaterialAlertDialog">
+        <item name="colorSurface">@color/design_card</item>
+        <item name="alertDialogStyle">@style/Design.Alert</item>
+        <item name="android:dialogCornerRadius">@dimen/design_dialog_radius</item>
+        <item name="materialAlertDialogTitleTextStyle">@style/Design.AlertTitle</item>
+        <item name="materialAlertDialogBodyTextStyle">@style/Design.AlertBody</item>
+        <item name="buttonBarPositiveButtonStyle">@style/Design.AlertAction</item>
+        <item name="buttonBarNegativeButtonStyle">@style/Design.AlertAction</item>
+        <item name="buttonBarNeutralButtonStyle">@style/Design.AlertAction</item>
+    </style>
+
+    <style name="Design.Alert" parent="MaterialAlertDialog.MaterialComponents">
+        <item name="shapeAppearance">@style/DesignShape.Dialog</item>
+        <item name="android:layout">@layout/design_alert_dialog</item>
+    </style>
+
+    <style name="Design.AlertTitle" parent="MaterialAlertDialog.MaterialComponents.Title.Text">
+        <item name="android:textAppearance">@style/DesignText.Title</item>
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:gravity">center</item>
+    </style>
+
+    <style name="Design.AlertAction" parent="Design.ButtonText">
+        <item name="android:minHeight">48dp</item>
+        <item name="android:gravity">center</item>
+    </style>
+
+    <style name="Design.CheckBox" parent="Widget.AppCompat.CompoundButton.CheckBox">
+        <item name="android:button">@drawable/design_checkbox</item>
+        <item name="buttonCompat">@drawable/design_checkbox</item>
+        <item name="buttonTint">@null</item>
+        <item name="android:buttonTint">@null</item>
+    </style>
+
+    <style name="Design.MaterialCheckBox" parent="Widget.MaterialComponents.CompoundButton.CheckBox">
+        <item name="android:button">@drawable/design_checkbox</item>
+        <item name="buttonCompat">@drawable/design_checkbox</item>
+        <item name="buttonTint">@null</item>
+        <item name="android:buttonTint">@null</item>
+        <item name="buttonIcon">@null</item>
+        <item name="useMaterialThemeColors">false</item>
+    </style>
+
+    <style name="Design.Switch" parent="Widget.AppCompat.CompoundButton.Switch">
+        <item name="android:thumb">@drawable/design_switch_thumb</item>
+        <item name="track">@drawable/design_switch_track</item>
+        <item name="thumbTint">@null</item>
+        <item name="trackTint">@null</item>
+        <item name="switchMinWidth">48dp</item>
+        <item name="splitTrack">false</item>
+    </style>
+
+    <style name="Design.Snackbar" parent="Widget.MaterialComponents.Snackbar">
+        <item name="backgroundTint">@color/design_snackbar</item>
+        <item name="elevation">0dp</item>
+        <item name="shapeAppearance">@style/DesignShape.Field</item>
+    </style>
+
+    <style name="Design.SnackbarButton" parent="Design.ButtonText">
+        <item name="android:textColor">@color/design_accent</item>
+    </style>
+
+    <style name="Design.Progress" parent="Widget.MaterialComponents.CircularProgressIndicator">
+        <item name="indicatorColor">@color/design_action</item>
+        <item name="trackColor">@color/design_field</item>
+        <item name="trackThickness">3dp</item>
+        <item name="trackCornerRadius">1.5dp</item>
+    </style>
+
+    <style name="Design.ProgressLinear" parent="Widget.MaterialComponents.LinearProgressIndicator">
+        <item name="indicatorColor">@color/design_action</item>
+        <item name="trackColor">@color/design_field</item>
+        <item name="trackThickness">3dp</item>
+        <item name="trackCornerRadius">1.5dp</item>
+    </style>
+</resources>

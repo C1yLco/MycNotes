@@ -4,7 +4,8 @@
     android:id="@+id/DrawerLayout"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:fitsSystemWindows="false">
+    android:fitsSystemWindows="false"
+    android:background="?android:attr/colorBackground">
 
     <RelativeLayout
         android:id="@+id/RelativeLayout"
@@ -18,7 +19,8 @@
             android:contentDescription="Toolbar"
             app:collapseContentDescription="ToolbarCollapse"
             app:navigationContentDescription="ToolbarNavigation"
-            app:contentInsetEnd="16dp">
+            app:titleTextAppearance="@style/DesignText.LargeTitle"
+            app:contentInsetEnd="@dimen/design_inset">
 
         </com.google.android.material.appbar.MaterialToolbar>
 
@@ -27,7 +29,7 @@
             android:layout_width="match_parent"
             android:layout_height="?attr/actionBarSize"
             android:layout_below="@id/Toolbar"
-            android:background="?attr/colorSurface"
+            android:background="?android:attr/colorBackground"
             app:navigationIcon="@drawable/close" />
 
         <androidx.fragment.app.FragmentContainerView

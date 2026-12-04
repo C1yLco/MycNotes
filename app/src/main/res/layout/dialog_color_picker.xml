@@ -100,7 +100,7 @@
       android:id="@+id/ColorExistsText"
       android:layout_width="match_parent"
       android:layout_height="wrap_content"
-      android:textAppearance="@style/TextAppearance.Material3.BodySmall"
+      android:textAppearance="@style/DesignText.Small"
       android:text="@string/color_exists"
       android:gravity="center"
       android:visibility="invisible"

@@ -1,0 +1,8 @@
+<View xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="36dp"
+    android:layout_height="4dp"
+    android:layout_gravity="center_horizontal"
+    android:layout_marginTop="10dp"
+    android:layout_marginBottom="@dimen/design_gap"
+    android:background="@drawable/design_sheet_grabber"
+    android:importantForAccessibility="no" />

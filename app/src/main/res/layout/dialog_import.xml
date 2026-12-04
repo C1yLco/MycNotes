@@ -18,7 +18,7 @@
       android:id="@+id/InputTextLayout"
       android:layout_width="match_parent"
       android:layout_height="wrap_content"
-      style="@style/Widget.Material3.TextInputLayout.OutlinedBox.Dense"
+      style="@style/Design.TextInputDense"
       >
 
         <EditText
@@ -37,6 +37,7 @@
     </com.google.android.material.textfield.TextInputLayout>
 
     <com.google.android.material.checkbox.MaterialCheckBox
+        style="@style/Design.MaterialCheckBox"
         android:id="@+id/CheckDuplicates"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
