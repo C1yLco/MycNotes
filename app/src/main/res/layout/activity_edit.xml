@@ -269,8 +269,7 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_gravity="bottom"
-        android:backgroundTint="?attr/colorSurface"
-        android:elevation="0dp"
+        app:backgroundTint="?attr/colorSurface"
         app:elevation="0dp"
         app:hideOnScroll="false">
         <androidx.constraintlayout.widget.ConstraintLayout

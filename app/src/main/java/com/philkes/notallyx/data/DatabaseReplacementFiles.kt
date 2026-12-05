@@ -225,8 +225,9 @@ internal fun File.copyAndSync(target: File) {
 
 internal fun syncDirectory(directory: File) {
     if (!directory.exists()) return
-    val fd = Os.open(directory.path, OsConstants.O_RDONLY or OsConstants.O_DIRECTORY, 0)
+    val fd = Os.open(directory.path, OsConstants.O_RDONLY, 0)
     try {
+        check(OsConstants.S_ISDIR(Os.fstat(fd).st_mode)) { "Not a directory: $directory" }
         Os.fsync(fd)
     } finally {
         Os.close(fd)
