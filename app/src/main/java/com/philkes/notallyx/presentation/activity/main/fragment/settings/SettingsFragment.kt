@@ -83,9 +83,8 @@ import com.philkes.notallyx.utils.security.AuthenticatorProvider
 import com.philkes.notallyx.utils.security.scheduleAttachmentMigration
 import com.philkes.notallyx.utils.viewLogs
 import com.philkes.notallyx.utils.wrapWithChooser
-import java.text.SimpleDateFormat
+import java.text.DateFormat
 import java.util.Date
-import java.util.Locale
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.combine
@@ -568,13 +567,7 @@ class SettingsFragment : Fragment() {
             ImportOther.setOnClickListener { importFromOtherApp() }
             ExportBackup.setOnClickListener {
                 val intent =
-                    Intent(Intent.ACTION_CREATE_DOCUMENT)
-                        .apply {
-                            type = MIME_TYPE_ZIP
-                            addCategory(Intent.CATEGORY_OPENABLE)
-                            putExtra(Intent.EXTRA_TITLE, buildBackupTitle())
-                        }
-                        .wrapWithChooser(requireContext())
+                    Intent(Intent.ACTION_OPEN_DOCUMENT_TREE)
                 exportBackupActivityResultLauncher.launch(intent)
             }
         }
@@ -583,6 +576,22 @@ class SettingsFragment : Fragment() {
 
     private fun NotallyXPreferences.setupAutoBackups(binding: FragmentSettingsBinding) {
         viewLifecycleOwner.repeatOnLifecycleScope {
+            launch {
+                combine(backupStatus.flow, periodicBackupLastExecution.flow) { status, periodic ->
+                    val lastBackup = maxOf(status.lastSuccessAt, periodic)
+                    val date = if (lastBackup > 0) {
+                        DateFormat.getDateTimeInstance().format(Date(lastBackup))
+                    } else {
+                        getString(R.string.backup_status_never)
+                    }
+                    val verification = when (status.verified) {
+                        true -> R.string.backup_verification_passed
+                        false -> R.string.backup_verification_failed
+                        null -> R.string.backup_verification_pending
+                    }
+                    getString(R.string.backup_last_time, date) + "\n" + getString(verification)
+                }.collect { binding.BackupVerificationStatus.text = it }
+            }
             launch {
                 backupsFolder.flow.collect { value ->
                     binding.BackupsFolder.setupBackupsFolder(
@@ -1255,24 +1264,12 @@ class SettingsFragment : Fragment() {
                 // After export finishes, continue with biometric action
                 pendingBiometricContinuation = onContinue
                 val intent =
-                    Intent(Intent.ACTION_CREATE_DOCUMENT)
-                        .apply {
-                            type = MIME_TYPE_ZIP
-                            addCategory(Intent.CATEGORY_OPENABLE)
-                            putExtra(Intent.EXTRA_TITLE, buildBackupTitle())
-                        }
-                        .wrapWithChooser(requireContext())
+                    Intent(Intent.ACTION_OPEN_DOCUMENT_TREE)
                 exportBackupActivityResultLauncher.launch(intent)
             }
             .setNeutralButton(R.string.continue_) { _, _ -> onContinue() }
             .setNegativeButton(R.string.cancel, null)
             .show()
-    }
-
-    private fun buildBackupTitle(): String {
-        val sdf = SimpleDateFormat("yyyy-MM-dd HH-mm", Locale.getDefault())
-        val ts = sdf.format(Date())
-        return "NotallyX Backup $ts.zip"
     }
 
     private fun showBiometricsNotSetupDialog() {

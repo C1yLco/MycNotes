@@ -66,6 +66,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
 import org.hamcrest.Matchers.allOf
+import org.hamcrest.Matchers.containsString
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.BeforeClass
@@ -270,6 +271,12 @@ class ScreenshotTests {
         ActivityScenario.launch<MainActivity>(intent).use { scenario ->
             onView(withId(R.id.AttachmentEncryption))
                 .check(matches(hasDescendant(withText(R.string.attachment_encryption))))
+            onView(withId(R.id.BackupVerificationStatus))
+                .check(
+                    matches(
+                        withText(containsString(context.getString(R.string.backup_verification_pending)))
+                    )
+                )
             onView(isRoot())
                 .captureRoboImage(
                     "${ScreenshotTests::class.java.simpleName}/settings/00_initial.png"

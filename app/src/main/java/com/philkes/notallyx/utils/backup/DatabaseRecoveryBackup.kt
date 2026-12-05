@@ -28,20 +28,25 @@ import net.lingala.zip4j.exception.ZipException
 
 internal fun ContextWrapper.latestRecoveryBackup(): Uri? {
     val path = NotallyXPreferences.getInstance(this).backupsFolder.value
-    if (path == NotallyXPreferences.EMPTY_PATH) return null
-    return getDocumentFolder(path.toUri())
-        ?.listFiles()
-        ?.filter { file ->
+    val configuredBackups =
+        if (path == NotallyXPreferences.EMPTY_PATH) null else getDocumentFolder(path.toUri())
+    val safetySnapshots = File(noBackupFilesDir, PRE_RESTORE_BACKUP_DIRECTORY)
+        .listFiles().orEmpty()
+        .filter { it.isFile && it.name.endsWith(".zip") }
+    val automaticBackups =
+        configuredBackups?.listFiles().orEmpty().filter { file ->
             val name = file.name.orEmpty()
             file.isFile &&
                 file.length() > 0 &&
                 name.endsWith(".zip") &&
                 (name == "$ON_SAVE_BACKUP_FILE.zip" ||
-                    name == "$ON_SAVE_BACKUP_PREVIOUS_FILE.zip" ||
+                    name.startsWith(ON_SAVE_BACKUP_PREVIOUS_FILE) ||
                     name.startsWith(PERIODIC_BACKUP_FILE_PREFIX))
         }
-        ?.maxWithOrNull(compareBy({ it.lastModified() }, { it.name.orEmpty() }))
-        ?.uri
+    return (
+        automaticBackups.map { it.uri to it.lastModified() } +
+            safetySnapshots.map { it.toUri() to it.lastModified() }
+        ).maxByOrNull { it.second }?.first
 }
 
 internal fun ContextWrapper.restoreRecoveryBackup(uri: Uri, password: String?) {
@@ -87,6 +92,7 @@ private fun ContextWrapper.stageRecoveryDatabase(
     work: File,
     files: DatabaseReplacementFiles,
 ) {
+    val manifest = zip.verifyManifest()
     val name = NotallyDatabase.DATABASE_NAME
     zip.extractFile(name, work.path, name)
     val extracted = File(work, name)
@@ -111,6 +117,7 @@ private fun ContextWrapper.stageRecoveryDatabase(
             extracted
         }
     check(usable.isFile && usable.length() > 0) { "Backup database is empty" }
+    usable.verifyBackupDatabase(manifest)
     // Apply Room migrations and validate the schema before touching the live files.
     val database =
         NotallyDatabase.builderForPath(this, usable.path)
@@ -123,8 +130,8 @@ private fun ContextWrapper.stageRecoveryDatabase(
         database.close()
     }
 
-    restoreRecoveryAttachments(zip, usable)
     files.preserve()
+    restoreRecoveryAttachments(zip, usable, manifest)
     val temporary = files.restoreTemp
     try {
         usable.copyAndSync(temporary)
@@ -135,7 +142,11 @@ private fun ContextWrapper.stageRecoveryDatabase(
     }
 }
 
-private fun ContextWrapper.restoreRecoveryAttachments(zip: ZipFile, database: File) {
+private fun ContextWrapper.restoreRecoveryAttachments(
+    zip: ZipFile,
+    database: File,
+    manifest: BackupManifest?,
+) {
     val notes = readBaseNotes(database)
     val attachments = notes.baseNotes
     val groups =
@@ -173,6 +184,11 @@ private fun ContextWrapper.restoreRecoveryAttachments(zip: ZipFile, database: Fi
             if (!target.exists()) {
                 zip.getInputStream(entry).use { input ->
                     AttachmentStorage.write(this, target, input)
+                }
+            } else if (manifest != null) {
+                val expected = manifest.attachments.getValue("$folder/$name")
+                check(AttachmentStorage.open(target).use { it.backupDigest() } == expected) {
+                    "An existing attachment differs from the backup"
                 }
             }
         }

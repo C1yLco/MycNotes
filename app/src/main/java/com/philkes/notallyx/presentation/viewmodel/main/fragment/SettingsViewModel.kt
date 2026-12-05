@@ -147,7 +147,11 @@ class SettingsViewModel(
     }
 
     fun exportBackup(uri: Uri, onComplete: (() -> Unit)? = null) {
-        viewModelScope.launch {
+        val exceptionHandler = CoroutineExceptionHandler { _, throwable ->
+            app.log(TAG, throwable = throwable)
+            app.showToast(R.string.backup_export_failed)
+        }
+        viewModelScope.launch(exceptionHandler) {
             val exportedNotesAndAttachments =
                 withContext(Dispatchers.IO) {
                     app.log(TAG, msg = "Exporting backup to '$uri'...")

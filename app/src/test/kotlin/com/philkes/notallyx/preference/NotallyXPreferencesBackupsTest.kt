@@ -8,6 +8,7 @@ import androidx.test.core.app.ApplicationProvider
 import com.philkes.notallyx.data.NotallyDatabase
 import com.philkes.notallyx.data.ShadowContextImplMedia
 import com.philkes.notallyx.data.model.BaseNote
+import com.philkes.notallyx.data.model.FileAttachment
 import com.philkes.notallyx.data.model.Folder
 import com.philkes.notallyx.data.model.Type
 import com.philkes.notallyx.presentation.viewmodel.preference.NotallyXPreferences
@@ -202,6 +203,32 @@ class NotallyXPreferencesBackupsTest {
             application.createBackup()
             assertThat(periodicBackupZips()).hasSize(2).contains(firstBackup)
         }
+    }
+
+    @Test
+    fun unverifiablePeriodicBackupKeepsLastVerifiedFileAndStatusTime() = runBlocking {
+        val noteDao = createFileDatabase().getBaseNoteDao()
+        preferences.periodicBackups.save(PeriodicBackup(periodInDays = 1, maxBackups = 1))
+        noteDao.insert(createSampleNote(title = "First", body = "Body"))
+        application.createBackup()
+
+        val previous = periodicBackupZips().single()
+        val previousBytes = previous.readBytes()
+        val verifiedAt = preferences.backupStatus.value.lastSuccessAt
+        assertThat(verifiedAt).isPositive()
+        assertThat(preferences.backupStatus.value.verified).isTrue()
+
+        noteDao.insert(
+            createSampleNote(title = "Unavailable attachment", body = "Body").copy(
+                files = listOf(FileAttachment("missing.bin", "missing.bin", "application/octet-stream"))
+            )
+        )
+        application.createBackup()
+
+        assertThat(periodicBackupZips()).containsExactly(previous)
+        assertThat(previous.readBytes()).isEqualTo(previousBytes)
+        assertThat(preferences.backupStatus.value.lastSuccessAt).isEqualTo(verifiedAt)
+        assertThat(preferences.backupStatus.value.verified).isFalse()
     }
 
     @Test

@@ -440,4 +440,10 @@
     <string name="database_recovery_exported">已导出原始数据库文件</string>
     <string name="database_recovery_failed">恢复操作未能完成。请检查存储访问权限和备份密码，或尝试其他恢复选项。</string>
     <string name="database_recovery_working">正在处理数据库文件…</string>
+    <string name="backup_last_time">上次备份：%1$s</string>
+    <string name="backup_status_never">尚未备份</string>
+    <string name="backup_verification_passed">最近一次校验通过</string>
+    <string name="backup_verification_failed">最近一次备份或校验失败</string>
+    <string name="backup_verification_pending">尚未执行校验</string>
+    <string name="backup_export_failed">无法导出备份。</string>
 </resources>
