@@ -113,7 +113,7 @@
     <string name="daily">Tous les jours</string>
     <string name="dark">Sombre</string>
     <string name="data_in_public">Stocker les données sur le dossier public</string>
-    <string name="data_in_public_message">En activant cette option, la base de données interne de l\'application et les fichiers joints seront déplacés dans le dossier public de l\'application (Android/media/com.philkes.notallyx). En combinaison avec des applications de synchronisation de fichiers, cela peut être utilisé pour synchroniser les données de NotallyX entre plusieurs appareils.</string>
+    <string name="data_in_public_message">En activant cette option, la base de données interne de l\'application et les fichiers joints seront déplacés dans le dossier public de l\'application (Android/media/%1$s). En combinaison avec des applications de synchronisation de fichiers, cela peut être utilisé pour synchroniser les données de NotallyX entre plusieurs appareils.</string>
     <string name="database">Base de données</string>
     <string name="database_dump_created">Sauvegarde brute de la base de données créée dans « %1$s»</string>
     <string name="date">Date</string>
@@ -331,7 +331,7 @@
     <string name="redo">Rétablir</string>
     <string name="reimport_database">Réimporter la base de données</string>
     <string name="reimport_database_failed">Échec de la réimportation de la base de données</string>
-    <string name="reimport_database_message">Vous pouvez désormais essayer de réimporter la base de données brute. Cette opération supprime la base de données corrompue actuelle (une sauvegarde sera conservée dans le répertoire « Android/media/com.philkes.notallyx/logs ») puis tente d\'importer la base de données brute en ignorant, si possible, les notes corrompues.</string>
+    <string name="reimport_database_message">Vous pouvez désormais essayer de réimporter la base de données brute. Cette opération supprime la base de données corrompue actuelle (une sauvegarde sera conservée dans le répertoire « Android/media/%1$s/logs ») puis tente d\'importer la base de données brute en ignorant, si possible, les notes corrompues.</string>
     <string name="reminder_no_repetition">Aucune répétition</string>
     <string name="reminders">Rappels</string>
     <string name="remove_link">Supprimer le lien</string>

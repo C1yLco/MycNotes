@@ -625,7 +625,7 @@ class SettingsFragment : Fragment() {
                             onSave,
                             requireContext(),
                             layoutInflater,
-                            messageResId = R.string.auto_backup_on_save,
+                            message = getText(R.string.auto_backup_on_save),
                             enabled = backupFolder != EMPTY_PATH,
                             disabledTextResId = R.string.auto_backups_folder_set,
                         ) { enabled ->
@@ -963,7 +963,11 @@ class SettingsFragment : Fragment() {
                         value,
                         requireContext(),
                         layoutInflater,
-                        R.string.attachment_public_folder_message,
+                        message =
+                            getString(
+                                R.string.attachment_public_folder_message,
+                                requireContext().packageName,
+                            ),
                         showSwitch = false,
                     ) { enabled ->
                         if (enabled) {

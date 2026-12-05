@@ -113,7 +113,7 @@
     <string name="daily">Naponta</string>
     <string name="dark">Sötét</string>
     <string name="data_in_public">Adatok tárolása a nyilvános mappában</string>
-    <string name="data_in_public_message">Ha ezt engedélyezed, az alkalmazás belső adatbázisa és a csatolt fájlok átkerülnek az alkalmazás nyilvános mappájába (Android/media/com.philkes.notallyx). Fájlszinkronizáló alkalmazásokkal együtt használva ez lehetővé teszi a NotallyX-adatok több eszköz közötti szinkronizálását.</string>
+    <string name="data_in_public_message">Ha ezt engedélyezed, az alkalmazás belső adatbázisa és a csatolt fájlok átkerülnek az alkalmazás nyilvános mappájába (Android/media/%1$s). Fájlszinkronizáló alkalmazásokkal együtt használva ez lehetővé teszi a NotallyX-adatok több eszköz közötti szinkronizálását.</string>
     <string name="database">Adatbázis</string>
     <string name="database_dump_created">A „\'%1$s\'” mappában létrehozott nyers adatbázis-kivonat</string>
     <string name="date">Dátum</string>
@@ -331,7 +331,7 @@
     <string name="redo">Újra</string>
     <string name="reimport_database">Adatbázis újraimportálása</string>
     <string name="reimport_database_failed">Az adatbázis újbóli importálása sikertelen volt</string>
-    <string name="reimport_database_message">Most megpróbálhatod újraimportálni a nyers adatbázist. Ezzel törlődik a jelenlegi sérült adatbázis (a biztonsági másolat a „Android/media/com.philkes.notallyx/logs” mappában lesz elmentve), majd a program megpróbálja importálni a nyers adatbázist, amennyiben lehetséges, a sérült jegyzeteket kihagyva.</string>
+    <string name="reimport_database_message">Most megpróbálhatod újraimportálni a nyers adatbázist. Ezzel törlődik a jelenlegi sérült adatbázis (a biztonsági másolat a „Android/media/%1$s/logs” mappában lesz elmentve), majd a program megpróbálja importálni a nyers adatbázist, amennyiben lehetséges, a sérült jegyzeteket kihagyva.</string>
     <string name="reminder_no_repetition">Nincs ismétlés</string>
     <string name="reminders">Emlékeztetők</string>
     <string name="remove_link">Link eltávolítása</string>

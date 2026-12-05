@@ -113,7 +113,7 @@
     <string name="daily">Dagelijks</string>
     <string name="dark">Donker</string>
     <string name="data_in_public">Gegevens opslaan in de openbare map</string>
-    <string name="data_in_public_message">Als je deze optie inschakelt, worden de interne database en de bijgevoegde bestanden van de app verplaatst naar de openbare map van de app (Android/media/com.philkes.notallyx). In combinatie met apps voor bestandssynchronisatie kun je dit gebruiken om NotallyX-gegevens tussen meerdere apparaten te synchroniseren.</string>
+    <string name="data_in_public_message">Als je deze optie inschakelt, worden de interne database en de bijgevoegde bestanden van de app verplaatst naar de openbare map van de app (Android/media/%1$s). In combinatie met apps voor bestandssynchronisatie kun je dit gebruiken om NotallyX-gegevens tussen meerdere apparaten te synchroniseren.</string>
     <string name="database">Database</string>
     <string name="database_dump_created">Onbewerkte databasedump aangemaakt in \'%1$s\'</string>
     <string name="date">Datum</string>
@@ -331,7 +331,7 @@
     <string name="redo">Opnieuw doen</string>
     <string name="reimport_database">Database opnieuw importeren</string>
     <string name="reimport_database_failed">Het opnieuw importeren van de database is mislukt</string>
-    <string name="reimport_database_message">Je kunt nu proberen de onbewerkte database opnieuw te importeren. Hierbij wordt de huidige beschadigde database verwijderd (er wordt een back-up opgeslagen in \'Android/media/com.philkes.notallyx/logs\') en wordt vervolgens geprobeerd de onbewerkte database te importeren, waarbij beschadigde notities indien mogelijk worden overgeslagen</string>
+    <string name="reimport_database_message">Je kunt nu proberen de onbewerkte database opnieuw te importeren. Hierbij wordt de huidige beschadigde database verwijderd (er wordt een back-up opgeslagen in \'Android/media/%1$s/logs\') en wordt vervolgens geprobeerd de onbewerkte database te importeren, waarbij beschadigde notities indien mogelijk worden overgeslagen</string>
     <string name="reminder_no_repetition">Geen herhaling</string>
     <string name="reminders">Herinneringen</string>
     <string name="remove_link">Verwijder Link</string>

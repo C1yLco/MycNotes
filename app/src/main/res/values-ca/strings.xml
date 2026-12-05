@@ -116,7 +116,7 @@
     <string name="daily">Diàriament</string>
     <string name="dark">Fosc</string>
     <string name="data_in_public">Emmagatzema les dades en una carpeta publica</string>
-    <string name="data_in_public_message">En habilitar això, la base de dades interna de l\'aplicació i els fitxers adjunts es traslladaran a la carpeta pública de l\'aplicació (Android/media/com.philkes.notallyx). En combinació amb aplicacions de sincronització de fitxers, això es pot utilitzar per sincronitzar les dades de NotallyX entre diversos dispositius.</string>
+    <string name="data_in_public_message">En habilitar això, la base de dades interna de l\'aplicació i els fitxers adjunts es traslladaran a la carpeta pública de l\'aplicació (Android/media/%1$s). En combinació amb aplicacions de sincronització de fitxers, això es pot utilitzar per sincronitzar les dades de NotallyX entre diversos dispositius.</string>
     <string name="database">Base de dades</string>
     <string name="database_dump_created">Còpia de seguretat bruta de la base de dades creada a \'\'\'%1$s</string>
     <string name="date">Data</string>
@@ -334,7 +334,7 @@
     <string name="redo">Refer</string>
     <string name="reimport_database">Reimporta DB</string>
     <string name="reimport_database_failed">La reimportació de la base de dades ha fallat</string>
-    <string name="reimport_database_message">Ara pots provar de reimportar la base de dades en brut. Això elimina la base de dades corrompuda actual (s\'emmagatzemarà una còpia de seguretat a \'Android/media/com.philkes.notallyx/logs\') i després intenta importar la base de dades en brut saltant-se les notes corrompudes si és possible.</string>
+    <string name="reimport_database_message">Ara pots provar de reimportar la base de dades en brut. Això elimina la base de dades corrompuda actual (s\'emmagatzemarà una còpia de seguretat a \'Android/media/%1$s/logs\') i després intenta importar la base de dades en brut saltant-se les notes corrompudes si és possible.</string>
     <string name="reminder_no_repetition">Sense repetició</string>
     <string name="reminders">Recordatoris</string>
     <string name="remove_link">Treure enllaç</string>

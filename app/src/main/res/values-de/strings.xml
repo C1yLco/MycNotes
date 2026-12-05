@@ -113,7 +113,7 @@
     <string name="daily">Täglich</string>
     <string name="dark">Dunkel</string>
     <string name="data_in_public">Daten in öffentlichen Ordner auslagern</string>
-    <string name="data_in_public_message">Wird dies aktiviert, werden die app-interne Datenbank und angehängte Dateien in einen öffentlichen Ordner ausgelagert (Android/media/com.philkes.notallyx). In Kombination mit Datei-Synchronisations Apps kann dies genutzt werden um NotallyX Daten zwischen mehrere Geräte zu synchronisieren.</string>
+    <string name="data_in_public_message">Wird dies aktiviert, werden die app-interne Datenbank und angehängte Dateien in einen öffentlichen Ordner ausgelagert (Android/media/%1$s). In Kombination mit Datei-Synchronisations Apps kann dies genutzt werden um NotallyX Daten zwischen mehrere Geräte zu synchronisieren.</string>
     <string name="database">Datenbank</string>
     <string name="database_dump_created">Roher Datenbank Dump in \'%1$s\' erstellt</string>
     <string name="date">Datum</string>
@@ -331,7 +331,7 @@
     <string name="redo">Rückgängig</string>
     <string name="reimport_database">Datenbank Reimport</string>
     <string name="reimport_database_failed">Datenbank Reimport fehlgeschlagen</string>
-    <string name="reimport_database_message">Du kannst jetzt versuchen, die Rohdatenbank erneut zu importieren. Dabei wird die aktuelle beschädigte Datenbank gelöscht (eine Sicherung wird unter „Android/media/com.philkes.notallyx/logs“ gespeichert). Anschließend wird versucht, die Rohdatenbank zu importieren, wobei beschädigte Notizen nach Möglichkeit übersprungen werden.</string>
+    <string name="reimport_database_message">Du kannst jetzt versuchen, die Rohdatenbank erneut zu importieren. Dabei wird die aktuelle beschädigte Datenbank gelöscht (eine Sicherung wird unter „Android/media/%1$s/logs“ gespeichert). Anschließend wird versucht, die Rohdatenbank zu importieren, wobei beschädigte Notizen nach Möglichkeit übersprungen werden.</string>
     <string name="reminder_no_repetition">Keine Wiederholung</string>
     <string name="reminders">Erinnerungen</string>
     <string name="remove_link">Link entfernen</string>

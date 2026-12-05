@@ -113,7 +113,7 @@
     <string name="daily">Diariamente</string>
     <string name="dark">Oscuro</string>
     <string name="data_in_public">Guardar datos en carpeta pública</string>
-    <string name="data_in_public_message">Al habilitar esta opción, la base de datos interna de la aplicación se moverá al directorio público de la aplicación (Android/media/com.philkes.notallyx).\nEn combinación con aplicaciones de sincronización de archivos, esta opción se puede utilizar para sincronizar datos de NotallyX entre varios dispositivos.</string>
+    <string name="data_in_public_message">Al habilitar esta opción, la base de datos interna de la aplicación se moverá al directorio público de la aplicación (Android/media/%1$s).\nEn combinación con aplicaciones de sincronización de archivos, esta opción se puede utilizar para sincronizar datos de NotallyX entre varios dispositivos.</string>
     <string name="database">Base de datos</string>
     <string name="database_dump_created">Volcado de la base de datos sin procesar creado en \'%1$s\'</string>
     <string name="date">Fecha</string>
@@ -331,7 +331,7 @@
     <string name="redo">Rehacer</string>
     <string name="reimport_database">Reimportar DB</string>
     <string name="reimport_database_failed">Falló la reimportación de la base de datos</string>
-    <string name="reimport_database_message">Ahora puedes intentar reimportar la base de datos original. Esto elimina la base de datos dañada actual (se guardará una copia de respaldo en \'Android/media/com.philkes.notallyx/logs\') y luego intenta importar la base de datos original omitiendo las notas dañadas si es posible.</string>
+    <string name="reimport_database_message">Ahora puedes intentar reimportar la base de datos original. Esto elimina la base de datos dañada actual (se guardará una copia de respaldo en \'Android/media/%1$s/logs\') y luego intenta importar la base de datos original omitiendo las notas dañadas si es posible.</string>
     <string name="reminder_no_repetition">Sin repetición</string>
     <string name="reminders">Recordatorios</string>
     <string name="remove_link">Eliminar enlace</string>
