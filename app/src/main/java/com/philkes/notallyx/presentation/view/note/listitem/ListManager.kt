@@ -4,12 +4,17 @@ import android.util.Log
 import android.view.View
 import android.view.inputmethod.InputMethodManager
 import androidx.recyclerview.widget.RecyclerView
+import com.philkes.notallyx.data.model.ChecklistSort
 import com.philkes.notallyx.data.model.ListItem
+import com.philkes.notallyx.data.model.Reminder
 import com.philkes.notallyx.data.model.check
+import com.philkes.notallyx.data.model.completeOccurrence
 import com.philkes.notallyx.data.model.findChild
 import com.philkes.notallyx.data.model.plus
+import com.philkes.notallyx.data.model.setSubtask
 import com.philkes.notallyx.data.model.shouldParentBeChecked
 import com.philkes.notallyx.data.model.shouldParentBeUnchecked
+import com.philkes.notallyx.data.model.sortChecklist
 import com.philkes.notallyx.presentation.view.note.listitem.adapter.CheckedListItemAdapter
 import com.philkes.notallyx.presentation.view.note.listitem.adapter.ListItemAdapter
 import com.philkes.notallyx.presentation.view.note.listitem.adapter.ListItemVH
@@ -29,12 +34,14 @@ import com.philkes.notallyx.utils.changehistory.ListIsChildChange
 import com.philkes.notallyx.utils.changehistory.ListMoveChange
 import com.philkes.notallyx.utils.lastIndex
 import com.philkes.notallyx.utils.uniqueCurrentMillis
+import java.util.Date
 
 data class ListState(
     val items: MutableList<ListItem>,
     val checkedItems: MutableList<ListItem>?,
     val focusedItemPos: Int? = null,
     val cursorPos: Int? = null,
+    val noteReminders: List<Reminder>? = null,
 )
 
 /**
@@ -49,6 +56,9 @@ class ListManager(
     private val endSearch: (() -> Unit)?,
     val refreshSearch: ((refocusView: View?) -> Unit)?,
     val onItemSizeChanged: ((items: Int) -> Unit)?,
+    private val getReminders: (() -> List<Reminder>)? = null,
+    private val setReminders: ((List<Reminder>) -> Unit)? = null,
+    val editTaskReminder: ((ListItem) -> Unit)? = null,
 ) {
     lateinit var adapter: ListItemAdapter
     var checkedAdapter: CheckedListItemAdapter? = null
@@ -57,6 +67,8 @@ class ListManager(
         get() = adapter.items
 
     private var itemsChecked: SortedItemsList? = null
+    private var nextCreatedOrder = 0L
+    var showCollapsedChildren = false
     private var batchChangeBeforeState: ListState? = null
 
     fun init(
@@ -68,6 +80,7 @@ class ListManager(
         this.itemsChecked = itemsChecked
         this.checkedAdapter = adapterChecked
         nextItemId = this.items.size + (this.itemsChecked?.size() ?: 0)
+        nextCreatedOrder = (allItems().maxOfOrNull { it.createdOrder ?: -1L } ?: -1L) + 1
         Log.d(TAG, "initList:\n${this.items.toReadableString()}")
         this.itemsChecked?.let { Log.d(TAG, "itemsChecked:\n${it.toReadableString()}") }
     }
@@ -79,14 +92,17 @@ class ListManager(
             itemsChecked?.toMutableList()?.cloneList(),
             selectedPos ?: pos,
             cursorPos,
+            getReminders?.invoke(),
         )
     }
 
     internal fun setState(state: ListState) {
-        adapter.submitList(state.items) {
+        adapter.submitList(state.items.cloneList()) {
             state.focusedItemPos?.let { itemPos -> focusItem(itemPos, state.cursorPos) }
         }
-        this.itemsChecked?.setItems(state.checkedItems!!)
+        this.itemsChecked?.setItems(state.checkedItems!!.cloneList())
+        checkedAdapter?.notifyDataSetChanged()
+        state.noteReminders?.let { setReminders?.invoke(it) }
     }
 
     private fun focusItem(itemPos: Int, cursorPos: Int?) {
@@ -114,7 +130,10 @@ class ListManager(
         pushChange: Boolean = true,
     ) {
         val stateBefore = getState()
-        (item + item.children).forEach { setIdIfUnset(it) }
+        (item + item.children).forEach {
+            setIdIfUnset(it)
+            if (it.createdOrder == null) it.createdOrder = nextCreatedOrder++
+        }
 
         val insertOrder =
             if (position < 1) {
@@ -128,26 +147,32 @@ class ListManager(
         item.order = insertOrder
         item.children.forEachIndexed { index, child -> child.order = insertOrder + 1 + index }
 
-        val parentPos =
-            if (position <= items.lastIndex && items[position].isChild) {
-                findParent(items[position])?.first
-            } else null
+        val parentPos = if (position in items.indices && items[position].isChild) {
+            findParent(items[position])?.first
+        } else null
 
         val (insertPos, count) = items.addWithChildren(item)
         if (item.isChild) {
             items.addToParent(insertPos)
+            items.findParent(item)?.second?.collapsed = false
         } else if (parentPos != null) {
             val childrenBelow = items.removeChildrenBelowPositionFromParent(parentPos, insertPos)
             item.children.addAll(childrenBelow)
         }
         adapter.notifyItemRangeInserted(insertPos, count)
+        if (item.isChild) items.findParent(item)?.second?.let {
+            adapter.notifyListItemChanged(it.id)
+            it.updateParentChecked()
+        }
         items.notifyPreviousFirstItem(insertPos, count)
         if (pushChange) {
             changeHistory.push(ListAddChange(stateBefore, getState(selectedPos = insertPos), this))
         }
 
         recyclerView.post {
-            val viewHolder = recyclerView.findViewHolderForAdapterPosition(insertPos) as ListItemVH?
+            val currentPosition = items.indexOfFirst { it.id == item.id }
+            val viewHolder =
+                recyclerView.findViewHolderForAdapterPosition(currentPosition) as? ListItemVH
             if (!item.checked && viewHolder != null) {
                 inputMethodManager?.let { viewHolder.focusEditText(inputMethodManager = it) }
             }
@@ -181,17 +206,18 @@ class ListManager(
         }
         if (force || position > 0) {
             val item = getItem(position, inCheckedList)
-            shiftItemOrdersHigher(item.order!! - 1, 1 + item.children.size, items = items)
+            shiftItemOrdersHigher(item.order!! - 1, -item.itemCount, items = items)
             if (inCheckedList) {
                 itemsChecked!!.removeFromParent(item)
                 itemsChecked!!.removeWithChildren(item)
             } else {
                 val parent = items.removeFromParent(item)
-                parent?.updateParentChecked(items)
                 items.removeWithChildren(item)
+                adapter.submitList(items)
+                parent?.updateParentChecked()
+                parent?.let { adapter.notifyListItemChanged(it.id) }
             }
             result = true
-            adapter.submitList(items)
         }
         if (!force && allowFocusChange) {
             if (position > 0) {
@@ -208,10 +234,15 @@ class ListManager(
     }
 
     /** @return position of the moved item afterwards and the moved item count. */
-    fun move(positionFrom: Int, positionTo: Int): Pair<Int, Int> {
-        val itemsCheckedBefore = itemsChecked?.toMutableList()?.cloneList()
+    fun move(positionFrom: Int, target: Int): Pair<Int, Int> {
         val list = items.toMutableList()
         val movedItem = list[positionFrom]
+        val targetItem = list[target]
+        val targetParent = if (targetItem.isChild) list.findParent(targetItem)?.first else target
+        val positionTo = if (!movedItem.isChild && targetParent != null) {
+            if (positionFrom < targetParent) targetParent + list[targetParent].children.size
+            else targetParent
+        } else target
         // Do not allow to move parent into its own children
         if (
             !movedItem.isChild &&
@@ -233,7 +264,6 @@ class ListManager(
                 Pair(toOrder until fromOrder, itemCount)
             }
         shiftItemOrders(orderRange, valueToAdd, items = list)
-        itemsCheckedBefore?.shiftItemOrders(orderRange, valueToAdd)
 
         list.removeFromParent(movedItem)
         list.removeWithChildren(movedItem)
@@ -254,30 +284,29 @@ class ListManager(
         stateBefore: ListState,
         pushChange: Boolean,
     ) {
-        val item = items[positionTo]
-        val itemBelow = items.getOrNull(positionTo + count)
-        val forceIsChild = itemBelow?.isChild == true && !item.isChild
+        val item = items.getOrNull(positionTo) ?: return
         val positionFrom = stateBefore.items.indexOfFirst { it.id == item.id }
         var isChildChanged = false
         if (positionTo == 0) {
             item.isChild = false
             items.notifyPreviousFirstItem(0, count)
             isChildChanged = true
-        } else if (forceIsChild) {
-            item.isChild = true
-            isChildChanged = true
         }
-        if (positionFrom == 0) {
+        if (positionFrom == 0 && items.isNotEmpty()) {
             adapter.notifyItemChanged(0)
             isChildChanged = true
         }
 
         if (item.isChild) {
-            items.refreshParent(positionTo)?.updateParentChecked()
+            items.refreshParent(positionTo)?.let { parent ->
+                adapter.notifyListItemChanged(parent.id)
+                parent.updateParentChecked()
+            }
         }
         parentBefore?.updateParentChecked()
+        parentBefore?.let { adapter.notifyListItemChanged(it.id) }
         if (isChildChanged) {
-            adapter.notifyItemChanged(positionTo)
+            adapter.notifyListItemChanged(item.id)
         }
         if (pushChange) {
             changeHistory.push(ListMoveChange(stateBefore, getState(), this))
@@ -305,15 +334,19 @@ class ListManager(
         pushChange: Boolean = true,
     ) {
         val beforeState = getState()
+        if (position.isValidPosition(inCheckedList)) return
         val item = getItem(position, inCheckedList)
         if (item.checked == checked) {
             return
         }
-        if (item.isChild) {
+        if (checked && (item.taskReminder != null || item.children.any { it.taskReminder != null })) {
+            completeRecurringItems(item)
+        } else if (item.isChild) {
             changeCheckedChild(position, item, checked, inCheckedList)
         } else {
             changeCheckedParent(item, checked, changeChildren = true)
         }
+        if (checked) completeListIfReady()
         if (pushChange) {
             changeHistory.push(ListCheckedChange(beforeState, getState(), this))
         }
@@ -321,47 +354,139 @@ class ListManager(
 
     fun changeCheckedForAll(checked: Boolean, pushChange: Boolean = true) {
         val stateBefore = getState()
-        val parents =
-            items.findParentsByChecked(!checked) +
-                (itemsChecked?.findParentsByChecked(!checked) ?: listOf())
+        val parents = allItems().filter { !it.isChild &&
+            (it.checked != checked || it.children.any { child -> child.checked != checked })
+        }
         parents
             .sortedBy { it.order ?: -1 }
-            .forEach { parent -> changeCheckedParent(parent, checked, true) }
+            .forEach { parent ->
+                if (checked && (parent.taskReminder != null || parent.children.any { it.taskReminder != null })) {
+                    completeRecurringItems(parent)
+                } else if (!checked && !parent.checked) {
+                    parent.check(false)
+                    adapter.notifyListItemChanged(parent.id)
+                } else changeCheckedParent(parent, checked, true)
+            }
+        if (checked) completeListIfReady()
         if (pushChange) {
             changeHistory.push(ChangeCheckedForAllChange(stateBefore, getState(), this))
         }
     }
 
-    fun changeIsChild(position: Int, isChild: Boolean, pushChange: Boolean = true) {
+    fun changeIsChild(
+        position: Int,
+        isChild: Boolean,
+        pushChange: Boolean = true,
+        inCheckedList: Boolean = false,
+    ) {
+        if (position.isValidPosition(inCheckedList)) return
         val stateBefore = getState()
-        items.findParentPosition(position)?.let { parentPos ->
-            val nearestParent = items[parentPos]
-            val item = items[position]
-            item.isChild = isChild
-            if (isChild) {
-                items.refreshParent(position)
-            } else {
-                nearestParent.children.apply {
-                    val childIndex = indexOf(item)
-                    val childrenBelow = filterIndexed { idx, _ -> idx > childIndex }
-                    removeAll(childrenBelow)
-                    remove(item)
-                    item.children = childrenBelow.toMutableList()
-                }
+        val rows = if (inCheckedList) {
+            itemsChecked?.toMutableList() ?: return
+        } else items
+        val rowAdapter = if (inCheckedList) checkedAdapter else adapter
+        val parent = rows.findParentPosition(position)?.let(rows::get)
+        if (!rows.setSubtask(position, isChild)) {
+            if (position in rows.indices) rowAdapter?.notifyItemChanged(position)
+            return
+        }
+        val item = rows[position]
+        val previousParentWasCollapsed = parent?.collapsed == true
+        parent?.collapsed = false
+        if (inCheckedList) {
+            itemsChecked?.setItems(rows)
+            rowAdapter?.notifyDataSetChanged()
+        } else {
+            if (previousParentWasCollapsed) adapter.notifyDataSetChanged()
+            else {
+                parent?.let { adapter.notifyListItemChanged(it.id) }
+                adapter.notifyListItemChanged(item.id)
             }
             item.updateParentChecked()
-            nearestParent.updateParentChecked()
+            parent?.updateParentChecked()
         }
-
         if (pushChange) {
             changeHistory.push(ListIsChildChange(stateBefore, getState(), this))
         }
     }
 
+    fun allItems(): List<ListItem> = items + (itemsChecked?.toMutableList() ?: emptyList())
+
+    fun toggleCollapsed(position: Int, inCheckedList: Boolean) {
+        if (position.isValidPosition(inCheckedList)) return
+        val item = getItem(position, inCheckedList)
+        if (item.children.isEmpty()) return
+        val before = getState()
+        item.collapsed = !item.collapsed
+        val target = if (inCheckedList) checkedAdapter else adapter
+        target?.notifyItemRangeChanged(position, item.itemCount)
+        changeHistory.push(ListBatchChange(before, getState(), this))
+    }
+
+    fun setTaskReminder(itemId: Int, reminder: Reminder?) {
+        val item = allItems().firstOrNull { it.id == itemId } ?: return
+        val before = getState()
+        if (item.checked && reminder != null) {
+            val checkedPosition = itemsChecked?.indexOf(item) ?: -1
+            val inChecked = checkedPosition >= 0
+            val position = if (inChecked) checkedPosition else items.indexOfFirst { it.id == itemId }
+            if (position >= 0) changeChecked(position, false, inChecked, pushChange = false)
+        }
+        item.taskReminder = reminder
+        adapter.notifyListItemChanged(itemId)
+        checkedAdapter?.notifyDataSetChanged()
+        changeHistory.push(ListBatchChange(before, getState(), this))
+    }
+
+    fun sort(sort: ChecklistSort) {
+        if (sort == ChecklistSort.MANUAL) return
+        endSearch?.invoke()
+        val before = getState()
+        val sorted = allItems().sortChecklist(sort)
+        sorted.forEachIndexed { index, item -> item.order = index }
+        val (checked, active) = if (itemsChecked != null) sorted.splitByChecked()
+            else emptyList<ListItem>() to sorted
+        adapter.submitList(active.toMutableList())
+        itemsChecked?.setItems(checked.toMutableList())
+        changeHistory.push(ListBatchChange(before, getState(), this))
+    }
+
+    private fun completeRecurringItems(item: ListItem) {
+        val now = Date()
+        (item + item.children).forEach { row ->
+            val reminder = row.taskReminder
+            row.check(reminder == null, checkChildren = false)
+            if (reminder != null) row.taskReminder = reminder.completeOccurrence(now)
+        }
+        val parent = if (item.isChild) findParent(item)?.second else item
+        if (parent?.children?.any { !it.checked } == true) {
+            parent.check(false, checkChildren = false)
+        } else if (parent != null && parent !== item) {
+            parent.updateParentChecked()
+        }
+        adapter.notifyListItemChanged(parent?.id ?: item.id)
+    }
+
+    private fun completeListIfReady() {
+        val reminders = getReminders?.invoke() ?: return
+        val groups = allItems().filter { row ->
+            !row.isChild && (row.body.isNotEmpty() || row.children.any { it.body.isNotEmpty() })
+        }
+        if (groups.isEmpty() || groups.any { parent ->
+            !parent.checked || parent.children.any { it.body.isNotEmpty() && !it.checked }
+        }) return
+        if (reminders.none { !it.isTaskReminder && it.repetition != null }) return
+        val now = Date()
+        setReminders?.invoke(reminders.map {
+            if (!it.isTaskReminder && it.repetition != null) it.completeOccurrence(now) else it
+        })
+        groups.forEach { changeCheckedParent(it, false, true) }
+    }
+
     fun moveFocusToNext(position: Int) {
         val viewHolder = recyclerView.findViewHolderForAdapterPosition(position + 1) as ListItemVH?
         if (viewHolder != null) {
-            if (viewHolder.binding.CheckBox.isChecked) {
+            if (viewHolder.binding.CheckBox.isChecked || viewHolder.itemView.visibility != View.VISIBLE) {
                 moveFocusToNext(position + 1)
             } else viewHolder.binding.EditText.apply { focusAndSelect(getTextClone().length, -1) }
         } else add(pushChange = false)
@@ -434,10 +559,10 @@ class ListManager(
         if (checked) {
             // A parent from unchecked is checked
             if (preferences.autoSortByCheckedEnabled) {
-                checkWithAutoSort(parent, items)
+                checkWithAutoSort(parent, changeChildren, items)
             } else {
                 parent.check(true, checkChildren = changeChildren)
-                if (items == this@ListManager.items) {
+                if (items === this@ListManager.items) {
                     adapter.notifyListItemChanged(parent.id)
                 }
             }
@@ -446,7 +571,7 @@ class ListManager(
                 uncheckWithAutoSort(parent, uncheckChildren = changeChildren)
             } else {
                 parent.check(false, checkChildren = changeChildren)
-                if (items == this@ListManager.items) {
+                if (items === this@ListManager.items) {
                     adapter.notifyListItemChanged(parent.id)
                 }
             }
@@ -463,7 +588,7 @@ class ListManager(
             child.checked = true
             child.checkedTimestamp = uniqueCurrentMillis()
             adapter.notifyItemChanged(position)
-            val (_, parent) = items.findParent(child)!!
+            val (_, parent) = items.findParent(child) ?: return
             parent.updateParentChecked()
         } else {
             if (inCheckedList) {
@@ -479,14 +604,16 @@ class ListManager(
 
     private fun checkWithAutoSort(
         parent: ListItem,
+        checkChildren: Boolean,
         items: MutableList<ListItem> = this@ListManager.items,
     ) {
+        if (items.none { it.id == parent.id }) return
         val (pos, count) = items.removeWithChildren(parent)
-        if (items == this@ListManager.items) {
+        if (items === this@ListManager.items) {
             adapter.notifyItemRangeRemoved(pos, count)
             items.notifyPreviousFirstItem(pos, 0)
         }
-        parent.check(true)
+        parent.check(true, checkChildren)
         itemsChecked!!.addWithChildren(parent)
     }
 
@@ -498,10 +625,10 @@ class ListManager(
         if (item.isChild) {
             val (_, parent) = itemsChecked!!.findParent(item)!!
             itemsChecked!!.removeWithChildren(parent)
-            parent.findChild(item.id)!!.checked = false
-            parent.checked = false
+            parent.findChild(item.id)?.check(false, checkChildren = false)
+            parent.check(false, checkChildren = false)
             val (insertPos, count) = items.addWithChildren(parent)
-            if (items == this@ListManager.items) {
+            if (items === this@ListManager.items) {
                 adapter.notifyItemRangeInserted(insertPos, count)
                 items.notifyPreviousFirstItem(insertPos, count)
             }
@@ -509,7 +636,7 @@ class ListManager(
             itemsChecked!!.removeWithChildren(item)
             item.check(false, uncheckChildren)
             val (insertPos, count) = items.addWithChildren(item)
-            if (items == this@ListManager.items) {
+            if (items === this@ListManager.items) {
                 adapter.notifyItemRangeInserted(insertPos, count)
                 items.notifyPreviousFirstItem(insertPos, count)
             }
@@ -522,16 +649,17 @@ class ListManager(
         if (isChild) {
             return
         }
-        if (shouldParentBeChecked()) {
-            changeCheckedParent(this, true, changeChildren = true, items = items)
+        if (preferences.autoCheckParent.value && taskReminder == null && shouldParentBeChecked()) {
+            changeCheckedParent(this, true, changeChildren = false, items = items)
         }
         if (shouldParentBeUnchecked()) {
-            changeCheckedParent(this, false, changeChildren = false, items = items)
+            check(false, checkChildren = false)
+            if (items === this@ListManager.items) adapter.notifyListItemChanged(id)
         }
     }
 
     private fun checkParent(item: ListItem, checked: Boolean) {
-        val (parentPos, parent) = items.findParent(item)!!
+        val (parentPos, parent) = items.findParent(item) ?: return
         if (parent.checked != checked) {
             parent.checked = checked
             parent.checkedTimestamp = if (checked) uniqueCurrentMillis() else null

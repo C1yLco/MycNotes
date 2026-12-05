@@ -4,7 +4,6 @@ import android.view.ViewGroup
 import androidx.annotation.ColorInt
 import androidx.core.widget.NestedScrollView
 import androidx.recyclerview.widget.DiffUtil
-import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
 import com.philkes.notallyx.data.model.ListItem
 import com.philkes.notallyx.data.model.NoteViewMode
@@ -21,7 +20,7 @@ class ListItemAdapter(
     private val listManager: ListManager,
     private val isCheckedListAdapter: Boolean,
     scrollView: NestedScrollView,
-) : ListAdapter<ListItem, ListItemVH>(DIFF_CALLBACK), HighlightText {
+) : RecyclerView.Adapter<ListItemVH>(), HighlightText {
 
     private val itemAdapterBase =
         object :
@@ -44,17 +43,39 @@ class ListItemAdapter(
             notifyDataSetChanged()
         }
 
-    lateinit var items: MutableList<ListItem>
+    var items: MutableList<ListItem> = mutableListOf()
         private set
 
-    override fun submitList(list: MutableList<ListItem>?) {
-        list?.let { items = it }
-        super.submitList(list)
-    }
+    private fun getItem(position: Int): ListItem = items[position]
 
-    override fun submitList(list: MutableList<ListItem>?, commitCallback: Runnable?) {
-        list?.let { items = it }
-        super.submitList(list, commitCallback)
+    override fun getItemCount(): Int = items.size
+
+    val currentList: List<ListItem>
+        get() = items
+
+    fun submitList(list: MutableList<ListItem>) = submitList(list, null)
+
+    fun submitList(list: MutableList<ListItem>, commitCallback: Runnable?) {
+        val previous = items
+        val diff = DiffUtil.calculateDiff(object : DiffUtil.Callback() {
+            override fun getOldListSize() = previous.size
+            override fun getNewListSize() = list.size
+
+            override fun areItemsTheSame(oldItemPosition: Int, newItemPosition: Int) =
+                DIFF_CALLBACK.areItemsTheSame(previous[oldItemPosition], list[newItemPosition])
+
+            override fun areContentsTheSame(oldItemPosition: Int, newItemPosition: Int) =
+                DIFF_CALLBACK.areContentsTheSame(previous[oldItemPosition], list[newItemPosition])
+        })
+        items = list
+        diff.dispatchUpdatesTo(this)
+        val previousById = previous.associateBy { it.id }
+        if (list.any { item ->
+            previousById[item.id]?.let { it.collapsed != item.collapsed } == true
+        }) {
+            notifyDataSetChanged()
+        }
+        commitCallback?.run()
     }
 
     override fun onAttachedToRecyclerView(recyclerView: RecyclerView) {
@@ -79,8 +100,9 @@ class ListItemAdapter(
     internal fun selectHighlight(pos: Int) = itemAdapterBase.selectHighlight(pos)
 
     internal fun notifyListItemChanged(id: Int) {
-        val list = currentList
+        val list = items
         val index = list.indexOfFirst { it.id == id }
+        if (index < 0) return
         val item = list[index]
         if (item.isChild) {
             notifyItemChanged(index)
@@ -98,7 +120,10 @@ class ListItemAdapter(
                 override fun areContentsTheSame(oldItem: ListItem, newItem: ListItem) =
                     oldItem.body == newItem.body &&
                         oldItem.isChild == newItem.isChild &&
-                        oldItem.checked == newItem.checked
+                        oldItem.checked == newItem.checked &&
+                        oldItem.collapsed == newItem.collapsed &&
+                        oldItem.taskReminder == newItem.taskReminder &&
+                        oldItem.children.map { it.id } == newItem.children.map { it.id }
             }
     }
 }

@@ -197,4 +197,49 @@ class ReminderRepetitionTest {
         val expected = createDate(2023, Calendar.MAY, 13, 10, 0)
         assertEquals(expected, reminder.nextNotification(from))
     }
+    @Test
+    fun `weekly recurrence respects selected weekdays and its start boundary`() {
+        val reminder = Reminder(
+            1,
+            createDate(2024, Calendar.JANUARY, 2),
+            Repetition(
+                1,
+                RepetitionTimeUnit.WEEKS,
+                weekdays = setOf(Calendar.MONDAY, Calendar.WEDNESDAY),
+            ),
+        )
+        val wednesday = createDate(2024, Calendar.JANUARY, 3)
+        val monday = createDate(2024, Calendar.JANUARY, 8)
+        assertEquals(wednesday, reminder.nextNotification(createDate(2024, Calendar.JANUARY, 1)))
+        assertEquals(monday, reminder.nextNotification(wednesday))
+        assertEquals(monday, reminder.completeOccurrence(wednesday).nextDue)
+        assertEquals(monday, reminder.completeOccurrence(wednesday).nextNotification(wednesday))
+    }
+
+    @Test
+    fun `completing early skips the due occurrence and retains the monthly anchor`() {
+        val reminder = Reminder(
+            1,
+            createDate(2024, Calendar.JANUARY, 31),
+            Repetition(1, RepetitionTimeUnit.MONTHS),
+        )
+        val early = createDate(2024, Calendar.JANUARY, 30)
+        val february = reminder.completeOccurrence(early)
+        assertEquals(createDate(2024, Calendar.FEBRUARY, 29), february.nextDue)
+        val march = february.completeOccurrence(createDate(2024, Calendar.MARCH, 1))
+        assertEquals(createDate(2024, Calendar.MARCH, 31), march.nextDue)
+    }
+
+    @Test
+    fun `custom intervals skip elapsed occurrences`() {
+        val reminder = Reminder(
+            1,
+            createDate(2024, Calendar.JANUARY, 1),
+            Repetition(3, RepetitionTimeUnit.DAYS),
+        )
+        assertEquals(
+            createDate(2024, Calendar.JANUARY, 10),
+            reminder.completeOccurrence(createDate(2024, Calendar.JANUARY, 8)).nextDue,
+        )
+    }
 }

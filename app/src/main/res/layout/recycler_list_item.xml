@@ -62,13 +62,47 @@
               android:paddingBottom="8dp"
               android:layout_alignParentTop="true"
               android:layout_toEndOf="@id/CheckBox"
-              android:layout_alignParentEnd="true"
               android:background="@null"
               android:hint="@string/item"
               android:imeOptions="actionNext"
               android:inputType="textMultiLine"
-              android:layout_marginEnd="48dp"
+              android:layout_toStartOf="@id/ChecklistRowControls"
               android:textAppearance="?attr/textAppearanceBodyLarge" />
+            <LinearLayout
+                android:id="@+id/ChecklistRowControls"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_alignParentEnd="true"
+                android:layout_marginEnd="48dp"
+                android:orientation="horizontal">
+
+                <ImageButton
+                    android:id="@+id/Collapse"
+                    android:layout_width="40dp"
+                    android:layout_height="48dp"
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:contentDescription="@string/todo_collapse"
+                    android:visibility="gone"
+                    app:srcCompat="@drawable/design_chevron_down" />
+
+                <ImageButton
+                    android:id="@+id/Indent"
+                    android:layout_width="40dp"
+                    android:layout_height="48dp"
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:contentDescription="@string/todo_indent"
+                    android:visibility="gone"
+                    app:srcCompat="@drawable/design_chevron" />
+
+                <ImageButton
+                    android:id="@+id/RowActions"
+                    android:layout_width="40dp"
+                    android:layout_height="48dp"
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:contentDescription="@string/todo_row_actions"
+                    app:srcCompat="@drawable/more_vert"
+                    app:tint="@color/design_secondary_text" />
+            </LinearLayout>
         </RelativeLayout>
     </cn.leaqi.drawer.SwipeDrawer>
 

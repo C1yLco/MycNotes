@@ -17,6 +17,26 @@ class ListManagerCheckedTest : ListManagerTestBase() {
     // region changeChecked
 
     @Test
+    fun `turning off automatic parent completion keeps checked children in their group`() {
+        setSorting(ListItemSort.AUTO_SORT_BY_CHECKED, autoCheckParent = false)
+        listManager.changeIsChild(1, true)
+        listManager.changeIsChild(2, true)
+
+        listManager.changeChecked(1, true)
+        listManager.changeChecked(2, true)
+
+        "A".assertIsNotChecked()
+        "B".assertIsChecked()
+        "C".assertIsChecked()
+        items.assertOrder("A", "B", "C", "D", "E", "F")
+        itemsChecked!!.assertSize(0)
+
+        listManager.changeChecked(0, true)
+
+        itemsChecked!!.assertOrder("A", "B", "C")
+    }
+
+    @Test
     fun `changeChecked checks item`() {
         setSorting(ListItemSort.NO_AUTO_SORT)
         listManager.changeChecked(0, checked = true, pushChange = true)

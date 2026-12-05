@@ -433,6 +433,17 @@ class SettingsFragment : Fragment() {
             }
 
             launch {
+                autoCheckParent.flow.collect { value ->
+                    binding.AutoCheckParent.setup(
+                        autoCheckParent,
+                        value,
+                        requireContext(),
+                        layoutInflater,
+                    ) { enabled -> model.savePreference(autoCheckParent, enabled) }
+                }
+            }
+
+            launch {
                 defaultListNoteViewMode.flow.collect { value ->
                     binding.DefaultListNoteViewMode.setup(
                         defaultListNoteViewMode,

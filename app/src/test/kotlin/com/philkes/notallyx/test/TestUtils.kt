@@ -83,23 +83,8 @@ fun mockAndroidLog() {
 
 fun ListItemDragCallback.simulateDrag(positionFrom: Int, positionTo: Int, itemCount: Int) {
     this.reset()
-    var from = positionFrom
-    if (positionFrom < positionTo) {
-        for (i in positionFrom until positionTo) {
-            val to = i + 1 + itemCount - 1
-            val moved = this.move(from, to)
-            if (moved) {
-                from = i + 1
-            }
-        }
-    } else {
-        for (i in positionFrom downTo positionTo + 1) {
-            val moved = this.move(from, i - 1)
-            if (moved) {
-                from = i - 1
-            }
-        }
-    }
+    val target = if (positionFrom < positionTo) positionTo + itemCount - 1 else positionTo
+    this.move(positionFrom, target)
     this.onDragEnd()
 }
 

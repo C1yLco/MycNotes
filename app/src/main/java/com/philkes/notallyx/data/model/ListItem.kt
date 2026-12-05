@@ -8,6 +8,9 @@ data class ListItem(
     var children: MutableList<ListItem>,
     var id: Int = -1,
     var checkedTimestamp: Long? = null,
+    var collapsed: Boolean = false,
+    var createdOrder: Long? = null,
+    var taskReminder: Reminder? = null,
 ) : Cloneable {
 
     public override fun clone(): Any {
@@ -20,6 +23,9 @@ data class ListItem(
             children.map { it.clone() as ListItem }.toMutableList(),
             id,
             checkedTimestamp,
+            collapsed,
+            createdOrder,
+            taskReminder,
         )
     }
 
@@ -34,8 +40,15 @@ data class ListItem(
             this.order == other.order &&
             this.checked == other.checked &&
             this.isChild == other.isChild &&
-            this.checkedTimestamp == other.checkedTimestamp)
+            this.checkedTimestamp == other.checkedTimestamp &&
+            this.collapsed == other.collapsed &&
+            this.createdOrder == other.createdOrder &&
+            this.taskReminder == other.taskReminder)
     }
+
+    override fun hashCode(): Int =
+        listOf(body, order, checked, isChild, checkedTimestamp, collapsed, createdOrder, taskReminder)
+            .hashCode()
 
     val itemCount: Int
         get() = children.size + 1

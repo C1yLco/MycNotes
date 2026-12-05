@@ -87,6 +87,8 @@ class NotallyXPreferences private constructor(private val context: ContextWrappe
             R.string.list_item_auto_sort,
         )
 
+    val autoCheckParent = BooleanPreference("autoCheckParent", preferences, true, R.string.todo_auto_check_parent)
+
     val defaultListNoteViewMode =
         createEnumPreference(
             preferences,
@@ -363,6 +365,7 @@ class NotallyXPreferences private constructor(private val context: ContextWrappe
                 notesView,
                 notesSorting,
                 listItemSorting,
+                autoCheckParent,
                 maxItems,
                 maxLines,
                 maxTitle,

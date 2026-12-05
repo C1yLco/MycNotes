@@ -23,14 +23,16 @@ fun Context.createNotification(
     summaryIconResId: Int = R.drawable.notebook_multiple,
     actions: Collection<NotificationCompat.Action> = listOf(),
 ): Pair<Notification, Notification> {
-    val contentText =
+    val taskBody = note.items.firstOrNull { it.taskReminder?.id == reminderId && reminderId != null }
+        ?.body
+    val contentText = taskBody ?:
         if (note.type == com.philkes.notallyx.data.model.Type.LIST) {
             note.items.joinToString("\n") { (if (it.checked) "✅ " else "🔳 ") + it.body }
         } else {
             note.body
         }
 
-    val bigText =
+    val bigText = taskBody ?:
         if (note.type == com.philkes.notallyx.data.model.Type.LIST) {
             note.items.joinToString("\n") { (if (it.checked) "✅ " else "🔳 ") + it.body }
         } else {
