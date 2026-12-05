@@ -298,34 +298,29 @@ class SettingsFragment : Fragment() {
             }
 
             launch {
-                combine(theme.flow, useDynamicColors.flow) { themeValue, useDynamicColorsValue ->
-                        Pair(themeValue, useDynamicColorsValue)
+                theme.flow.collect { themeValue ->
+                    binding.Theme.setup(
+                        theme,
+                        themeValue,
+                        requireContext(),
+                        layoutInflater,
+                    ) { newThemeValue ->
+                        model.savePreference(theme, newThemeValue)
+                        val packageManager = requireContext().packageManager
+                        val intent =
+                            packageManager.getLaunchIntentForPackage(
+                                requireContext().packageName
+                            )
+                        val componentName = intent!!.component
+                        val mainIntent =
+                            Intent.makeRestartActivityTask(componentName).apply {
+                                putExtra(MainActivity.EXTRA_FRAGMENT_TO_OPEN, R.id.Settings)
+                            }
+                        mainIntent.setPackage(requireContext().packageName)
+                        requireContext().startActivity(mainIntent)
+                        Runtime.getRuntime().exit(0)
                     }
-                    .collect { (themeValue, useDynamicColorsValue) ->
-                        binding.Theme.setup(
-                            theme,
-                            themeValue,
-                            useDynamicColorsValue,
-                            requireContext(),
-                            layoutInflater,
-                        ) { newThemeValue, newUseDynamicColorsValue ->
-                            model.savePreference(theme, newThemeValue)
-                            model.savePreference(useDynamicColors, newUseDynamicColorsValue)
-                            val packageManager = requireContext().packageManager
-                            val intent =
-                                packageManager.getLaunchIntentForPackage(
-                                    requireContext().packageName
-                                )
-                            val componentName = intent!!.component
-                            val mainIntent =
-                                Intent.makeRestartActivityTask(componentName).apply {
-                                    putExtra(MainActivity.EXTRA_FRAGMENT_TO_OPEN, R.id.Settings)
-                                }
-                            mainIntent.setPackage(requireContext().packageName)
-                            requireContext().startActivity(mainIntent)
-                            Runtime.getRuntime().exit(0)
-                        }
-                    }
+                }
             }
 
             launch {
@@ -917,6 +912,7 @@ class SettingsFragment : Fragment() {
                         requireContext(),
                         layoutInflater,
                         R.string.data_in_public_message,
+                        showSwitch = false,
                     ) { enabled ->
                         if (enabled) {
                             DatabaseTransitionActivity.start(

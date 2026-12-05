@@ -86,9 +86,6 @@ import com.google.android.material.chip.Chip
 import com.google.android.material.chip.ChipGroup
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.shape.MaterialShapeDrawable
-import com.google.android.material.shape.RelativeCornerSize
-import com.google.android.material.shape.RoundedCornerTreatment
-import com.google.android.material.shape.ShapeAppearanceModel
 import com.google.android.material.snackbar.Snackbar
 import com.google.android.material.textfield.MaterialAutoCompleteTextView
 import com.philkes.notallyx.R
@@ -803,7 +800,7 @@ fun View.setControlsColorForAllViews(
                 setSelectionHandleColor(controlsColor.withAlpha(0.8f))
             }
         }
-        if (this is CompoundButton) {
+        if (this is CompoundButton && this !is MaterialCheckBox) {
             buttonTintList = controlsStateList
         }
         if (this is MaterialButton) {
@@ -811,9 +808,6 @@ fun View.setControlsColorForAllViews(
         }
         if (this is ImageButton) {
             imageTintList = controlsStateList
-        }
-        if (this is MaterialCheckBox) {
-            buttonIconTintList = ColorStateList.valueOf(backgroundColor)
         }
         if (overwriteBackground) {
             backgroundTintList = ColorStateList.valueOf(controlsColor)
@@ -1026,6 +1020,7 @@ fun View.showSnackbar(
     onActionListener: View.OnClickListener? = null,
 ) =
     Snackbar.make(this, message, Snackbar.LENGTH_LONG)
+        .setTextColor(ContextCompat.getColor(context, R.color.design_snackbar_text))
         .apply { actionResId?.let { setAction(it, onActionListener) } }
         .show()
 
@@ -1107,10 +1102,12 @@ fun ChipGroup.bindLabels(
         val labelSize = textSize.displayBodySize
         for (label in labels) {
             LabelBinding.inflate(inflater, this, true).root.apply {
-                background = getOutlinedDrawable(this@bindLabels.context)
                 setTextSizeSp(labelSize)
                 text = label
-                color?.let { setControlsContrastColorForAllViews(it) }
+                color?.let {
+                    setControlsContrastColorForAllViews(it, overwriteBackground = false)
+                    backgroundTintList = ColorStateList.valueOf(it.getSlightContrastColor())
+                }
                 onClick?.let { setOnClickListener { it(label) } }
                 onLongClick?.let {
                     setOnLongClickListener {
@@ -1120,20 +1117,6 @@ fun ChipGroup.bindLabels(
                 }
             }
         }
-    }
-}
-
-private fun getOutlinedDrawable(context: Context): MaterialShapeDrawable {
-    val model =
-        ShapeAppearanceModel.builder()
-            .setAllCorners(RoundedCornerTreatment())
-            .setAllCornerSizes(RelativeCornerSize(0.5f))
-            .build()
-
-    return MaterialShapeDrawable(model).apply {
-        fillColor = ColorStateList.valueOf(0)
-        strokeWidth = context.resources.displayMetrics.density
-        strokeColor = ContextCompat.getColorStateList(context, R.color.chip_stroke)
     }
 }
 

@@ -1,6 +1,7 @@
 package com.philkes.notallyx.presentation.view.note.action
 
 import android.app.Dialog
+import android.content.res.ColorStateList
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
@@ -15,7 +16,9 @@ import com.google.android.material.bottomsheet.BottomSheetBehavior.BottomSheetCa
 import com.google.android.material.bottomsheet.BottomSheetBehavior.STATE_HIDDEN
 import com.google.android.material.bottomsheet.BottomSheetDialog
 import com.google.android.material.bottomsheet.BottomSheetDialogFragment
+import com.google.android.material.shape.MaterialShapeDrawable
 import com.philkes.notallyx.databinding.BottomSheetActionBinding
+import com.philkes.notallyx.databinding.DesignSheetHandleBinding
 import com.philkes.notallyx.presentation.dp
 import com.philkes.notallyx.presentation.getColorFromAttr
 import com.philkes.notallyx.presentation.isLightColor
@@ -54,9 +57,10 @@ open class ActionBottomSheet(
                         LinearLayout.LayoutParams.WRAP_CONTENT,
                     )
                 orientation = LinearLayout.VERTICAL
-                setPadding(8.dp, 18.dp, 8.dp, 8.dp)
+                setPadding(8.dp, 0, 8.dp, 8.dp)
             }
         scrollView.addView(layout)
+        DesignSheetHandleBinding.inflate(inflater, layout, true)
         actions.forEach { action ->
             if (action.showDividerAbove) {
                 val divider =
@@ -90,7 +94,6 @@ open class ActionBottomSheet(
 
         color?.let {
             layout.apply {
-                setBackgroundColor(it)
                 setControlsContrastColorForAllViews(it, overwriteBackground = false)
             }
         }
@@ -117,6 +120,10 @@ open class ActionBottomSheet(
         dialog.setOnShowListener {
             dialog.findViewById<View>(com.google.android.material.R.id.design_bottom_sheet)?.let {
                 bottomSheet ->
+                color?.let { tint ->
+                    (bottomSheet.background as? MaterialShapeDrawable)?.fillColor =
+                        ColorStateList.valueOf(tint)
+                }
                 BottomSheetBehavior.from(bottomSheet).apply {
                     state = BottomSheetBehavior.STATE_EXPANDED
                     isHideable = true

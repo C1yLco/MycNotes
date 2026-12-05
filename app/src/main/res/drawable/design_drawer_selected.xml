@@ -1,0 +1,4 @@
+<shape xmlns:android="http://schemas.android.com/apk/res/android">
+    <solid android:color="@color/design_selection" />
+    <corners android:radius="@dimen/design_field_radius" />
+</shape>

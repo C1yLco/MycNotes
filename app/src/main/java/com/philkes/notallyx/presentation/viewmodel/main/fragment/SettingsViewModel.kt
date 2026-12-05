@@ -283,7 +283,6 @@ class SettingsViewModel(
     ) {
         val oldBackupsFolder = preferences.backupsFolder.value
         val themeBefore = preferences.theme.value
-        val useDynamicColorsBefore = preferences.useDynamicColors.value
         val oldStartView = preferences.startView.value
 
         val success = preferences.import(context, uri)
@@ -291,7 +290,6 @@ class SettingsViewModel(
         finishImportPreferences(
             oldBackupsFolder,
             themeBefore,
-            useDynamicColorsBefore,
             oldStartView,
             context,
             askForUriPermissions,
@@ -305,19 +303,16 @@ class SettingsViewModel(
     private fun finishImportPreferences(
         oldBackupsFolder: String,
         themeBefore: Theme,
-        useDynamicColorsBefore: Boolean,
         oldStartView: String,
         context: Context,
         askForUriPermissions: (uri: Uri) -> Unit,
         callback: () -> Unit,
     ) {
         val backupFolder = preferences.backupsFolder.getFreshValue()
-        val hasUseDynamicColorsChange =
-            useDynamicColorsBefore != preferences.useDynamicColors.getFreshValue()
         if (oldBackupsFolder != backupFolder) {
             showRefreshBackupsFolderAfterThemeChange = true
             previousBackupsFolder = oldBackupsFolder
-            if (themeBefore == preferences.theme.getFreshValue() && !hasUseDynamicColorsChange) {
+            if (themeBefore == preferences.theme.getFreshValue()) {
                 refreshBackupsFolder(
                     context,
                     backupFolder,

@@ -3,4 +3,13 @@
     <integer name="config_navAnimTime">300</integer>
     <dimen name="afs_min_touch_target_size">14dp</dimen>
     <fraction name="alpha_secondary">0.65</fraction>
+    <dimen name="design_group_radius">18dp</dimen>
+    <dimen name="design_dialog_radius">20dp</dimen>
+    <dimen name="design_field_radius">12dp</dimen>
+    <dimen name="design_small_radius">8dp</dimen>
+    <dimen name="design_inset">16dp</dimen>
+    <dimen name="design_gap">8dp</dimen>
+    <dimen name="design_separator_size">1px</dimen>
+    <dimen name="design_large_title">32sp</dimen>
+    <dimen name="design_body">16sp</dimen>
 </resources>

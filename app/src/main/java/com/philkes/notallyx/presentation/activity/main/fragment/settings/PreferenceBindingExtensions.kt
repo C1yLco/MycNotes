@@ -14,7 +14,6 @@ import android.view.View
 import android.view.inputmethod.EditorInfo
 import androidx.core.view.isVisible
 import androidx.core.widget.doAfterTextChanged
-import com.google.android.material.color.DynamicColors
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.slider.Slider
 import com.google.android.material.textfield.TextInputLayout.END_ICON_PASSWORD_TOGGLE
@@ -23,7 +22,7 @@ import com.philkes.notallyx.databinding.ChoiceItemBinding
 import com.philkes.notallyx.databinding.DialogDatetimeFormatBinding
 import com.philkes.notallyx.databinding.DialogNotesSortBinding
 import com.philkes.notallyx.databinding.DialogPreferenceBooleanBinding
-import com.philkes.notallyx.databinding.DialogPreferenceEnumWithToggleBinding
+import com.philkes.notallyx.databinding.DialogPreferenceThemeBinding
 import com.philkes.notallyx.databinding.DialogSelectionBoxBinding
 import com.philkes.notallyx.databinding.DialogTextInputBinding
 import com.philkes.notallyx.databinding.PreferenceBinding
@@ -210,17 +209,16 @@ fun PreferenceBinding.setup(
 fun PreferenceBinding.setup(
     themePreference: EnumPreference<Theme>,
     themeValue: Theme,
-    useDynamicColorsValue: Boolean,
     context: Context,
     layoutInflater: LayoutInflater,
-    onSave: (theme: Theme, useDynamicColors: Boolean) -> Unit,
+    onSave: (theme: Theme) -> Unit,
 ) {
     Title.setText(themePreference.titleResId!!)
 
     Value.text = themeValue.getText(context)
 
     root.setOnClickListener {
-        val layout = DialogPreferenceEnumWithToggleBinding.inflate(layoutInflater, null, false)
+        val layout = DialogPreferenceThemeBinding.inflate(layoutInflater, null, false)
         Theme.entries.forEachIndexed { idx, theme ->
             ChoiceItemBinding.inflate(layoutInflater).root.apply {
                 id = idx
@@ -233,20 +231,13 @@ fun PreferenceBinding.setup(
             }
         }
 
-        layout.Toggle.apply {
-            isVisible = DynamicColors.isDynamicColorAvailable()
-            setText(R.string.theme_use_dynamic_colors)
-            isChecked = useDynamicColorsValue
-        }
-
         MaterialAlertDialogBuilder(context)
             .setTitle(themePreference.titleResId)
             .setView(layout.root)
             .setPositiveButton(R.string.save) { dialog, _ ->
                 dialog.cancel()
                 val theme = layout.EnumRadioGroup.checkedTag() as Theme
-                val useDynamicColors = layout.Toggle.isChecked
-                onSave(theme, useDynamicColors)
+                onSave(theme)
             }
             .setCancelButton()
             .show()
@@ -261,6 +252,7 @@ fun PreferenceBinding.setup(
     messageResId: Int? = null,
     enabled: Boolean = true,
     disabledTextResId: Int? = null,
+    showSwitch: Boolean = true,
     onSave: (newValue: Boolean) -> Unit,
 ) {
     Title.setText(preference.titleResId!!)
@@ -269,6 +261,15 @@ fun PreferenceBinding.setup(
         Value.setText(if (value) R.string.enabled else R.string.disabled)
     } else {
         disabledTextResId?.let { Value.setText(it) }
+    }
+    Chevron.isVisible = !showSwitch
+    Toggle.apply {
+        isVisible = showSwitch
+        isEnabled = enabled
+        contentDescription = Title.text
+        setOnCheckedChangeListener(null)
+        isChecked = value
+        setOnCheckedChangeListener { _, checked -> onSave(checked) }
     }
     root.isEnabled = enabled
     root.setOnClickListener {

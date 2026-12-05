@@ -393,7 +393,6 @@
     <string name="text_size_overview">حجم النص (عرض النظرة العامة)</string>
     <string name="text_size_preview">نص تجريبي (Lorem ipsum dolor sit)</string>
     <string name="theme">المظهر</string>
-    <string name="theme_use_dynamic_colors">استخدام ألوان خلفية النظام</string>
     <string name="time">الوقت</string>
     <string name="time_24h">24 ساعة</string>
     <string name="time_am_pm">ص/م</string>

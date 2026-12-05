@@ -33,6 +33,7 @@ class NotallyXPreferences private constructor(private val context: ContextWrappe
     }
 
     val theme = createEnumPreference(preferences, "theme", Theme.FOLLOW_SYSTEM, R.string.theme)
+    // Legacy key retained for compatibility with exported settings.
     val useDynamicColors = BooleanPreference("useDynamicColors", preferences, false)
     val textSizeNoteEditor =
         FloatPreference(

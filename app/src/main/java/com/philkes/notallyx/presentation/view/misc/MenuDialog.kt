@@ -5,6 +5,7 @@ import android.view.ViewGroup.LayoutParams
 import android.widget.LinearLayout
 import androidx.core.widget.NestedScrollView
 import com.google.android.material.bottomsheet.BottomSheetDialog
+import com.philkes.notallyx.databinding.DesignSheetHandleBinding
 import com.philkes.notallyx.databinding.MenuItemBinding
 
 class MenuDialog(context: Context) : BottomSheetDialog(context) {
@@ -14,13 +15,14 @@ class MenuDialog(context: Context) : BottomSheetDialog(context) {
     init {
         val params = LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT)
 
-        linearLayout = LinearLayout(context)
+        linearLayout = LinearLayout(this.context)
         linearLayout.layoutParams = params
         linearLayout.orientation = LinearLayout.VERTICAL
 
-        val scrollView = NestedScrollView(context)
+        val scrollView = NestedScrollView(this.context)
         scrollView.layoutParams = params
 
+        DesignSheetHandleBinding.inflate(layoutInflater, linearLayout, true)
         scrollView.addView(linearLayout)
         setContentView(scrollView)
     }

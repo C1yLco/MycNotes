@@ -393,7 +393,6 @@
     <string name="text_size_overview">Μέγεθος κειμένου (Επισκόπηση)</string>
     <string name="text_size_preview">Lorem ipsum dolor sit</string>
     <string name="theme">Θέμα</string>
-    <string name="theme_use_dynamic_colors">Χρήση των χρωμάτων της ταπετσαρίας του συστήματος</string>
     <string name="time">Ώρα</string>
     <string name="time_24h">24 ώρες</string>
     <string name="time_am_pm">π.μ./μ.μ.</string>

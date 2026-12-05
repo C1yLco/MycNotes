@@ -19,7 +19,7 @@
 - **Code Formatter**: `ktfmt` with Kotlin standard style (`kotlinLangStyle`).
 
 ### UI Framework & Conventions
-- **UI System**: Android Views (XML layouts) with `MaterialComponents` / Material 3 styling.
+- **UI System**: Android Views (XML layouts) with the iOS + ColorOS + MIUI design tokens in `docs/design-system.md`. Use the custom styles on the Material Components base theme and avoid Material 3, Material You, and dynamic colors.
 - **View Binding**: ViewBinding and DataBinding enabled (`buildFeatures { viewBinding = true; dataBinding = true }`).
 - **Navigation**: Jetpack Navigation Component with NavHostFragment and XML navigation graphs (`navigation.xml`).
 - **Lists**: `RecyclerView` using custom ViewHolders (`*VH`), ListAdapters / custom Adapters (`*Adapter`), and `ItemTouchHelper` for drag-and-drop / swipe interactions.
