@@ -22,11 +22,13 @@ import android.text.InputType
 import android.text.Spannable
 import android.text.Spanned
 import android.text.TextWatcher
+import android.text.style.BackgroundColorSpan
 import android.text.style.CharacterStyle
 import android.text.style.StrikethroughSpan
 import android.text.style.StyleSpan
 import android.text.style.SuggestionSpan
 import android.text.style.TypefaceSpan
+import android.text.style.UnderlineSpan
 import android.text.style.URLSpan
 import android.util.TypedValue
 import android.view.ContextThemeWrapper
@@ -41,6 +43,7 @@ import android.view.ViewGroup
 import android.view.Window
 import android.view.WindowManager
 import android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE
+import android.view.inputmethod.BaseInputConnection
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
 import android.widget.Button
@@ -113,6 +116,8 @@ import com.philkes.notallyx.presentation.viewmodel.preference.TimeFormat
 import com.philkes.notallyx.presentation.viewmodel.preference.displayBodySize
 import com.philkes.notallyx.utils.backup.NotesAndAttachments
 import com.philkes.notallyx.utils.changehistory.ChangeHistory
+import com.philkes.notallyx.utils.changehistory.EditTextHistoryTarget
+import com.philkes.notallyx.utils.changehistory.TypingEdit
 import com.philkes.notallyx.utils.changehistory.EditTextState
 import com.philkes.notallyx.utils.changehistory.EditTextWithHistoryChange
 import com.philkes.notallyx.utils.getUrl
@@ -132,8 +137,9 @@ import me.zhanghai.android.fastscroll.PopupStyles
  */
 fun String.applySpans(representations: List<SpanRepresentation>): Editable {
     val editable = Editable.Factory.getInstance().newEditable(this)
-    representations.forEach { (start, end, bold, link, linkData, italic, monospace, strikethrough)
-        ->
+    representations.forEach { representation ->
+        val (start, end, bold, link, linkData, italic, monospace, strikethrough, underline, highlight) =
+            representation
         try {
             if (bold) {
                 editable.setSpan(createBoldSpan(), start, end)
@@ -148,6 +154,8 @@ fun String.applySpans(representations: List<SpanRepresentation>): Editable {
             if (monospace) {
                 editable.setSpan(TypefaceSpan("monospace"), start, end)
             }
+            if (underline) editable.setSpan(UnderlineSpan(), start, end)
+            if (highlight) editable.setSpan(createHighlightSpan(), start, end)
             if (strikethrough) {
                 editable.setSpan(StrikethroughSpan(), start, end)
             }
@@ -156,6 +164,40 @@ fun String.applySpans(representations: List<SpanRepresentation>): Editable {
         }
     }
     return editable
+}
+
+// Translucent amber keeps the existing text color readable in light and dark mode.
+private const val NOTE_HIGHLIGHT_COLOR = 0x66FFB020
+
+fun createHighlightSpan() = BackgroundColorSpan(NOTE_HIGHLIGHT_COLOR)
+
+fun CharacterStyle.isNoteHighlight() =
+    (underlying as? BackgroundColorSpan)?.backgroundColor == NOTE_HIGHLIGHT_COLOR
+
+fun Spanned.extractNoteSpans(): List<SpanRepresentation> {
+    val representations = linkedMapOf<Pair<Int, Int>, SpanRepresentation>()
+    getSpans<CharacterStyle>().forEach { span ->
+        val start = getSpanStart(span)
+        val end = getSpanEnd(span)
+        if (start < 0 || start >= end || end > length) return@forEach
+        val result = representations.getOrPut(start to end) { SpanRepresentation(start, end) }
+        when (val style = span.underlying) {
+            is StyleSpan -> {
+                result.bold = result.bold || (style.style and Typeface.BOLD) != 0
+                result.italic = result.italic || (style.style and Typeface.ITALIC) != 0
+            }
+            is URLSpan -> {
+                result.link = true
+                result.linkData = style.url
+            }
+            is TypefaceSpan -> result.monospace = result.monospace || style.family == "monospace"
+            is StrikethroughSpan -> result.strikethrough = true
+            is UnderlineSpan -> result.underline = true
+            is BackgroundColorSpan ->
+                result.highlight = result.highlight || style.backgroundColor == NOTE_HIGHLIGHT_COLOR
+        }
+    }
+    return representations.values.filter { it.isNotUseless() }
 }
 
 fun createBoldSpan() =
@@ -177,9 +219,11 @@ fun Editable.removeSelectionFromSpans(
     spans: Collection<CharacterStyle> =
         getSpans(selectionStart, selectionEnd, CharacterStyle::class.java).toList(),
 ) {
+    if (selectionStart >= selectionEnd) return
     for (span in spans) {
         val spanStart = getSpanStart(span)
         val spanEnd = getSpanEnd(span)
+        if (spanEnd <= selectionStart || spanStart >= selectionEnd) continue
 
         when {
             // Case 1: Selection is exactly the span's range (remove entire span)
@@ -193,7 +237,16 @@ fun Editable.removeSelectionFromSpans(
                 // Reapply two new spans: one for the part before the selection, and one for the
                 // part after
                 setSpan(span, spanStart, selectionStart, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)
-                setSpan(span, selectionEnd, spanEnd, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)
+                val right = when (val style = span.underlying) {
+                    is URLSpan -> URLSpan(style.url)
+                    is StyleSpan -> if (style.style == Typeface.BOLD) createBoldSpan() else StyleSpan(style.style)
+                    is TypefaceSpan -> TypefaceSpan(style.family)
+                    is StrikethroughSpan -> StrikethroughSpan()
+                    is UnderlineSpan -> UnderlineSpan()
+                    is BackgroundColorSpan -> BackgroundColorSpan(style.backgroundColor)
+                    else -> CharacterStyle.wrap(style)
+                }
+                setSpan(right, selectionEnd, spanEnd, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)
             }
             // Case 3: Selection overlaps the start of the span (trim the span)
             selectionStart <= spanStart && selectionEnd < spanEnd -> {
@@ -355,17 +408,39 @@ fun EditText.createListTextWatcherWithHistory(
 
 fun StylableEditTextWithHistory.createTextWatcherWithHistory(
     changeHistory: ChangeHistory,
+    target: EditTextHistoryTarget,
+    groupTyping: Boolean,
     onTextChanged: ((text: CharSequence, start: Int, count: Int) -> Unit)? = null,
     updateModel: (text: Editable) -> Unit,
 ) =
     object : TextWatcher {
         private lateinit var stateBefore: EditTextState
+        private var typing: TypingEdit? = null
+        private var composingBefore: Int? = null
+        private var changedStart = 0
+        private var removedCount = 0
+        private var addedCount = 0
+
+        private fun composingStart(text: CharSequence?): Int? =
+            (text as? Spannable)?.let { BaseInputConnection.getComposingSpanStart(it) }
+                ?.takeIf { it >= 0 }
 
         override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {
-            stateBefore = EditTextState(getTextClone(), selectionStart)
+            stateBefore = EditTextState(getTextClone(), selectionStart, selectionEnd)
+            composingBefore = if (groupTyping) composingStart(s) else null
+            typing =
+                if (groupTyping && selectionStart >= 0 && selectionStart == selectionEnd &&
+                    ((count == 0 && after == 1 && start == selectionStart) ||
+                        (count == 1 && after == 0 && start + count == selectionStart))
+                ) TypingEdit(start, count, after, android.os.SystemClock.uptimeMillis())
+                else null
         }
 
         override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
+            changedStart = start
+            removedCount = before
+            addedCount = count
+            if (count == 1 && s?.getOrNull(start) == '\n') typing = null
             onTextChanged?.invoke(s!!, start, count)
         }
 
@@ -374,13 +449,25 @@ fun StylableEditTextWithHistory.createTextWatcherWithHistory(
             if (textAfter.hasNotChanged(stateBefore.getEditableText())) {
                 return
             }
+            if (groupTyping) {
+                val composing = composingStart(s) ?: composingBefore
+                if (composing != null && changedStart >= composing) {
+                    typing = TypingEdit(
+                        changedStart,
+                        removedCount,
+                        addedCount,
+                        android.os.SystemClock.uptimeMillis(),
+                        composing,
+                    )
+                }
+            }
             updateModel.invoke(textAfter)
             changeHistory.push(
                 EditTextWithHistoryChange(
-                    this@createTextWatcherWithHistory,
+                    target,
                     stateBefore,
-                    EditTextState(textAfter, selectionStart),
-                    updateModel,
+                    EditTextState(textAfter, selectionStart, selectionEnd),
+                    typing,
                 )
             )
         }

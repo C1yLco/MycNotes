@@ -41,6 +41,7 @@ import com.philkes.notallyx.databinding.DialogDatabaseRecoveryPasswordBinding
 import com.philkes.notallyx.presentation.activity.main.MainActivity.Companion.EXTRA_FRAGMENT_TO_OPEN
 import com.philkes.notallyx.presentation.activity.note.EditActivity.Companion.EXTRA_SELECTED_BASE_NOTE
 import com.philkes.notallyx.presentation.activity.note.EditNoteActivity
+import com.philkes.notallyx.presentation.view.misc.StylableEditTextWithHistory
 import com.philkes.notallyx.test.FakeAndroidKeyStore
 import com.philkes.notallyx.test.byContentDescription
 import com.philkes.notallyx.test.byId
@@ -139,6 +140,17 @@ class ScreenshotTests {
             onView(isRoot())
                 .captureRoboImage(
                     "${ScreenshotTests::class.java.simpleName}/editNote/01_title_and_body.png"
+                )
+            scenario.onActivity { activity ->
+                val body = activity.findViewById<StylableEditTextWithHistory>(R.id.EnterBody)
+                body.requestFocus()
+                body.setSelection(0, body.length())
+            }
+            R.string.editor_underline.byContentDescription(checkDisplayed = false)
+                .perform(scrollTo(), click())
+            onView(isRoot())
+                .captureRoboImage(
+                    "${ScreenshotTests::class.java.simpleName}/editNote/02_underline.png"
                 )
         }
     }

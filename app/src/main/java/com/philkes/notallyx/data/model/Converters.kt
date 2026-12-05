@@ -144,6 +144,8 @@ object Converters {
                         italic,
                         monospace,
                         strikethrough,
+                        underline = jsonObject.getSafeBoolean("underline"),
+                        highlight = jsonObject.getSafeBoolean("highlight"),
                     )
                 } catch (e: Exception) {
                     null
@@ -172,6 +174,8 @@ object Converters {
             jsonObject.put("italic", representation.italic)
             jsonObject.put("monospace", representation.monospace)
             jsonObject.put("strikethrough", representation.strikethrough)
+            if (representation.underline) jsonObject.put("underline", true)
+            if (representation.highlight) jsonObject.put("highlight", true)
             jsonObject.put("start", representation.start)
             jsonObject.put("end", representation.end)
         }

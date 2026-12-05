@@ -2,10 +2,19 @@ package com.philkes.notallyx.data
 
 import com.philkes.notallyx.data.model.Converters
 import com.philkes.notallyx.data.model.FileAttachment
+import com.philkes.notallyx.data.model.SpanRepresentation
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class ConvertersTest {
+
+    @Test
+    fun spanJsonReadsOldRecordsAndRoundTripsNewStyles() {
+        val old = """[{"start":0,"end":3,"bold":true}]"""
+        assertEquals(listOf(SpanRepresentation(0, 3, bold = true)), Converters.jsonToSpans(old))
+        val styled = listOf(SpanRepresentation(0, 3, bold = true, underline = true, highlight = true))
+        assertEquals(styled, Converters.jsonToSpans(Converters.spansToJson(styled)))
+    }
 
     @Test
     fun `jsonToFiles input with localName and originalName fields`() {

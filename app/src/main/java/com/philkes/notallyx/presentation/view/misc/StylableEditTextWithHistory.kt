@@ -4,7 +4,9 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.graphics.Typeface
 import android.text.Editable
+import android.text.NoCopySpan
 import android.text.Spanned
+import android.text.style.UnderlineSpan
 import android.text.style.CharacterStyle
 import android.text.style.StrikethroughSpan
 import android.text.style.StyleSpan
@@ -21,11 +23,15 @@ import com.philkes.notallyx.data.model.isNoteUrl
 import com.philkes.notallyx.databinding.DialogTextInput2Binding
 import com.philkes.notallyx.presentation.clone
 import com.philkes.notallyx.presentation.createTextWatcherWithHistory
+import com.philkes.notallyx.presentation.extractNoteSpans
+import com.philkes.notallyx.presentation.isNoteHighlight
 import com.philkes.notallyx.presentation.removeSelectionFromSpans
 import com.philkes.notallyx.presentation.setCancelButton
 import com.philkes.notallyx.presentation.showAndFocus
+import com.philkes.notallyx.presentation.view.misc.highlightableview.HighlightSpan
 import com.philkes.notallyx.presentation.view.misc.highlightableview.HighlightableEditText
 import com.philkes.notallyx.utils.changehistory.ChangeHistory
+import com.philkes.notallyx.utils.changehistory.EditTextHistoryTarget
 import com.philkes.notallyx.utils.changehistory.EditTextState
 import com.philkes.notallyx.utils.changehistory.EditTextWithHistoryChange
 import com.philkes.notallyx.utils.findWebUrls
@@ -41,6 +47,7 @@ class StylableEditTextWithHistory(context: Context, attrs: AttributeSet) :
 
     var isActionModeOn = false
     private var changeHistory: ChangeHistory? = null
+    private var historyTarget = EditTextHistoryTarget()
     private var updateModel: ((text: Editable) -> Unit)? = null
 
     /**
@@ -48,13 +55,22 @@ class StylableEditTextWithHistory(context: Context, attrs: AttributeSet) :
      *
      * @param updateModel Function that is called when undo/redo of [changeHistory] is triggered *
      */
-    fun initHistory(changeHistory: ChangeHistory, updateModel: (text: Editable) -> Unit) {
+    fun initHistory(
+        changeHistory: ChangeHistory,
+        target: EditTextHistoryTarget = EditTextHistoryTarget(),
+        groupTyping: Boolean = false,
+        updateModel: (text: Editable) -> Unit,
+    ) {
+        historyTarget = target
+        target.bind(this)
         this.textWatcher?.let { removeTextChangedListener(it) }
         this.changeHistory = changeHistory
         this.updateModel = updateModel
         this.textWatcher =
             createTextWatcherWithHistory(
                 changeHistory,
+                target,
+                groupTyping,
                 { text, start, count ->
                     clearHighlights()
                     if (count > 1) {
@@ -95,6 +111,7 @@ class StylableEditTextWithHistory(context: Context, attrs: AttributeSet) :
     }
 
     fun getSpans(start: Int = selectionStart, end: Int = selectionEnd): Collection<CharacterStyle> {
+        if (start < 0 || end < start) return emptyList()
         return super.getText()?.getSpans(start, end, CharacterStyle::class.java)?.toList()
             ?: listOf()
     }
@@ -105,13 +122,16 @@ class StylableEditTextWithHistory(context: Context, attrs: AttributeSet) :
         type: TextStyleType,
     ): Collection<CharacterStyle> {
         val spans = getSpans(start, end)
+        if (start < 0 || end <= start) return emptyList()
         return when (type) {
             TextStyleType.LINK -> spans.filterIsInstance<URLSpan>()
-            TextStyleType.BOLD -> spans.filter { it is StyleSpan && it.style == Typeface.BOLD }
-            TextStyleType.ITALIC -> spans.filter { it is StyleSpan && it.style == Typeface.ITALIC }
+            TextStyleType.BOLD -> spans.filter { (it.underlying as? StyleSpan)?.style == Typeface.BOLD }
+            TextStyleType.ITALIC -> spans.filter { (it.underlying as? StyleSpan)?.style == Typeface.ITALIC }
             TextStyleType.MONOSPACE ->
-                spans.filter { it is TypefaceSpan && it.family == "monospace" }
-            TextStyleType.STRIKETHROUGH -> spans.filterIsInstance<StrikethroughSpan>()
+                spans.filter { (it.underlying as? TypefaceSpan)?.family == "monospace" }
+            TextStyleType.STRIKETHROUGH -> spans.filter { it.underlying is StrikethroughSpan }
+            TextStyleType.UNDERLINE -> spans.filter { it.underlying is UnderlineSpan }
+            TextStyleType.HIGHLIGHT -> spans.filter { it.isNoteHighlight() }
         }
     }
 
@@ -122,7 +142,7 @@ class StylableEditTextWithHistory(context: Context, attrs: AttributeSet) :
     ) {
         changeTextWithHistory { text ->
             if (type == null) {
-                text.removeSelectionFromSpans(start, end)
+                text.removeSelectionFromSpans(start, end, getSpans(start, end).filterNot { it is HighlightSpan || it is NoCopySpan })
             } else {
                 val spans: Collection<CharacterStyle> = getSpans(start, end, type)
                 text.removeSelectionFromSpans(start, end, spans)
@@ -136,6 +156,8 @@ class StylableEditTextWithHistory(context: Context, attrs: AttributeSet) :
         ITALIC,
         MONOSPACE,
         STRIKETHROUGH,
+        UNDERLINE,
+        HIGHLIGHT,
     }
 
     /**
@@ -149,8 +171,9 @@ class StylableEditTextWithHistory(context: Context, attrs: AttributeSet) :
         pushChange: Boolean = true,
     ) {
         val (start, end) = getSpanRange(span)
+        if (start < 0 || end < start) return
         val callback: (text: Editable) -> Unit = { text ->
-            text.removeSelectionFromSpans(start, end)
+            text.removeSpan(span)
             if (removeText) {
                 text.delete(start, end)
             }
@@ -236,6 +259,7 @@ class StylableEditTextWithHistory(context: Context, attrs: AttributeSet) :
         end: Int = selectionEnd,
         pushChange: Boolean = true,
     ) {
+        if (start < 0 || end <= start || end > length()) return
         if (pushChange) {
             changeTextWithHistory { text ->
                 text.setSpan(span, start, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
@@ -251,18 +275,31 @@ class StylableEditTextWithHistory(context: Context, attrs: AttributeSet) :
      */
     fun changeTextWithHistory(callback: (text: Editable) -> Unit) {
         val cursorPosBefore = selectionStart
+        val selectionEndBefore = selectionEnd
         val (textBefore, textAfter) = changeText(callback)
+        if (
+            textBefore.toString() == textAfter.toString() &&
+                textBefore.extractNoteSpans() == textAfter.extractNoteSpans()
+        ) return
         val textAfterClone = textAfter.clone()
         updateModel?.invoke(textAfterClone)
         changeHistory?.push(
             EditTextWithHistoryChange(
-                this,
-                EditTextState(textBefore.clone(), cursorPosBefore),
-                EditTextState(textAfterClone, selectionStart),
-            ) { text ->
-                updateModel?.invoke(text.clone())
-            }
+                historyTarget,
+                EditTextState(textBefore, cursorPosBefore, selectionEndBefore),
+                EditTextState(textAfterClone, selectionStart, selectionEnd),
+            )
         )
+    }
+
+    internal fun restoreHistoryState(state: EditTextState) {
+        val restored = state.getEditableText()
+        setText(restored as CharSequence)
+        updateModel?.invoke(restored)
+        requestFocus()
+        val start = state.cursorPos.coerceIn(0, length())
+        val end = state.selectionEnd.coerceIn(start, length())
+        setSelection(start, end)
     }
 
     internal fun showEditDialog(

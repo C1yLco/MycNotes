@@ -1,14 +1,13 @@
 package com.philkes.notallyx.utils.changehistory
 
-import android.util.Log
-import kotlin.IllegalStateException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
 class ChangeHistory(
     /** Maximum number of changes to keep in memory. Oldest entries are evicted when full. */
-    private val maxSize: Int = 1000
+    private val maxSize: Int = 1000,
 ) {
+    private var mayMerge = false
     private val changeStack = ArrayList<Change>()
     val stackPointer: StateFlow<Int>
         field = MutableStateFlow(-1)
@@ -20,20 +19,28 @@ class ChangeHistory(
         field = MutableStateFlow(false)
 
     init {
+        require(maxSize > 0)
         updateStackPointer(-1)
     }
 
     fun push(change: Change) {
+        val previous = changeStack.lastOrNull()
+        if (
+            mayMerge && previous is EditTextWithHistoryChange && change is EditTextWithHistoryChange
+        ) {
+            previous.mergeWith(change)?.let {
+                changeStack[changeStack.lastIndex] = it
+                return
+            }
+        }
+        mayMerge = true
         // Drop all redo entries after current pointer
         popRedos()
         // If full, evict the oldest entry and shift the pointer accordingly
         var newStackPointer = stackPointer.value
         if (changeStack.size >= maxSize) {
-            if (changeStack.isNotEmpty()) {
-                changeStack.removeAt(0)
-                // Shift pointer left because we removed the head
-                newStackPointer = (newStackPointer - 1).coerceAtLeast(-1)
-            }
+            changeStack.removeAt(0)
+            newStackPointer--
         }
         changeStack.add(change)
         updateStackPointer(newStackPointer + 1)
@@ -44,10 +51,9 @@ class ChangeHistory(
         if (newPointer >= changeStack.size) {
             throw ChangeHistoryException("There is no Change to redo!")
         }
+        breakTypingGroup()
+        changeStack[newPointer].redo()
         updateStackPointer(newPointer)
-        val makeListAction = changeStack[stackPointer.value]
-        Log.d(TAG, "redo: $makeListAction")
-        makeListAction.redo()
     }
 
     fun redoAll() {
@@ -58,10 +64,10 @@ class ChangeHistory(
 
     fun undo() {
         if (stackPointer.value < 0) {
-            throw ChangeHistoryException("There is no Change to undo!}")
+            throw ChangeHistoryException("There is no Change to undo!")
         }
         val makeListAction = changeStack[stackPointer.value]
-        Log.d(TAG, "undo: $makeListAction")
+        breakTypingGroup()
         makeListAction.undo()
         updateStackPointer(stackPointer.value - 1)
     }
@@ -72,14 +78,19 @@ class ChangeHistory(
         }
     }
 
+    fun breakTypingGroup() {
+        mayMerge = false
+    }
+
     fun reset() {
+        breakTypingGroup()
         changeStack.clear()
         updateStackPointer(-1)
     }
 
     internal fun lookUp(position: Int = 0): Change {
         if (stackPointer.value - position < 0) {
-            throw ChangeHistoryException("ChangeHistory only has ${stackPointer.value+1} changes!")
+            throw ChangeHistoryException("ChangeHistory only has ${stackPointer.value + 1} changes!")
         }
         return changeStack[stackPointer.value - position]
     }
@@ -99,10 +110,6 @@ class ChangeHistory(
 
     inner class ChangeHistoryException(message: String) :
         IllegalStateException(
-            "$message\nstackPointer: ${stackPointer.value}\nchangeStack:\n${changeStack.joinToString("\n")}"
+            "$message\nstackPointer: ${stackPointer.value}"
         )
-
-    companion object {
-        private const val TAG = "ChangeHistory"
-    }
 }
