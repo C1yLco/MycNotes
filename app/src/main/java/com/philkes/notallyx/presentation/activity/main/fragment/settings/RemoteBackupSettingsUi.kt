@@ -1,5 +1,7 @@
 package com.philkes.notallyx.presentation.activity.main.fragment.settings
 
+import android.content.Context
+import android.view.View
 import android.view.WindowManager
 import androidx.appcompat.app.AlertDialog
 import androidx.core.view.isVisible
@@ -191,13 +193,7 @@ private fun Fragment.showRemoteConfiguration(
         return config
     }
 
-    val dialog = MaterialAlertDialogBuilder(context)
-        .setTitle(R.string.remote_destination)
-        .setView(fields.root)
-        .setNegativeButton(R.string.cancel, null)
-        .setNeutralButton(R.string.remote_test, null)
-        .setPositiveButton(R.string.save, null)
-        .create()
+    val dialog = createRemoteBackupDialog(context, fields)
     dialog.window?.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
     showForView(dialog)
     val save = dialog.getButton(AlertDialog.BUTTON_POSITIVE)
@@ -235,6 +231,34 @@ private fun Fragment.showRemoteConfiguration(
         }
     }
 }
+
+internal fun createRemoteBackupDialog(
+    context: Context,
+    fields: DialogRemoteBackupBinding,
+): AlertDialog =
+    MaterialAlertDialogBuilder(context)
+        .setTitle(R.string.remote_destination)
+        .setView(fields.root)
+        .setNegativeButton(R.string.cancel, null)
+        .setNeutralButton(R.string.remote_test, null)
+        .setPositiveButton(R.string.save, null)
+        .create()
+        .apply {
+            setOnShowListener {
+                // AlertDialogLayout reserves only the button panel's minimum height before
+                // measuring the form. Keep the stacked actions visible when the form scrolls.
+                val actions =
+                    listOf(
+                        AlertDialog.BUTTON_POSITIVE,
+                        AlertDialog.BUTTON_NEUTRAL,
+                        AlertDialog.BUTTON_NEGATIVE,
+                    )
+                val separator =
+                    context.resources.getDimensionPixelSize(R.dimen.design_separator_size)
+                findViewById<View>(R.id.buttonPanel)?.minimumHeight =
+                    actions.sumOf { getButton(it).minimumHeight + separator }
+            }
+        }
 
 private fun Fragment.runRemoteAction(action: suspend () -> Unit) {
     viewLifecycleOwner.lifecycleScope.launch {
