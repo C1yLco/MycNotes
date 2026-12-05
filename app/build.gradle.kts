@@ -177,7 +177,7 @@ abstract class GenerateShortcutResources : DefaultTask() {
 androidComponents {
     onVariants { variant ->
         val versionName = project.findProperty("app.versionName").toString()
-        variant.outputs.forEach { output -> output.outputFileName.set("NotallyX-$versionName.apk") }
+        variant.outputs.forEach { output -> output.outputFileName.set("MycNotes-$versionName.apk") }
 
         val variantName = variant.name
         val variantCapitalized = variantName.replaceFirstChar { it.uppercase() }
