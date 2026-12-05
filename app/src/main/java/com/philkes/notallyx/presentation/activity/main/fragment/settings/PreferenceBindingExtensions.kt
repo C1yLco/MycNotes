@@ -7,6 +7,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.text.InputType
 import android.text.method.PasswordTransformationMethod
 import android.view.LayoutInflater
 import android.view.MotionEvent
@@ -367,6 +368,7 @@ fun PreferenceBinding.setupBackupPassword(
             if (password != PASSWORD_EMPTY) {
                 setText(password)
             }
+            setRawInputType(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD)
             transformationMethod = PasswordTransformationMethod.getInstance()
         }
         layout.InputTextLayout.endIconMode = END_ICON_PASSWORD_TOGGLE
