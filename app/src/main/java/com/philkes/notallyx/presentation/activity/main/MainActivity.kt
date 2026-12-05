@@ -3,12 +3,10 @@ package com.philkes.notallyx.presentation.activity.main
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Bundle
-import android.text.SpannableString
-import android.text.Spanned
-import android.text.style.TextAppearanceSpan
 import android.transition.TransitionManager
 import android.view.Menu
 import android.view.Menu.CATEGORY_CONTAINER
+import android.view.Menu.CATEGORY_SYSTEM
 import android.view.MenuItem
 import android.view.View
 import android.view.ViewGroup
@@ -32,7 +30,6 @@ import com.philkes.notallyx.R
 import com.philkes.notallyx.data.NotallyDatabase
 import com.philkes.notallyx.data.model.BaseNote
 import com.philkes.notallyx.data.model.ConverterErrorReporter
-import com.philkes.notallyx.data.model.Folder
 import com.philkes.notallyx.data.model.Label
 import com.philkes.notallyx.databinding.ActivityMainBinding
 import com.philkes.notallyx.presentation.activity.DatabaseTransitionActivity
@@ -277,7 +274,7 @@ class MainActivity : LockedActivity<ActivityMainBinding>() {
             val rtl = view.layoutDirection == View.LAYOUT_DIRECTION_RTL
             view.setPadding(
                 if (rtl) 0 else safeInsets.left,
-                safeInsets.top + 16.dp,
+                safeInsets.top + resources.getDimensionPixelSize(R.dimen.design_gap),
                 if (rtl) safeInsets.right else 0,
                 maxOf(safeInsets.bottom, bottom),
             )
@@ -344,16 +341,13 @@ class MainActivity : LockedActivity<ActivityMainBinding>() {
 
     private fun setupFAB() {
         binding.TakeNote.setOnClickListener {
-            createNote()
+            val intent = Intent(this, EditNoteActivity::class.java)
+            startActivity(prepareNewNoteIntent(intent))
         }
         binding.MakeList.setOnClickListener {
             val intent = Intent(this, EditListActivity::class.java)
             startActivity(prepareNewNoteIntent(intent))
         }
-    }
-
-    private fun createNote() {
-        startActivity(prepareNewNoteIntent(Intent(this, EditNoteActivity::class.java)))
     }
 
     private fun prepareNewNoteIntent(intent: Intent): Intent {
@@ -375,11 +369,22 @@ class MainActivity : LockedActivity<ActivityMainBinding>() {
 
     private fun setupMenu() {
         binding.NavigationView.menu.apply {
-            addPrimaryDestination(R.id.Notes, 0, R.string.notes, R.drawable.home)
-            addPrimaryDestination(R.id.Archived, 1, R.string.archived, R.drawable.archive)
-            addPrimaryDestination(R.id.Reminders, 2, R.string.reminders, R.drawable.notifications)
-            addPrimaryDestination(R.id.Deleted, 3, R.string.deleted, R.drawable.delete)
+            add(0, R.id.Notes, 0, R.string.notes).setCheckable(true).setIcon(R.drawable.home)
+
             addStaticLabelsMenuItems()
+
+            add(2, R.id.Deleted, CATEGORY_SYSTEM + 1, R.string.deleted)
+                .setCheckable(true)
+                .setIcon(R.drawable.delete)
+            add(2, R.id.Archived, CATEGORY_SYSTEM + 2, R.string.archived)
+                .setCheckable(true)
+                .setIcon(R.drawable.archive)
+            add(3, R.id.Reminders, CATEGORY_SYSTEM + 3, R.string.reminders)
+                .setCheckable(true)
+                .setIcon(R.drawable.notifications)
+            add(3, R.id.Settings, CATEGORY_SYSTEM + 4, R.string.settings)
+                .setCheckable(true)
+                .setIcon(R.drawable.settings)
         }
         repeatOnLifecycleScope {
             launch {
@@ -405,17 +410,6 @@ class MainActivity : LockedActivity<ActivityMainBinding>() {
                 }
             }
         }
-    }
-
-    private fun Menu.addPrimaryDestination(id: Int, order: Int, titleId: Int, iconId: Int) {
-        val title = SpannableString(getText(titleId))
-        title.setSpan(
-            TextAppearanceSpan(this@MainActivity, R.style.DesignText_Title),
-            0,
-            title.length,
-            Spanned.SPAN_EXCLUSIVE_EXCLUSIVE,
-        )
-        add(0, id, order, title).setCheckable(true).setIcon(iconId)
     }
 
     private fun Menu.addStaticLabelsMenuItems() {
@@ -552,23 +546,12 @@ class MainActivity : LockedActivity<ActivityMainBinding>() {
                 .build()
         setupActionBarWithNavController(navController, configuration)
 
-        fun selectDestination(id: Int) {
-            binding.DrawerLayout.close()
-            if (navController.currentDestination?.id != id) navigateWithAnimation(id)
-        }
-
         binding.NavigationView.setNavigationItemSelectedListener { item ->
-            selectDestination(item.itemId)
+            binding.DrawerLayout.close()
+            if (navController.currentDestination?.id != item.itemId) {
+                navigateWithAnimation(item.itemId)
+            }
             true
-        }
-        binding.DrawerSettings.setOnClickListener { selectDestination(R.id.Settings) }
-        binding.DrawerSearch.setOnClickListener {
-            binding.DrawerLayout.close()
-            if (navController.currentDestination?.id != R.id.Search) openSearch()
-        }
-        binding.DrawerNew.setOnClickListener {
-            binding.DrawerLayout.close()
-            createNote()
         }
 
         navController.addOnDestinationChangedListener { _, destination, bundle ->
@@ -682,30 +665,34 @@ class MainActivity : LockedActivity<ActivityMainBinding>() {
                     notallyFragmentModel.keyword = ""
                     navController.popBackStack()
                 } else {
-                    openSearch()
+                    // Navigate to search fragment
+                    val currentFragment =
+                        supportFragmentManager
+                            .findFragmentById(R.id.NavHostFragment)
+                            ?.childFragmentManager
+                            ?.fragments
+                            ?.firstOrNull()
+
+                    if (currentFragment is NotesFragment) {
+                        navController.navigate(
+                            R.id.Search,
+                            Bundle().apply {
+                                putSerializable(
+                                    SearchFragment.EXTRA_INITIAL_FOLDER,
+                                    notallyFragmentModel.folder.value,
+                                )
+                                putSerializable(
+                                    SearchFragment.EXTRA_INITIAL_LABEL,
+                                    notallyFragmentModel.currentLabel,
+                                )
+                            },
+                        )
+                    }
                 }
                 true
             }
             else -> super.onOptionsItemSelected(item)
         }
-    }
-
-    private fun openSearch() {
-        val notesDestination = navController.currentDestination?.id in CONTENT_SWIPE_DESTINATIONS
-        navController.navigate(
-            R.id.Search,
-            Bundle().apply {
-                putSerializable(
-                    SearchFragment.EXTRA_INITIAL_FOLDER,
-                    if (notesDestination) notallyFragmentModel.folder.value else Folder.NOTES,
-                )
-                putString(
-                    SearchFragment.EXTRA_INITIAL_LABEL,
-                    if (notesDestination) notallyFragmentModel.currentLabel
-                    else CURRENT_LABEL_EMPTY,
-                )
-            },
-        )
     }
 
     companion object {

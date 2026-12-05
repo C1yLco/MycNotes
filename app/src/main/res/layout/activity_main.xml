@@ -92,59 +92,10 @@
         <com.google.android.material.navigation.NavigationView
             android:id="@+id/NavigationView"
             android:layout_width="match_parent"
-            android:layout_height="0dp"
-            android:layout_weight="1"
+            android:layout_height="match_parent"
             android:background="@android:color/transparent"
-            app:itemIconSize="26dp"
+            app:headerLayout="@layout/drawer_header"
             app:itemIconTint="@color/navigation_view_item"
-            app:itemTextAppearance="@style/DesignText.Small"
             app:itemTextColor="@color/navigation_view_item" />
-
-        <LinearLayout
-            android:id="@+id/DrawerFooter"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:gravity="center_vertical"
-            android:paddingStart="@dimen/design_inset"
-            android:paddingEnd="@dimen/design_inset"
-            android:paddingTop="@dimen/design_gap"
-            android:paddingBottom="@dimen/design_inset">
-
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/DrawerNew"
-                style="@style/Design.Button"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:minHeight="48dp"
-                android:text="@string/drawer_new"
-                android:textColor="?attr/colorOnPrimary"
-                app:backgroundTint="@color/design_accent"
-                app:cornerRadius="24dp"
-                app:icon="@drawable/add"
-                app:iconTint="?attr/colorOnPrimary" />
-
-            <Space
-                android:layout_width="0dp"
-                android:layout_height="1dp"
-                android:layout_weight="1" />
-
-            <LinearLayout
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:background="@drawable/design_drawer_pill">
-
-                <androidx.appcompat.widget.AppCompatImageButton
-                    android:id="@+id/DrawerSearch"
-                    style="@style/Design.DrawerIconButton"
-                    android:contentDescription="@string/search"
-                    app:srcCompat="@drawable/search" />
-
-                <androidx.appcompat.widget.AppCompatImageButton
-                    android:id="@+id/DrawerSettings"
-                    style="@style/Design.DrawerIconButton"
-                    android:contentDescription="@string/settings"
-                    app:srcCompat="@drawable/settings" />
-            </LinearLayout>
-        </LinearLayout>
     </LinearLayout>
 </com.philkes.notallyx.presentation.view.OverlayDrawerLayout>

@@ -445,5 +445,4 @@
     <string name="database_recovery_working">Working with the database files…</string>
     <string name="drawer_title">Navigation menu</string>
     <string name="drawer_close">Close navigation menu</string>
-    <string name="drawer_new">New</string>
 </resources>

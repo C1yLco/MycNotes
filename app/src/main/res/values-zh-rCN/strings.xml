@@ -440,5 +440,4 @@
     <string name="database_recovery_working">正在处理数据库文件…</string>
     <string name="drawer_title">导航菜单</string>
     <string name="drawer_close">关闭导航菜单</string>
-    <string name="drawer_new">新建</string>
 </resources>

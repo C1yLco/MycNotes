@@ -334,8 +334,8 @@ fun openNavigationDrawer() {
 
 fun navigateTo(fragmentId: Int) {
     openNavigationDrawer()
-    val itemId = if (fragmentId == R.id.Settings) R.id.DrawerSettings else fragmentId
-    onDisplayView(allOf(withId(itemId), isDescendantOfA(withId(R.id.DrawerPanel)))).perform(click())
+    onDisplayView(allOf(withId(fragmentId), isDescendantOfA(withId(R.id.NavigationView))))
+        .perform(click())
 }
 
 fun Int.byId(viewMatcher: Matcher<View>? = null, checkDisplayed: Boolean = true): ViewInteraction {
