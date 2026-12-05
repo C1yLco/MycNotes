@@ -6,13 +6,14 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import android.os.Build
 import android.service.notification.StatusBarNotification
 import android.util.Log
 import androidx.core.content.getSystemService
 import com.philkes.notallyx.data.model.BaseNote
 import com.philkes.notallyx.data.model.Reminder
-import com.philkes.notallyx.data.model.nextRepetition
+import com.philkes.notallyx.data.model.nextNotification
 import com.philkes.notallyx.presentation.activity.note.reminders.ReminderReceiver
 import com.philkes.notallyx.presentation.format
 import java.util.Date
@@ -21,22 +22,14 @@ private const val TAG = "ReminderExtensions"
 
 fun Context.scheduleReminder(noteId: Long, reminder: Reminder, forceRepetition: Boolean = false) {
     val now = Date()
-    if (forceRepetition || reminder.dateTime.before(now)) {
-        reminder.repetition?.let {
-            val nextRepetition = reminder.nextRepetition(now)!!
-            Log.d(
-                TAG,
-                "scheduleReminder: noteId: $noteId reminderId: ${reminder.id} nextRepetition: ${nextRepetition.format()}",
-            )
-            scheduleReminder(noteId, reminder.id, nextRepetition)
-        }
-    } else {
-        Log.d(
-            TAG,
-            "scheduleReminder: noteId: $noteId reminderId: ${reminder.id} dateTime: ${reminder.dateTime.format()}",
-        )
-        scheduleReminder(noteId, reminder.id, reminder.dateTime)
-    }
+    val date = when {
+        !forceRepetition && reminder.nextDue == null && reminder.repetition?.weekdays.isNullOrEmpty() &&
+            !reminder.dateTime.before(now) -> reminder.dateTime
+        reminder.repetition != null -> reminder.nextNotification(now)
+        else -> null
+    } ?: return
+    Log.d(TAG, "scheduleReminder: noteId: $noteId reminderId: ${reminder.id} dateTime: ${date.format()}")
+    scheduleReminder(noteId, reminder.id, date)
 }
 
 fun Context.pinAndScheduleReminders(notes: List<BaseNote>) {
@@ -95,11 +88,18 @@ private fun Context.createReminderAlarmIntent(noteId: Long, reminderId: Long): P
     val intent = Intent(this, ReminderReceiver::class.java)
     intent.putExtra(ReminderReceiver.EXTRA_REMINDER_ID, reminderId)
     intent.putExtra(ReminderReceiver.EXTRA_NOTE_ID, noteId)
+    val legacyRequestCode = (noteId.toString() + reminderId.toString()).toIntOrNull()
+    if (legacyRequestCode == null) {
+        intent.data = Uri.Builder().scheme("notallyx-reminder")
+            .authority("alarm").appendPath(noteId.toString()).appendPath(reminderId.toString()).build()
+    }
     return PendingIntent.getBroadcast(
         this,
-        (noteId.toString() + reminderId.toString()).toInt(),
+        legacyRequestCode ?: 0,
         intent,
-        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE,
+        PendingIntent.FLAG_UPDATE_CURRENT or
+            (if (legacyRequestCode == null) PendingIntent.FLAG_IMMUTABLE
+             else PendingIntent.FLAG_MUTABLE),
     )
 }
 

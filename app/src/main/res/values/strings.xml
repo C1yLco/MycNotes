@@ -433,4 +433,21 @@
     <string name="yearly">Yearly</string>
     <string name="years">Years</string>
     <string name="your_notes_associated">Your notes attached to this label will not be deleted</string>
+    <string name="todo_auto_check_parent">Complete parent when all subtasks are done</string>
+    <string name="todo_expand">Expand subtasks</string>
+    <string name="todo_collapse">Collapse subtasks</string>
+    <string name="todo_indent">Indent</string>
+    <string name="todo_outdent">Outdent</string>
+    <string name="todo_row_actions">Task actions</string>
+    <string name="todo_edit_recurrence">Repeat task</string>
+    <string name="todo_progress">%1$d/%2$d</string>
+    <string name="todo_progress_accessible">%1$d of %2$d tasks completed</string>
+    <string name="todo_sort">Sort tasks</string>
+    <string name="todo_sort_manual">Manual drag order</string>
+    <string name="todo_sort_created">Creation order</string>
+    <string name="todo_sort_alpha">Alphabetical</string>
+    <string name="todo_sort_checked">Completed tasks last</string>
+    <string name="todo_weekdays">Repeat on these weekdays</string>
+    <string name="todo_interval_invalid">Enter a positive interval</string>
+    <string name="todo_weekly_summary">Weekly on %1$s</string>
 </resources>

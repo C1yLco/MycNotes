@@ -203,6 +203,9 @@ object Converters {
                 order,
                 mutableListOf(),
                 checkedTimestamp = checkedTimestamp,
+                collapsed = jsonObject.getSafeBoolean("collapsed"),
+                createdOrder = jsonObject.getSafeLong("createdOrder"),
+                taskReminder = jsonObject.optJSONObject("taskReminder")?.let(::jsonToReminder),
             )
         }
     }
@@ -226,6 +229,10 @@ object Converters {
             jsonObject.put("isChild", item.isChild)
             jsonObject.put("order", item.order)
             jsonObject.put("checkedTimestamp", item.checkedTimestamp)
+            if (item.collapsed) jsonObject.put("collapsed", true)
+            jsonObject.put("createdOrder", item.createdOrder)
+            jsonObject.put("taskReminder", item.taskReminder?.let(::reminderToJSONObject))
+            jsonObject
         }
         return JSONArray(objects)
     }
@@ -242,15 +249,16 @@ object Converters {
         }
 
     fun remindersToJSONArray(reminders: List<Reminder>): JSONArray {
-        val objects = reminders.map { reminder ->
-            JSONObject().apply {
-                put("id", reminder.id) // Store date as long timestamp
-                put("dateTime", reminder.dateTime.time) // Store date as long timestamp
-                put("repetition", reminder.repetition?.let { repetitionToJsonObject(it) })
-                put("isNotificationVisible", reminder.isNotificationVisible)
-            }
-        }
-        return JSONArray(objects)
+        return JSONArray(reminders.map(::reminderToJSONObject))
+    }
+
+    private fun reminderToJSONObject(reminder: Reminder) = JSONObject().apply {
+        put("id", reminder.id)
+        put("dateTime", reminder.dateTime.time)
+        put("repetition", reminder.repetition?.let(::repetitionToJsonObject))
+        put("isNotificationVisible", reminder.isNotificationVisible)
+        put("nextDue", reminder.nextDue?.time)
+        if (reminder.isTaskReminder) put("isTaskReminder", true)
     }
 
     @TypeConverter
@@ -265,14 +273,18 @@ object Converters {
         }
 
     fun jsonToReminders(jsonArray: JSONArray): List<Reminder> {
-        return jsonArray.iterable<JSONObject>().map { jsonObject ->
-            val id = jsonObject.getLong("id")
-            val dateTime = Date(jsonObject.getLong("dateTime"))
-            val repetition = jsonObject.getSafeString("repetition")?.let { jsonToRepetition(it) }
-            val isNotificationVisible = jsonObject.getSafeBoolean("isNotificationVisible")
-            Reminder(id, dateTime, repetition, isNotificationVisible)
-        }
+        return jsonArray.iterable<JSONObject>().map(::jsonToReminder)
     }
+
+    private fun jsonToReminder(jsonObject: JSONObject) =
+        Reminder(
+            jsonObject.getLong("id"),
+            Date(jsonObject.getLong("dateTime")),
+            jsonObject.getSafeString("repetition")?.let(::jsonToRepetition),
+            jsonObject.getSafeBoolean("isNotificationVisible"),
+            jsonObject.getSafeLong("nextDue")?.let(::Date),
+            jsonObject.getSafeBoolean("isTaskReminder"),
+        )
 
     @TypeConverter
     fun repetitionToJson(repetition: Repetition): String {
@@ -292,6 +304,9 @@ object Converters {
         jsonObject.put("unit", repetition.unit.name) // Store the TimeUnit as a string
         repetition.occurrence?.let { jsonObject.put("occurrence", it) }
         repetition.dayOfWeek?.let { jsonObject.put("dayOfWeek", it) }
+        if (repetition.weekdays.isNotEmpty()) {
+            jsonObject.put("weekdays", JSONArray(repetition.weekdays.toList()))
+        }
         return jsonObject
     }
 
@@ -302,7 +317,11 @@ object Converters {
             val value = jsonObject.getInt("value").coerceAtLeast(1)
             val unit = RepetitionTimeUnit.valueOf(jsonObject.getString("unit"))
             val (occurrence, dayOfWeek) = getSafeRepetitionCustomization(jsonObject)
-            Repetition(value, unit, occurrence, dayOfWeek)
+            val weekdays = jsonObject.optJSONArray("weekdays")?.let { days ->
+                (0 until days.length()).map(days::optInt)
+                    .filter { it in Calendar.SUNDAY..Calendar.SATURDAY }.toSet()
+            }.orEmpty()
+            Repetition(value, unit, occurrence, dayOfWeek, weekdays)
         } catch (e: Exception) {
             ConverterErrorReporter.reportError(
                 ConverterException("Failed to convert JSON to Reminder Repetition", e)

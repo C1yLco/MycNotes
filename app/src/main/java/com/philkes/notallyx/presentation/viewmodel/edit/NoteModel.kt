@@ -61,6 +61,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
@@ -313,7 +315,7 @@ open class NoteModel(
     }
 
     suspend fun deleteBaseNote(checkAutoSave: Boolean = true) {
-        app.cancelPinAndReminders(id, reminders.value)
+        app.cancelPinAndReminders(id, getBaseNote().reminders + originalNote?.reminders.orEmpty())
         withContext(Dispatchers.IO) {
             baseNoteDao?.delete(id) ?: throw DatabaseNotConnectedException()
         }
@@ -332,10 +334,41 @@ open class NoteModel(
         this.items.addAll(items)
     }
 
-    suspend fun saveNote(checkBackupOnSave: Boolean = true): Long {
-        return withContext(Dispatchers.IO) {
-            val note = getBaseNote()
-            val id = baseNoteDao?.insertSafe(app, note) ?: throw DatabaseNotConnectedException()
+    private val saveMutex = Mutex()
+
+    suspend fun saveNote(checkBackupOnSave: Boolean = true): Long = saveMutex.withLock {
+        val note = getBaseNote().deepCopy()
+        return@withLock withContext(Dispatchers.IO) {
+            val dao = baseNoteDao ?: throw DatabaseNotConnectedException()
+            val previousReminders = originalNote?.reminders.orEmpty()
+            val persistedReminders = if (note.reminders.isNotEmpty() && note.id != 0L) {
+                dao.get(note.id)?.reminders.orEmpty().associateBy { it.id }
+            } else emptyMap()
+            val savedNote = note.copy(reminders = note.reminders.map { reminder ->
+                val persisted = persistedReminders[reminder.id]
+                if (persisted != null && persisted.copy(isNotificationVisible = false) ==
+                    reminder.copy(isNotificationVisible = false)
+                ) reminder.copy(isNotificationVisible = persisted.isNotificationVisible)
+                else reminder
+            })
+            val id = dao.insertSafe(app, savedNote)
+            if (note.type == Type.LIST || previousReminders.any { it.isTaskReminder }) {
+                val current = note.reminders.associateBy { it.id }
+                val previous = previousReminders.associateBy { it.id }
+                previousReminders.filter {
+                    val updated = current[it.id]
+                    (it.isTaskReminder && it.copy(isNotificationVisible = false) !=
+                        updated?.copy(isNotificationVisible = false)) ||
+                        (updated != null && it.nextDue != updated.nextDue)
+                }.forEach { app.cancelReminder(id, it.id) }
+                if (note.folder == Folder.NOTES) {
+                    note.reminders.filter {
+                        val old = previous[it.id]
+                        (it.isTaskReminder && it.copy(isNotificationVisible = false) !=
+                            old?.copy(isNotificationVisible = false)) || it.nextDue != old?.nextDue
+                    }.forEach { app.scheduleReminder(id, it) }
+                }
+            }
             if (checkBackupOnSave) {
                 checkBackupOnSave(note)
             }
@@ -347,7 +380,7 @@ open class NoteModel(
                     }
                 )
             }
-            originalNote = note.deepCopy()
+            originalNote = savedNote.deepCopy()
             return@withContext id
         }
     }
@@ -363,14 +396,17 @@ open class NoteModel(
     fun isEmpty(): Boolean {
         return title.isEmpty() &&
             body.isEmpty() &&
-            items.none { item -> item.body.isNotEmpty() } &&
+            items.none { item -> item.body.isNotEmpty() || item.taskReminder != null } &&
             files.value.isEmpty() &&
             images.value.isEmpty() &&
             audios.value.isEmpty()
     }
 
     fun isModified(): Boolean {
-        return getBaseNote() != originalNote
+        val original = originalNote ?: return true
+        fun BaseNote.withoutVisibleReminders() =
+            copy(reminders = reminders.map { it.copy(isNotificationVisible = false) })
+        return getBaseNote().withoutVisibleReminders() != original.withoutVisibleReminders()
     }
 
     private suspend fun updateImages() {
@@ -394,7 +430,14 @@ open class NoteModel(
     fun getBaseNote(): BaseNote {
         val spans = getFilteredSpans(body)
         val body = this.body.toString()
-        val nonEmptyItems = this.items.filter { item -> item.body.isNotEmpty() }
+        val nonEmptyItems = this.items.filter { item ->
+            item.body.isNotEmpty() || item.taskReminder != null ||
+                item.children.any { it.body.isNotEmpty() || it.taskReminder != null }
+        }
+        val noteReminders = reminders.value.filterNot { it.isTaskReminder }
+        val taskReminders = if (type == Type.LIST) nonEmptyItems.mapNotNull { it.taskReminder }
+            else emptyList()
+        val taskVisibility = reminders.value.filter { it.isTaskReminder }.associateBy { it.id }
         return BaseNote(
             id,
             type,
@@ -411,7 +454,11 @@ open class NoteModel(
             images.value,
             files.value,
             audios.value,
-            reminders.value,
+            noteReminders + taskReminders.map { task ->
+                val previous = taskVisibility[task.id]
+                task.copy(isNotificationVisible = previous?.nextDue == task.nextDue &&
+                    previous?.isNotificationVisible == true)
+            },
             viewMode.value,
             isPinnedToStatus,
         )
@@ -506,6 +553,16 @@ open class NoteModel(
         }
     }
 
+    fun setChecklistReminders(updatedReminders: List<Reminder>) {
+        val byId = updatedReminders.associateBy { it.id }
+        reminders.value = reminders.value.map { current ->
+            val updated = byId[current.id]
+            if (updated != null && current.nextDue != updated.nextDue) {
+                current.copy(nextDue = updated.nextDue, isNotificationVisible = false)
+            } else current
+        }
+    }
+
     private suspend fun updateReminders(updatedReminders: List<Reminder>) {
         reminders.value = updatedReminders
         withContext(Dispatchers.IO) {
@@ -549,8 +606,17 @@ open class NoteModel(
                 baseNoteDao?.get(id) ?: throw DatabaseNotConnectedException()
             }
         if (baseNote == null) return
+        val previous = originalNote?.reminders.orEmpty().associateBy { it.id }
+        val pending = reminders.value.filter {
+            it.nextDue != previous[it.id]?.nextDue
+        }.associateBy { it.id }
         originalNote = baseNote.deepCopy()
-        reminders.value = baseNote.reminders
+        reminders.value = baseNote.reminders.map { persisted ->
+            val update = pending[persisted.id]
+            if (update != null && update.repetition == persisted.repetition &&
+                update.dateTime == persisted.dateTime
+            ) update else persisted
+        }
     }
 
     enum class FileType {

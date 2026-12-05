@@ -127,7 +127,13 @@ fun MutableList<ListItem>.addWithChildren(item: ListItem): Pair<Int, Int> {
 }
 
 fun SortedList<ListItem>.addWithChildren(item: ListItem) {
-    addAll(item + item.children)
+    beginBatchedUpdates()
+    try {
+        add(item)
+        item.children.forEach { add(it) }
+    } finally {
+        endBatchedUpdates()
+    }
 }
 
 fun SortedList<ListItem>.removeWithChildren(item: ListItem) {
@@ -143,21 +149,25 @@ fun SortedList<ListItem>.setItems(list: MutableList<ListItem>) {
 }
 
 fun List<ListItem>.splitByChecked(): Pair<List<ListItem>, List<ListItem>> = partition {
-    it.checked && (!it.isChild || findParent(it)?.second?.children?.areAllChecked() == true)
+    if (it.isChild) findParent(it)?.second?.checked == true else it.checked
 }
 
 fun <R> List<R>.getOrNull(index: Int) = if (lastIndex >= index) this[index] else null
 
-fun Collection<ListItem>.init(resetIds: Boolean = true): List<ListItem> {
+fun Collection<ListItem>.init(resetIds: Boolean = true, autoCheckParent: Boolean = true): List<ListItem> {
     val initializedItems = deepCopy()
     initList(initializedItems, resetIds)
-    checkBrokenList(initializedItems)
+    val nextCreatedOrder = (initializedItems.mapNotNull { it.createdOrder }.maxOrNull() ?: -1L) + 1
+    initializedItems.forEachIndexed { index, item ->
+        if (item.createdOrder == null) item.createdOrder = nextCreatedOrder + index
+    }
+    checkBrokenList(initializedItems, autoCheckParent)
     return initializedItems
 }
 
-private fun checkBrokenList(list: List<ListItem>) {
+private fun checkBrokenList(list: List<ListItem>, autoCheckParent: Boolean) {
     list.forEach { listItem ->
-        if (listItem.shouldParentBeChecked()) {
+        if (autoCheckParent && listItem.taskReminder == null && listItem.shouldParentBeChecked()) {
             listItem.checked = true
         } else if (listItem.shouldParentBeUnchecked()) {
             listItem.checked = false

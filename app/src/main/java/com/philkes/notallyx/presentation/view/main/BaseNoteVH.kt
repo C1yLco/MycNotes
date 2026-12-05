@@ -104,6 +104,15 @@ class BaseNoteVH(
 
     fun bind(baseNote: BaseNote, imageRoot: File?, checked: Boolean, sortBy: NotesSortBy) {
         updateCheck(checked)
+        binding.ChecklistProgress.apply {
+            isVisible = baseNote.type == Type.LIST && baseNote.items.isNotEmpty()
+            if (isVisible) {
+                val completed = baseNote.items.count { it.checked }
+                val total = baseNote.items.size
+                text = context.getString(R.string.todo_progress, completed, total)
+                contentDescription = context.getString(R.string.todo_progress_accessible, completed, total)
+            }
+        }
 
         when (baseNote.type) {
             Type.NOTE -> bindNote(baseNote, searchKeyword)
@@ -237,7 +246,7 @@ class BaseNoteVH(
 
     private fun bindList(baseNote: BaseNote, keyword: String) {
         binding.Note.visibility = GONE
-        val initializedItems = baseNote.items.init()
+        val initializedItems = baseNote.items.init(autoCheckParent = preferences.autoCheckParent.value)
         if (baseNote.items.isEmpty()) {
             binding.LinearLayout.visibility = GONE
             return

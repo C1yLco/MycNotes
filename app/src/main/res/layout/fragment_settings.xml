@@ -80,6 +80,10 @@
                 layout="@layout/preference" />
 
             <include
+                android:id="@+id/AutoCheckParent"
+                layout="@layout/preference" />
+
+            <include
               android:id="@+id/StartView"
               layout="@layout/preference" />
 

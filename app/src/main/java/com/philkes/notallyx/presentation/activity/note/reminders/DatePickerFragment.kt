@@ -19,9 +19,13 @@ class DatePickerFragment(
         val now = now()
         val c = date?.let { Calendar.getInstance().apply { time = it } } ?: now
 
+        val selection = Calendar.getInstance(TimeZone.getTimeZone("UTC")).apply {
+            clear()
+            set(c.get(Calendar.YEAR), c.get(Calendar.MONTH), c.get(Calendar.DAY_OF_MONTH))
+        }
         val datePicker =
             MaterialDatePicker.Builder.datePicker()
-                .setSelection(c.timeInMillis)
+                .setSelection(selection.timeInMillis)
                 .setInputMode(INPUT_MODE_CALENDAR)
                 .build()
 

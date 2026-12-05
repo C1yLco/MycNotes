@@ -62,13 +62,43 @@
               android:paddingBottom="8dp"
               android:layout_alignParentTop="true"
               android:layout_toEndOf="@id/CheckBox"
-              android:layout_alignParentEnd="true"
               android:background="@null"
               android:hint="@string/item"
               android:imeOptions="actionNext"
               android:inputType="textMultiLine"
-              android:layout_marginEnd="48dp"
+              android:layout_toStartOf="@id/Collapse"
               android:textAppearance="?attr/textAppearanceBodyLarge" />
+            <ImageButton
+                android:id="@+id/Collapse"
+                android:layout_width="40dp"
+                android:layout_height="48dp"
+                android:layout_toStartOf="@id/Indent"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:contentDescription="@string/todo_collapse"
+                android:rotation="90"
+                android:visibility="gone"
+                app:srcCompat="@drawable/design_chevron" />
+
+            <ImageButton
+                android:id="@+id/Indent"
+                android:layout_width="40dp"
+                android:layout_height="48dp"
+                android:layout_toStartOf="@id/RowActions"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:contentDescription="@string/todo_indent"
+                android:visibility="gone"
+                app:srcCompat="@drawable/design_chevron" />
+
+            <ImageButton
+                android:id="@+id/RowActions"
+                android:layout_width="40dp"
+                android:layout_height="48dp"
+                android:layout_alignParentEnd="true"
+                android:layout_marginEnd="48dp"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:contentDescription="@string/todo_row_actions"
+                app:srcCompat="@drawable/more_vert"
+                app:tint="@color/design_secondary_text" />
         </RelativeLayout>
     </cn.leaqi.drawer.SwipeDrawer>
 

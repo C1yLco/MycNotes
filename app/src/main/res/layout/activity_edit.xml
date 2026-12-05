@@ -227,6 +227,19 @@
                     android:textIsSelectable="false"
                     app:drawableStartCompat="@drawable/add" />
 
+                <TextView
+                    android:id="@+id/SortChecklist"
+                    style="@style/DesignText.Small"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="@dimen/design_inset"
+                    android:minHeight="48dp"
+                    android:gravity="center_vertical"
+                    android:background="?attr/selectableItemBackground"
+                    android:text="@string/todo_sort"
+                    android:textColor="@color/design_action"
+                    android:visibility="gone" />
+
                 <androidx.recyclerview.widget.RecyclerView
                     android:id="@+id/CheckedListView"
                     android:layout_width="match_parent"

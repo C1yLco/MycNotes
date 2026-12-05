@@ -515,7 +515,7 @@ abstract class EditActivity(private val type: Type) : LockedActivity<ActivityEdi
         }
     }
 
-    protected fun endSearch() {
+    protected open fun endSearch() {
         binding.EnterSearchKeyword.apply {
             visibility = GONE
             setText("")

@@ -1,66 +1,57 @@
 package com.philkes.notallyx.presentation.view.note.listitem
 
 import android.graphics.Canvas
-import android.util.Log
+import android.view.HapticFeedbackConstants
+import android.view.View
 import androidx.recyclerview.widget.ItemTouchHelper
 import androidx.recyclerview.widget.RecyclerView
 import androidx.recyclerview.widget.RecyclerView.ViewHolder
 import com.philkes.notallyx.data.model.ListItem
 
-/** ItemTouchHelper.Callback that allows dragging ListItem with its children. */
+/** Moves a checklist parent and its subtasks as a block. */
 class ListItemDragCallback(private val elevation: Float, internal val listManager: ListManager) :
     ItemTouchHelper.Callback() {
 
-    private var lastState = ItemTouchHelper.ACTION_STATE_IDLE
-    private var lastIsCurrentlyActive = false
-    private var childViewHolders: List<ViewHolder> = mutableListOf()
-
     private var stateBefore: ListState? = null
-    private var positionFrom: Int? = null
     private var parentBefore: ListItem? = null
-    private var itemCount: Int? = null
-    private var positionTo: Int? = null
-
-    private var newPosition: Int? = null
+    private var destination: Pair<Int, Int>? = null
 
     override fun isLongPressDragEnabled() = false
 
     override fun onSwiped(viewHolder: ViewHolder, direction: Int) {}
 
-    override fun getMovementFlags(recyclerView: RecyclerView, viewHolder: ViewHolder): Int {
-        val drag = ItemTouchHelper.UP or ItemTouchHelper.DOWN
-        return makeMovementFlags(drag, 0)
-    }
+    override fun getMovementFlags(recyclerView: RecyclerView, viewHolder: ViewHolder): Int =
+        makeMovementFlags(ItemTouchHelper.UP or ItemTouchHelper.DOWN, 0)
+
+    override fun canDropOver(recyclerView: RecyclerView, current: ViewHolder, target: ViewHolder) =
+        target.itemView.visibility == View.VISIBLE
 
     override fun onMove(view: RecyclerView, viewHolder: ViewHolder, target: ViewHolder): Boolean {
         val from = viewHolder.absoluteAdapterPosition
         val to = target.absoluteAdapterPosition
-        if (from == -1 || to == -1) {
-            return false
-        }
-        return move(from, to)
+        return from != RecyclerView.NO_POSITION && to != RecyclerView.NO_POSITION && move(from, to)
     }
 
     internal fun move(from: Int, to: Int): Boolean {
-        if (positionFrom == null) {
-            positionFrom = from
+        if (stateBefore == null) {
             stateBefore = listManager.getState(selectedPos = from)
             val item = listManager.getItem(from)
             parentBefore = if (item.isChild) listManager.findParent(item)?.second else null
         }
-        val (positionTo, itemCount) = listManager.move(from, to)
-        if (positionTo != -1) {
-            this.itemCount = itemCount
-            this.positionTo = positionTo
-        }
-        return positionTo != -1
+        val result = listManager.move(from, to)
+        if (result.first < 0) return false
+        destination = result
+        return true
     }
 
     override fun onSelectedChanged(viewHolder: ViewHolder?, actionState: Int) {
-        if (lastState != actionState && actionState == ItemTouchHelper.ACTION_STATE_IDLE) {
-            onDragEnd()
+        when (actionState) {
+            ItemTouchHelper.ACTION_STATE_DRAG -> {
+                reset()
+                viewHolder?.itemView?.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+            }
+            ItemTouchHelper.ACTION_STATE_IDLE -> onDragEnd()
         }
-        lastState = actionState
         super.onSelectedChanged(viewHolder, actionState)
     }
 
@@ -73,75 +64,23 @@ class ListItemDragCallback(private val elevation: Float, internal val listManage
         actionState: Int,
         isCurrentlyActive: Boolean,
     ) {
-        viewHolder.itemView.translationX = dX
-        viewHolder.itemView.translationY = dY
-        if (isCurrentlyActive) {
-            viewHolder.itemView.elevation = elevation
-        }
-        if (lastIsCurrentlyActive != isCurrentlyActive && isCurrentlyActive) {
-            if (actionState == ItemTouchHelper.ACTION_STATE_DRAG) {
-                onDragStart(viewHolder, recyclerView)
-            }
-        }
-        lastIsCurrentlyActive = isCurrentlyActive
-    }
-
-    override fun clearView(recyclerView: RecyclerView, viewHolder: ViewHolder) {
-        viewHolder.itemView.apply {
-            translationX = 0f
-            translationY = 0f
-            elevation = 0f
-        }
-        childViewHolders.forEach { animateFadeIn(it) }
-    }
-
-    private fun onDragStart(viewHolder: ViewHolder, recyclerView: RecyclerView) {
-        reset()
-        if (viewHolder.absoluteAdapterPosition == -1) {
-            return
-        }
-        val item = listManager.getItem(viewHolder.absoluteAdapterPosition)
-        if (!item.isChild) {
-            childViewHolders =
-                item.children.mapIndexedNotNull { index, _ ->
-                    recyclerView.findViewHolderForAdapterPosition(
-                        viewHolder.absoluteAdapterPosition + index + 1
-                    )
-                }
-            childViewHolders.forEach { animateFadeOut(it) }
-        }
+        super.onChildDraw(c, recyclerView, viewHolder, dX, dY, actionState, isCurrentlyActive)
+        if (isCurrentlyActive) viewHolder.itemView.elevation =
+            maxOf(elevation, viewHolder.itemView.elevation)
     }
 
     internal fun onDragEnd() {
-        Log.d(TAG, "onDragEnd: from: $positionFrom to: $positionTo")
-        if (positionTo != null && positionTo != -1 && stateBefore != null) {
-            // The items have already been moved accordingly via move() calls
-            listManager.finishMove(
-                positionTo!!,
-                itemCount!!,
-                parentBefore,
-                stateBefore!!,
-                pushChange = true,
-            )
+        val before = stateBefore
+        val moved = destination
+        if (before != null && moved != null) {
+            listManager.finishMove(moved.first, moved.second, parentBefore, before, pushChange = true)
         }
+        reset()
     }
 
     internal fun reset() {
-        positionFrom = null
-        positionTo = null
-        newPosition = null
         stateBefore = null
-    }
-
-    private fun animateFadeOut(viewHolder: ViewHolder) {
-        viewHolder.itemView.animate().translationY(-100f).alpha(0f).setDuration(300).start()
-    }
-
-    private fun animateFadeIn(viewHolder: ViewHolder) {
-        viewHolder.itemView.animate().translationY(0f).alpha(1f).setDuration(300).start()
-    }
-
-    companion object {
-        private const val TAG = "ListItemDragCallback"
+        parentBefore = null
+        destination = null
     }
 }

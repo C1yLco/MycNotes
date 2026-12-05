@@ -10,6 +10,8 @@ data class Reminder(
     var dateTime: Date,
     var repetition: Repetition?,
     var isNotificationVisible: Boolean = false,
+    val nextDue: Date? = null,
+    val isTaskReminder: Boolean = false,
 ) : Parcelable
 
 @Parcelize
@@ -25,6 +27,7 @@ data class Repetition(
      * dayOfWeek in the month.
      */
     var dayOfWeek: Int? = null,
+    val weekdays: Set<Int> = emptySet(),
 ) : Parcelable
 
 enum class RepetitionTimeUnit {

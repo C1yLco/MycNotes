@@ -428,4 +428,21 @@
     <string name="yearly">一年</string>
     <string name="years">年</string>
     <string name="your_notes_associated">不会删除与此标签相关联的笔记</string>
+    <string name="todo_auto_check_parent">子任务全部完成时自动勾选父任务</string>
+    <string name="todo_expand">展开子任务</string>
+    <string name="todo_collapse">收起子任务</string>
+    <string name="todo_indent">缩进</string>
+    <string name="todo_outdent">减少缩进</string>
+    <string name="todo_row_actions">任务操作</string>
+    <string name="todo_edit_recurrence">循环任务</string>
+    <string name="todo_progress">%1$d/%2$d</string>
+    <string name="todo_progress_accessible">已完成 %1$d 项，共 %2$d 项</string>
+    <string name="todo_sort">任务排序</string>
+    <string name="todo_sort_manual">手动拖动</string>
+    <string name="todo_sort_created">按创建顺序</string>
+    <string name="todo_sort_alpha">按名称</string>
+    <string name="todo_sort_checked">已完成任务置底</string>
+    <string name="todo_weekdays">选择重复的星期</string>
+    <string name="todo_interval_invalid">请输入大于零的间隔</string>
+    <string name="todo_weekly_summary">每周：%1$s</string>
 </resources>

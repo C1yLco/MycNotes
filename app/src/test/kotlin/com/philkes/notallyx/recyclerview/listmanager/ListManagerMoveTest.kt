@@ -22,7 +22,7 @@ class ListManagerMoveTest : ListManagerTestBase() {
     }
 
     @Test
-    fun `move parent with children into other parent above`() {
+    fun `move parent with children before other parent`() {
         setSorting(ListItemSort.NO_AUTO_SORT)
         listManager.changeIsChild(1, true, false)
         listManager.changeIsChild(2, true, false)
@@ -32,13 +32,13 @@ class ListManagerMoveTest : ListManagerTestBase() {
         listItemDragCallback.simulateDrag(3, 2, "D".itemCount)
         items.printList("After move 3 to 2")
 
-        items.assertOrder("A", "B", "D", "E", "C", "F")
-        "A".assertChildren("B", "D", "E", "C")
-        "D".assertIsChild()
+        items.assertOrder("D", "E", "A", "B", "C", "F")
+        "A".assertChildren("B", "C")
+        "D".assertChildren("E")
     }
 
     @Test
-    fun `move parent with children into other parent below`() {
+    fun `move parent with children after other parent`() {
         setSorting(ListItemSort.NO_AUTO_SORT)
         listManager.changeIsChild(1, true, false)
         listManager.changeIsChild(2, true, false)
@@ -48,9 +48,9 @@ class ListManagerMoveTest : ListManagerTestBase() {
         listItemDragCallback.simulateDrag(0, 1, "A".itemCount)
         items.printList("After move 3 to 2")
 
-        items.assertOrder("D", "A", "B", "C", "E", "F")
-        "A".assertIsChild()
-        "D".assertChildren("A", "B", "C", "E")
+        items.assertOrder("D", "E", "A", "B", "C", "F")
+        "A".assertChildren("B", "C")
+        "D".assertChildren("E")
     }
 
     @Test
@@ -268,7 +268,7 @@ class ListManagerMoveTest : ListManagerTestBase() {
     }
 
     @Test
-    fun `finishMove parent with children into other parent`() {
+    fun `finishMove parent with children before other parent`() {
         setSorting(ListItemSort.NO_AUTO_SORT)
         listManager.changeIsChild(1, true, false)
         listManager.changeIsChild(2, true, false)
@@ -278,26 +278,25 @@ class ListManagerMoveTest : ListManagerTestBase() {
         listItemDragCallback.simulateDrag(4, 2, "E".itemCount)
         items.printList("After move 4 to 2")
 
-        items.assertOrder("A", "B", "E", "F", "C", "D")
-        "A".assertChildren("B", "E", "F", "C")
-        "D".assertChildren()
+        items.assertOrder("E", "F", "A", "B", "C", "D")
+        "A".assertChildren("B", "C")
+        "E".assertChildren("F")
     }
 
     @Test
-    fun `finishMove parent with children into other parent with auto-sort enabled`() {
+    fun `finishMove parent with children before other parent with auto-sort enabled`() {
         setSorting(ListItemSort.AUTO_SORT_BY_CHECKED)
         listManager.changeIsChild(1, true, false)
         listManager.changeIsChild(2, true, false)
         listManager.changeIsChild(5, true, false)
         items.printList("Before")
 
-        // TODO: parents cant be moved into other parents' children yet
         listItemDragCallback.simulateDrag(4, 2, "E".itemCount)
         items.printList("After move 4 to 2")
 
-        items.assertOrder("A", "B", "E", "F", "C", "D")
-        "A".assertChildren("B", "E", "F", "C")
-        "D".assertChildren()
+        items.assertOrder("E", "F", "A", "B", "C", "D")
+        "A".assertChildren("B", "C")
+        "E".assertChildren("F")
     }
 
     @Test
