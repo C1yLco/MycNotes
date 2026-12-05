@@ -1,5 +1,6 @@
 package com.philkes.notallyx.presentation.view
 
+import android.app.Activity
 import android.app.Application
 import android.content.Context
 import android.os.Looper
@@ -19,6 +20,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.Robolectric.buildActivity
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.util.ReflectionHelpers
@@ -50,25 +52,32 @@ class OverlayDrawerLayoutTest {
 
     @Test
     fun centerSwipeFollowsFingerAndScrimClosesOverlay() {
-        send(MotionEvent.ACTION_DOWN, 200f, 300f)
-        send(MotionEvent.ACTION_MOVE, 280f, 304f, 40)
+        buildActivity(Activity::class.java).use { controller ->
+            // View posts the scrim's click to the window's handler.
+            controller.setup().get().setContentView(drawer, FrameLayout.LayoutParams(400, 650))
+            layoutDrawer()
+            assertTrue(scrim.isAttachedToWindow)
 
-        assertEquals(320, panel.width)
-        assertEquals(-240f, panel.translationX, 0.01f)
-        assertEquals(0.25f, scrim.alpha, 0.01f)
-        assertEquals(0f, content.translationX, 0f)
+            send(MotionEvent.ACTION_DOWN, 200f, 300f)
+            send(MotionEvent.ACTION_MOVE, 280f, 304f, 40)
 
-        send(MotionEvent.ACTION_UP, 340f, 304f, 75)
-        settle()
-        assertTrue(drawer.isOpen())
-        assertEquals(0f, panel.translationX, 0.01f)
-        assertEquals(ViewGroup.FOCUS_BLOCK_DESCENDANTS, content.descendantFocusability)
+            assertEquals(320, panel.width)
+            assertEquals(-240f, panel.translationX, 0.01f)
+            assertEquals(0.25f, scrim.alpha, 0.01f)
+            assertEquals(0f, content.translationX, 0f)
 
-        send(MotionEvent.ACTION_DOWN, 370f, 300f)
-        send(MotionEvent.ACTION_UP, 370f, 300f, 40)
-        settle()
-        assertFalse(drawer.isOpen())
-        assertEquals(ViewGroup.FOCUS_BEFORE_DESCENDANTS, content.descendantFocusability)
+            send(MotionEvent.ACTION_UP, 340f, 304f, 75)
+            settle()
+            assertTrue(drawer.isOpen())
+            assertEquals(0f, panel.translationX, 0.01f)
+            assertEquals(ViewGroup.FOCUS_BLOCK_DESCENDANTS, content.descendantFocusability)
+
+            send(MotionEvent.ACTION_DOWN, 370f, 300f)
+            send(MotionEvent.ACTION_UP, 370f, 300f, 40)
+            settle()
+            assertFalse(drawer.isOpen())
+            assertEquals(ViewGroup.FOCUS_BEFORE_DESCENDANTS, content.descendantFocusability)
+        }
     }
 
     @Test
