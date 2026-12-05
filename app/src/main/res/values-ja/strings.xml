@@ -113,7 +113,7 @@
     <string name="daily">毎日</string>
     <string name="dark">ダーク</string>
     <string name="data_in_public">データをパブリックフォルダに保存する</string>
-    <string name="data_in_public_message">これを有効にすると、アプリの内部データベースと添付ファイルがアプリのパブリックフォルダ（Android/media/com.philkes.notallyx）に移動されます。ファイル同期アプリと組み合わせて使用することで、複数のデバイス間でNotallyXのデータを同期させることができます。</string>
+    <string name="data_in_public_message">これを有効にすると、アプリの内部データベースと添付ファイルがアプリのパブリックフォルダ（Android/media/%1$s）に移動されます。ファイル同期アプリと組み合わせて使用することで、複数のデバイス間でNotallyXのデータを同期させることができます。</string>
     <string name="database">データベース</string>
     <string name="database_dump_created">「\'%1$s\'」に作成された生のデータベースダンプ</string>
     <string name="date">日時</string>
@@ -331,7 +331,7 @@
     <string name="redo">やり直し</string>
     <string name="reimport_database">データベースの再インポート</string>
     <string name="reimport_database_failed">データベースの再インポートに失敗しました</string>
-    <string name="reimport_database_message">これで、生データベースの再インポートを試みることができます。これにより、現在の破損したデータベースが削除され（バックアップは「Android/media/com.philkes.notallyx/logs」に保存されます）、可能であれば破損したメモをスキップして生データベースのインポートが試みられます。</string>
+    <string name="reimport_database_message">これで、生データベースの再インポートを試みることができます。これにより、現在の破損したデータベースが削除され（バックアップは「Android/media/%1$s/logs」に保存されます）、可能であれば破損したメモをスキップして生データベースのインポートが試みられます。</string>
     <string name="reminder_no_repetition">繰り返しなし</string>
     <string name="reminders">お知らせ</string>
     <string name="remove_link">リンクを削除</string>

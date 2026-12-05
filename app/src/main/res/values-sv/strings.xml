@@ -113,7 +113,7 @@
     <string name="daily">Dagligen</string>
     <string name="dark">Mörk</string>
     <string name="data_in_public">Spara data i en offentlig mapp</string>
-    <string name="data_in_public_message">Om du aktiverar denna funktion kommer appens interna databas och bifogade filer att flyttas till appens offentliga mapp (Android/media/com.philkes.notallyx). Tillsammans med appar för filsynkronisering kan detta användas för att synkronisera NotallyX-data mellan flera enheter.</string>
+    <string name="data_in_public_message">Om du aktiverar denna funktion kommer appens interna databas och bifogade filer att flyttas till appens offentliga mapp (Android/media/%1$s). Tillsammans med appar för filsynkronisering kan detta användas för att synkronisera NotallyX-data mellan flera enheter.</string>
     <string name="database">Databas</string>
     <string name="database_dump_created">En rå databasdump skapad i \'%1$s\'</string>
     <string name="date">Datum</string>
@@ -331,7 +331,7 @@
     <string name="redo">Gör om</string>
     <string name="reimport_database">Importera databasen på nytt</string>
     <string name="reimport_database_failed">Återimporten av databasen misslyckades</string>
-    <string name="reimport_database_message">Du kan nu försöka importera rådatabasen på nytt. Detta raderar den nuvarande skadade databasen (en säkerhetskopia sparas i \'Android/media/com.philkes.notallyx/logs\') och försöker sedan importera rådatabasen genom att hoppa över skadade anteckningar om möjligt.</string>
+    <string name="reimport_database_message">Du kan nu försöka importera rådatabasen på nytt. Detta raderar den nuvarande skadade databasen (en säkerhetskopia sparas i \'Android/media/%1$s/logs\') och försöker sedan importera rådatabasen genom att hoppa över skadade anteckningar om möjligt.</string>
     <string name="reminder_no_repetition">Ingen upprepning</string>
     <string name="reminders">Påminnelser</string>
     <string name="remove_link">Ta bort länken</string>

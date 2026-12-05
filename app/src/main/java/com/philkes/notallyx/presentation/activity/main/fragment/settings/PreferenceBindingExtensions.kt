@@ -250,7 +250,7 @@ fun PreferenceBinding.setup(
     value: Boolean,
     context: Context,
     layoutInflater: LayoutInflater,
-    messageResId: Int? = null,
+    message: CharSequence? = null,
     enabled: Boolean = true,
     disabledTextResId: Int? = null,
     showSwitch: Boolean = true,
@@ -277,7 +277,7 @@ fun PreferenceBinding.setup(
         val layout =
             DialogPreferenceBooleanBinding.inflate(layoutInflater, null, false).apply {
                 Title.setText(preference.titleResId)
-                messageResId?.let { Message.setText(it) }
+                message?.let { Message.text = it }
                 if (value) {
                     EnabledButton.isChecked = true
                 } else {

@@ -121,7 +121,7 @@
     <string name="daily">Denně</string>
     <string name="dark">Tmavé</string>
     <string name="data_in_public">Uložit data do veřejné složky</string>
-    <string name="data_in_public_message">Pokud tuto možnost povolíte, interní databáze aplikace a připojené soubory budou přesunuty do veřejné složky aplikace (Android/media/com.philkes.notallyx). V kombinaci s aplikacemi pro synchronizaci souborů to může být použito k synchronizaci dat NotallyX mezi více zařízeními.</string>
+    <string name="data_in_public_message">Pokud tuto možnost povolíte, interní databáze aplikace a připojené soubory budou přesunuty do veřejné složky aplikace (Android/media/%1$s). V kombinaci s aplikacemi pro synchronizaci souborů to může být použito k synchronizaci dat NotallyX mezi více zařízeními.</string>
     <string name="database">Databáze</string>
     <string name="database_dump_created">Surový výpis databáze vytvořený v \'%1$s\'</string>
     <string name="date">Datum</string>
@@ -355,7 +355,7 @@
     <string name="redo">Znovu</string>
     <string name="reimport_database">Znovu naimportovat databázi</string>
     <string name="reimport_database_failed">Reimport databáze se nezdařil</string>
-    <string name="reimport_database_message">Nyní můžete zkusit znovu naimportovat surovou databázi. Tím se smaže aktuální poškozená databáze (záloha bude uložena ve složce „Android/media/com.philkes.notallyx/logs“) a následně se pokusí naimportovat surovou databázi, přičemž se pokud možno přeskočí poškozené poznámky.</string>
+    <string name="reimport_database_message">Nyní můžete zkusit znovu naimportovat surovou databázi. Tím se smaže aktuální poškozená databáze (záloha bude uložena ve složce „Android/media/%1$s/logs“) a následně se pokusí naimportovat surovou databázi, přičemž se pokud možno přeskočí poškozené poznámky.</string>
     <string name="reminder_no_repetition">Bez opakování</string>
     <string name="reminders">Upomínky</string>
     <string name="remove_link">Odstranit odkaz</string>

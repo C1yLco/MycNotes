@@ -8,5 +8,5 @@
     <string name="attachment_encryption_retry">部分附件仍待处理，应用会在后台重试。</string>
     <string name="attachment_encryption_change_failed">无法安排附件加密设置的变更。</string>
     <string name="attachment_access_failed">无法打开附件。</string>
-    <string name="attachment_public_folder_message">将数据库和附件移到应用的公共目录（Android/media/com.philkes.notallyx）。启用附件加密后，公共目录中的附件可由本次安装的应用打开。要在其他设备上读取，请使用 ZIP 备份。</string>
+    <string name="attachment_public_folder_message">将数据库和附件移到应用的公共目录（Android/media/%1$s）。启用附件加密后，公共目录中的附件可由本次安装的应用打开。要在其他设备上读取，请使用 ZIP 备份。</string>
 </resources>

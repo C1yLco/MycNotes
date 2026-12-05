@@ -113,7 +113,7 @@
     <string name="daily">Günlük</string>
     <string name="dark">Koyu</string>
     <string name="data_in_public">Verileri ortak klasörde sakla</string>
-    <string name="data_in_public_message">Bu özelliği etkinleştirdiğinizde, uygulamanın dahili veritabanı ve ekli dosyalar uygulamanın genel klasörüne (Android/media/com.philkes.notallyx) taşınacaktır. Dosya senkronizasyon uygulamalarıyla birlikte kullanıldığında, bu özellik NotallyX verilerini birden fazla cihaz arasında senkronize etmek için kullanılabilir.</string>
+    <string name="data_in_public_message">Bu özelliği etkinleştirdiğinizde, uygulamanın dahili veritabanı ve ekli dosyalar uygulamanın genel klasörüne (Android/media/%1$s) taşınacaktır. Dosya senkronizasyon uygulamalarıyla birlikte kullanıldığında, bu özellik NotallyX verilerini birden fazla cihaz arasında senkronize etmek için kullanılabilir.</string>
     <string name="database">Veritabanı</string>
     <string name="database_dump_created">\'%1$s\' içinde oluşturulan ham veritabanı dökümü</string>
     <string name="date">Tarih</string>
@@ -331,7 +331,7 @@
     <string name="redo">Tekrarla</string>
     <string name="reimport_database">Veritabanını Yeniden İçe Aktar</string>
     <string name="reimport_database_failed">Veritabanının yeniden içe aktarılması başarısız oldu</string>
-    <string name="reimport_database_message">Artık ham veritabanını yeniden içe aktarmayı deneyebilirsiniz. Bu işlem, mevcut bozuk veritabanını siler (bir yedek, \'Android/media/com.philkes.notallyx/logs\' dizininde saklanacaktır) ve ardından mümkünse bozuk notları atlayarak ham veritabanını içe aktarmaya çalışır.</string>
+    <string name="reimport_database_message">Artık ham veritabanını yeniden içe aktarmayı deneyebilirsiniz. Bu işlem, mevcut bozuk veritabanını siler (bir yedek, \'Android/media/%1$s/logs\' dizininde saklanacaktır) ve ardından mümkünse bozuk notları atlayarak ham veritabanını içe aktarmaya çalışır.</string>
     <string name="reminder_no_repetition">Tekrar yok</string>
     <string name="reminders">Hatırlatmalar</string>
     <string name="remove_link">Bağlantıyı Kaldır</string>

@@ -113,7 +113,7 @@
     <string name="daily">Zilnic</string>
     <string name="dark">Întunecată</string>
     <string name="data_in_public">Stocarea datelor într-un dosar public</string>
-    <string name="data_in_public_message">Prin activarea acestei opțiuni, baza de date internă a aplicației și fișierele atașate vor fi mutate în dosarul public al aplicației (Android/media/com.philkes.notallyx). În combinație cu aplicațiile de sincronizare a fișierelor, aceasta poate fi utilizată pentru a sincroniza datele NotallyX între mai multe dispozitive.</string>
+    <string name="data_in_public_message">Prin activarea acestei opțiuni, baza de date internă a aplicației și fișierele atașate vor fi mutate în dosarul public al aplicației (Android/media/%1$s). În combinație cu aplicațiile de sincronizare a fișierelor, aceasta poate fi utilizată pentru a sincroniza datele NotallyX între mai multe dispozitive.</string>
     <string name="database">Baza de date</string>
     <string name="database_dump_created">Copie brută a bazei de date creată în %1$s„”</string>
     <string name="date">Data</string>
@@ -331,7 +331,7 @@
     <string name="redo">Repetă</string>
     <string name="reimport_database">Reimportare bază de date</string>
     <string name="reimport_database_failed">Reimportarea bazei de date a eșuat</string>
-    <string name="reimport_database_message">Acum poți încerca să reimportezi baza de date brută. Această operațiune șterge baza de date curentă coruptă (o copie de rezervă va fi stocată în „Android/media/com.philkes.notallyx/logs”) și apoi încearcă să importe baza de date brută, omisând notele corupte, dacă este posibil</string>
+    <string name="reimport_database_message">Acum poți încerca să reimportezi baza de date brută. Această operațiune șterge baza de date curentă coruptă (o copie de rezervă va fi stocată în „Android/media/%1$s/logs”) și apoi încearcă să importe baza de date brută, omisând notele corupte, dacă este posibil</string>
     <string name="reminder_no_repetition">Fără repetare</string>
     <string name="reminders">Memento-uri</string>
     <string name="remove_link">Elimină link-ul</string>

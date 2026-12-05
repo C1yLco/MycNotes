@@ -113,7 +113,7 @@
     <string name="daily">Giornaliera</string>
     <string name="dark">Scuro</string>
     <string name="data_in_public">Salvare i dati nella cartella pubblica</string>
-    <string name="data_in_public_message">Attivandolo, il database interno dell’app e i file allegati verranno spostati nella cartella pubblica dell’app (Android/media/com.philkes.notallyx). Abbinandolo con un’app di sincronizzazione file potrai così sincronizzare i dati di NotallyX tra dispositivi diversi.</string>
+    <string name="data_in_public_message">Attivandolo, il database interno dell’app e i file allegati verranno spostati nella cartella pubblica dell’app (Android/media/%1$s). Abbinandolo con un’app di sincronizzazione file potrai così sincronizzare i dati di NotallyX tra dispositivi diversi.</string>
     <string name="database">Database</string>
     <string name="database_dump_created">Dump grezzo del database creato in \'%1$s\'</string>
     <string name="date">Data</string>
@@ -331,7 +331,7 @@
     <string name="redo">Ripeti</string>
     <string name="reimport_database">Reimporta DB</string>
     <string name="reimport_database_failed">Reimportazione del database non riuscita</string>
-    <string name="reimport_database_message">Ora puoi provare a reimportare il database grezzo. Questa operazione elimina il database corrotto attuale (una copia verrà salvata in \'Android/media/com.philkes.notallyx/logs\') e poi tenta di importare il database grezzo saltando, se possibile, le note corrotte</string>
+    <string name="reimport_database_message">Ora puoi provare a reimportare il database grezzo. Questa operazione elimina il database corrotto attuale (una copia verrà salvata in \'Android/media/%1$s/logs\') e poi tenta di importare il database grezzo saltando, se possibile, le note corrotte</string>
     <string name="reminder_no_repetition">Nessuna ripetizione</string>
     <string name="reminders">Promemoria</string>
     <string name="remove_link">Rimuovi link</string>

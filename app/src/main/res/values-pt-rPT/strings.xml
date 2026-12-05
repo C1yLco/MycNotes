@@ -113,7 +113,7 @@
     <string name="daily">Diário</string>
     <string name="dark">Escuro</string>
     <string name="data_in_public">Armazenar dados na pasta pública</string>
-    <string name="data_in_public_message">Ao ativar esta opção, a base de dados interna da aplicação e os ficheiros anexados serão movidos para a pasta pública da aplicação (Android/media/com.philkes.notallyx). Em combinação com aplicações de sincronização de ficheiros, isto pode ser utilizado para sincronizar os dados do NotallyX entre vários dispositivos.</string>
+    <string name="data_in_public_message">Ao ativar esta opção, a base de dados interna da aplicação e os ficheiros anexados serão movidos para a pasta pública da aplicação (Android/media/%1$s). Em combinação com aplicações de sincronização de ficheiros, isto pode ser utilizado para sincronizar os dados do NotallyX entre vários dispositivos.</string>
     <string name="database">Base de dados</string>
     <string name="database_dump_created">Dump bruto da base de dados criado em \'%1$s\'</string>
     <string name="date">Data</string>
@@ -331,7 +331,7 @@
     <string name="redo">Refazer</string>
     <string name="reimport_database">Reimportar base de dados</string>
     <string name="reimport_database_failed">Falha na reimportação da base de dados</string>
-    <string name="reimport_database_message">Agora pode tentar reimportar a base de dados bruta. Isto elimina a base de dados corrompida atual (será guardada uma cópia de segurança em «Android/media/com.philkes.notallyx/logs») e, em seguida, tenta importar a base de dados bruta, ignorando as notas corrompidas, se possível</string>
+    <string name="reimport_database_message">Agora pode tentar reimportar a base de dados bruta. Isto elimina a base de dados corrompida atual (será guardada uma cópia de segurança em «Android/media/%1$s/logs») e, em seguida, tenta importar a base de dados bruta, ignorando as notas corrompidas, se possível</string>
     <string name="reminder_no_repetition">Sem repetições</string>
     <string name="reminders">Lembretes</string>
     <string name="remove_link">Remover ligação</string>

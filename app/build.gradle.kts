@@ -5,8 +5,6 @@ import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.ncorti.ktfmt.gradle.tasks.KtfmtFormatTask
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
-import org.apache.commons.configuration2.PropertiesConfiguration
-import org.apache.commons.configuration2.io.FileHandler
 import org.gradle.api.tasks.testing.Test
 import org.gradle.api.tasks.testing.logging.TestExceptionFormat
 
@@ -28,7 +26,7 @@ android {
     compileSdk = libs.versions.compileSdk.get().toInt()
     ndkVersion = libs.versions.ndk.get()
     defaultConfig {
-        applicationId = "com.philkes.notallyx"
+        applicationId = "com.c1ylco.mycnotes"
         minSdk = libs.versions.minSdk.get().toInt()
         targetSdk = libs.versions.targetSdk.get().toInt()
         versionCode = project.findProperty("app.versionCode").toString().toInt()
@@ -157,6 +155,25 @@ tasks.withType<Test>().configureEach {
     }
 }
 
+abstract class GenerateShortcutResources : DefaultTask() {
+    @get:InputFile
+    @get:PathSensitive(PathSensitivity.RELATIVE)
+    abstract val template: RegularFileProperty
+
+    @get:Input abstract val applicationId: Property<String>
+
+    @get:OutputDirectory abstract val outputDirectory: DirectoryProperty
+
+    @TaskAction
+    fun generate() {
+        val shortcuts = outputDirectory.file("xml/shortcuts.xml").get().asFile
+        shortcuts.parentFile.mkdirs()
+        shortcuts.writeText(
+            template.get().asFile.readText().replace("@APPLICATION_ID@", applicationId.get())
+        )
+    }
+}
+
 androidComponents {
     onVariants { variant ->
         val versionName = project.findProperty("app.versionName").toString()
@@ -165,6 +182,16 @@ androidComponents {
         val variantName = variant.name
         val variantCapitalized = variantName.replaceFirstChar { it.uppercase() }
         val buildTypeName = variant.buildType ?: variantName
+
+        val generateShortcuts =
+            tasks.register<GenerateShortcutResources>("generate${variantCapitalized}ShortcutResources") {
+                template.set(layout.projectDirectory.file("src/main/shortcuts.xml"))
+                applicationId.set(variant.applicationId)
+            }
+        variant.sources.res?.addGeneratedSourceDirectory(
+            generateShortcuts,
+            GenerateShortcutResources::outputDirectory,
+        )
 
         if (buildTypeName == "release" || buildTypeName == "beta") {
             fun copyMapping(suffix: String) {
@@ -321,6 +348,7 @@ tasks.preBuild.dependsOn(tasks.named("installLocalGitHooks"), tasks.exportTransl
 
 tasks.register("generateChangelogs") {
     doLast {
+        // app.lastVersionName tracks an upstream tag independently of the MycNotes version.
         val githubToken = providers.gradleProperty("CHANGELOG_GITHUB_TOKEN").orNull
 
         val command =
@@ -350,18 +378,6 @@ tasks.register("generateChangelogs") {
         if (exitCode != 0) {
             throw GradleException("Changelog generation script failed with exit code $exitCode")
         }
-
-        // Update gradle.properties
-        val config = PropertiesConfiguration()
-        val fileHandler =
-            FileHandler(config).apply {
-                file = rootProject.file("gradle.properties")
-                load()
-            }
-        val currentVersionName = config.getProperty("app.versionName")?.toString() ?: ""
-        config.setProperty("app.lastVersionName", currentVersionName)
-        fileHandler.save()
-        println("Updated app.lastVersionName to $currentVersionName")
     }
 }
 

@@ -8,5 +8,5 @@
     <string name="attachment_encryption_retry">Some attachments still need updating. The app will retry in the background.</string>
     <string name="attachment_encryption_change_failed">Could not schedule the attachment encryption change.</string>
     <string name="attachment_access_failed">Could not open the attachment.</string>
-    <string name="attachment_public_folder_message">Moves the database and attachments to the app’s public folder (Android/media/com.philkes.notallyx). When attachment encryption is enabled, this installation can open those files. Use a ZIP backup to read them on another device.</string>
+    <string name="attachment_public_folder_message">Moves the database and attachments to the app’s public folder (Android/media/%1$s). When attachment encryption is enabled, this installation can open those files. Use a ZIP backup to read them on another device.</string>
 </resources>

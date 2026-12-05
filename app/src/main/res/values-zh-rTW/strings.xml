@@ -113,7 +113,7 @@
     <string name="daily">每天</string>
     <string name="dark">深色</string>
     <string name="data_in_public">將資料儲存在公共資料夾中</string>
-    <string name="data_in_public_message">啟用此功能，應用程式的內部資料庫和附件將被移至應用程式的公開資料夾（Android/media/com.philkes.notallyx）中。與檔案同步應用程式組合，這可用於同步多個裝置之間的資料。</string>
+    <string name="data_in_public_message">啟用此功能，應用程式的內部資料庫和附件將被移至應用程式的公開資料夾（Android/media/%1$s）中。與檔案同步應用程式組合，這可用於同步多個裝置之間的資料。</string>
     <string name="database">資料庫</string>
     <string name="database_dump_created">原始資料庫轉儲檔建立於 \'%1$s\'</string>
     <string name="date">日期</string>
@@ -331,7 +331,7 @@
     <string name="redo">重做</string>
     <string name="reimport_database">重新匯入資料庫</string>
     <string name="reimport_database_failed">重新匯入資料庫失敗</string>
-    <string name="reimport_database_message">現在您可以嘗試重新匯入原始資料庫。此操作會刪除當前已損毀的資料庫（備份檔將儲存於 \'Android/media/com.philkes.notallyx/logs\' 目錄中），並在可能的情況下跳過損毀的筆記，嘗試匯入原始資料庫。</string>
+    <string name="reimport_database_message">現在您可以嘗試重新匯入原始資料庫。此操作會刪除當前已損毀的資料庫（備份檔將儲存於 \'Android/media/%1$s/logs\' 目錄中），並在可能的情況下跳過損毀的筆記，嘗試匯入原始資料庫。</string>
     <string name="reminder_no_repetition">不重複</string>
     <string name="reminders">提醒</string>
     <string name="remove_link">移除連結</string>
