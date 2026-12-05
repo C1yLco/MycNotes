@@ -388,6 +388,7 @@ dependencies {
     implementation(libs.androidx.security.crypto)
     implementation(libs.androidx.sqlite)
     implementation(libs.androidx.work)
+    implementation(libs.okhttp)
     implementation(libs.androidx.biometric)
     implementation(libs.customactivityoncrash)
     implementation(libs.subsampling.scale.image.view)

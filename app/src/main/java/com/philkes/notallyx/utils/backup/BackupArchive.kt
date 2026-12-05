@@ -3,7 +3,12 @@ package com.philkes.notallyx.utils.backup
 import java.io.File
 import java.io.InputStream
 
-internal fun stageBackupZip(source: InputStream, destination: File, password: String) {
+internal fun stageBackupZip(
+    source: InputStream,
+    destination: File,
+    password: String,
+    requireEncrypted: Boolean = false,
+) {
     var complete = false
     try {
         source.buffered().use { input ->
@@ -11,6 +16,7 @@ internal fun stageBackupZip(source: InputStream, destination: File, password: St
                 if (BackupCrypto.matchesMagic(input)) {
                     BackupCrypto.decrypt(input, output, password)
                 } else {
+                    if (requireEncrypted) throw BackupCryptoException("Expected an encrypted backup")
                     input.copyTo(output)
                 }
             }

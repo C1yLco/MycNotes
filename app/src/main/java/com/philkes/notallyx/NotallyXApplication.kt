@@ -37,12 +37,14 @@ import com.philkes.notallyx.utils.backup.containsNonCancelled
 import com.philkes.notallyx.utils.backup.createBackup
 import com.philkes.notallyx.utils.backup.isEqualTo
 import com.philkes.notallyx.utils.backup.modifiedNoteBackupExists
+import com.philkes.notallyx.utils.backup.remote.RemoteBackupWork
 import com.philkes.notallyx.utils.backup.scheduleAutoBackup
 import com.philkes.notallyx.utils.backup.updateAutoBackup
 import com.philkes.notallyx.utils.log
 import com.philkes.notallyx.utils.security.UnlockReceiver
 import com.philkes.notallyx.utils.security.scheduleAttachmentMigration
 import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.MainScope
@@ -86,6 +88,15 @@ class NotallyXApplication : Application(), Application.ActivityLifecycleCallback
                 scheduleAttachmentMigration(this@NotallyXApplication, ExistingWorkPolicy.KEEP)
             } catch (e: IllegalStateException) {
                 Log.w(TAG, "Could not schedule attachment maintenance", e)
+            }
+        }
+        applicationScope.launch {
+            try {
+                RemoteBackupWork.reconcile(this@NotallyXApplication)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                Log.w(TAG, "Could not schedule remote backups")
             }
         }
         restorePinnedNotifications()
