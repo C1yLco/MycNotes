@@ -7,9 +7,8 @@ import android.view.View
 import android.view.ViewGroup
 import androidx.annotation.IdRes
 import androidx.appcompat.app.AlertDialog
-import androidx.core.view.GravityCompat
+import androidx.core.view.children
 import androidx.core.widget.NestedScrollView
-import androidx.drawerlayout.widget.DrawerLayout
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import androidx.security.crypto.EncryptedSharedPreferences
@@ -35,6 +34,7 @@ import com.github.takahirom.roborazzi.RoborazziOptions
 import com.github.takahirom.roborazzi.RoborazziRule
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.google.android.material.navigation.NavigationView
 import com.philkes.notallyx.R
 import com.philkes.notallyx.data.ShadowContextImplMedia
 import com.philkes.notallyx.data.imports.google.GoogleKeepImporterTest.Companion.createBaseNote
@@ -47,6 +47,7 @@ import com.philkes.notallyx.presentation.activity.main.MainActivity.Companion.EX
 import com.philkes.notallyx.presentation.activity.note.EditActivity.Companion.EXTRA_SELECTED_BASE_NOTE
 import com.philkes.notallyx.presentation.activity.note.EditListActivity
 import com.philkes.notallyx.presentation.activity.note.EditNoteActivity
+import com.philkes.notallyx.presentation.view.OverlayDrawerLayout
 import com.philkes.notallyx.presentation.view.misc.StylableEditTextWithHistory
 import com.philkes.notallyx.test.FakeAndroidKeyStore
 import com.philkes.notallyx.test.byContentDescription
@@ -69,6 +70,8 @@ import org.hamcrest.Matchers.allOf
 import org.hamcrest.Matchers.containsString
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.BeforeClass
 import org.junit.Rule
 import org.junit.Test
@@ -215,7 +218,8 @@ class ScreenshotTests {
                         .setPositiveButton(R.string.save, null)
                         .setNegativeButton(R.string.cancel, null)
                         .show()
-                val actions = listOf(DialogInterface.BUTTON_POSITIVE, DialogInterface.BUTTON_NEGATIVE)
+                val actions =
+                    listOf(DialogInterface.BUTTON_POSITIVE, DialogInterface.BUTTON_NEGATIVE)
                 for (which in actions) {
                     assertEquals(
                         ViewGroup.LayoutParams.MATCH_PARENT,
@@ -302,13 +306,41 @@ class ScreenshotTests {
             }
         ActivityScenario.launch<MainActivity>(intent).use { scenario ->
             scenario.onActivity { activity ->
-                val drawerLayout = activity.findViewById<DrawerLayout>(R.id.DrawerLayout)
-                drawerLayout.openDrawer(GravityCompat.START, false) // false = disable animation
+                val drawer = activity.findViewById<OverlayDrawerLayout>(R.id.DrawerLayout)
+                drawer.openDrawer(animate = false)
+                assertTrue(drawer.isOpen())
+                assertTrue(activity.findViewById<View>(R.id.DrawerPanel).width < drawer.width)
+                val navigation = activity.findViewById<NavigationView>(R.id.NavigationView)
+                assertEquals(1, navigation.headerCount)
+                assertEquals(
+                    listOf(
+                        R.id.Notes,
+                        R.id.Unlabeled,
+                        R.id.Labels,
+                        R.id.Deleted,
+                        R.id.Archived,
+                        R.id.Reminders,
+                        R.id.Settings,
+                    ),
+                    navigation.menu.children
+                        .map { it.itemId }
+                        .filter { it != R.id.DisplayLabel }
+                        .distinct()
+                        .toList(),
+                )
             }
             onView(isRoot())
                 .captureRoboImage(
                     "${ScreenshotTests::class.java.simpleName}/navigationDrawer/00_initial.png"
                 )
+            scenario.recreate()
+            scenario.onActivity { activity ->
+                val drawer = activity.findViewById<OverlayDrawerLayout>(R.id.DrawerLayout)
+                assertTrue(drawer.isOpen())
+                activity.onBackPressedDispatcher.onBackPressed()
+                assertFalse(drawer.shouldRestoreOpen)
+                assertFalse(activity.isFinishing)
+            }
         }
     }
 

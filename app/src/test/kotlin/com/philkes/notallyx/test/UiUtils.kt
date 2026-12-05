@@ -20,7 +20,6 @@ import androidx.test.espresso.action.ViewActions.closeSoftKeyboard
 import androidx.test.espresso.action.ViewActions.scrollTo
 import androidx.test.espresso.action.ViewActions.typeTextIntoFocusedView
 import androidx.test.espresso.assertion.ViewAssertions.matches
-import androidx.test.espresso.contrib.DrawerActions
 import androidx.test.espresso.matcher.BoundedMatcher
 import androidx.test.espresso.matcher.ViewMatchers.hasDescendant
 import androidx.test.espresso.matcher.ViewMatchers.isAssignableFrom
@@ -38,6 +37,7 @@ import androidx.work.WorkManager
 import cn.leaqi.drawer.SwipeDrawer
 import com.philkes.notallyx.R
 import com.philkes.notallyx.data.NotallyDatabase
+import com.philkes.notallyx.presentation.view.OverlayDrawerLayout
 import junit.framework.TestCase.assertTrue
 import org.hamcrest.Description
 import org.hamcrest.Matcher
@@ -315,8 +315,25 @@ fun isDrawerClosed(): Matcher<View> {
 
 fun onDisplayView(viewMatcher: Matcher<View>) = onView(allOf(viewMatcher, isDisplayed()))
 
+fun openNavigationDrawer() {
+    onView(withId(R.id.DrawerLayout))
+        .perform(
+            object : ViewAction {
+                override fun getConstraints(): Matcher<View> =
+                    isAssignableFrom(OverlayDrawerLayout::class.java)
+
+                override fun getDescription() = "open navigation drawer"
+
+                override fun perform(uiController: UiController, view: View) {
+                    (view as OverlayDrawerLayout).openDrawer(animate = false)
+                    uiController.loopMainThreadUntilIdle()
+                }
+            }
+        )
+}
+
 fun navigateTo(fragmentId: Int) {
-    onView(withId(R.id.DrawerLayout)).perform(DrawerActions.open())
+    openNavigationDrawer()
     onDisplayView(allOf(withId(fragmentId), isDescendantOfA(withId(R.id.NavigationView))))
         .perform(click())
 }

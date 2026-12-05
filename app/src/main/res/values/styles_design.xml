@@ -3,6 +3,8 @@
         <item name="android:background">?android:attr/colorBackground</item>
         <item name="android:elevation">0dp</item>
         <item name="itemBackground">@drawable/design_drawer_row</item>
+        <item name="itemIconSize">22dp</item>
+        <item name="itemIconPadding">@dimen/design_gap</item>
         <item name="itemHorizontalPadding">@dimen/design_inset</item>
         <item name="itemTextAppearance">@style/DesignText.Body</item>
         <item name="itemVerticalPadding">6dp</item>

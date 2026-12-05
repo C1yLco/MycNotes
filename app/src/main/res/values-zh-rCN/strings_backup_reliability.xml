@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="backup_last_time">上次备份：%1$s</string>
+    <string name="backup_status_never">尚未备份</string>
+    <string name="backup_verification_passed">最近一次校验通过</string>
+    <string name="backup_verification_failed">最近一次备份或校验失败</string>
+    <string name="backup_verification_pending">尚未执行校验</string>
+    <string name="backup_export_failed">无法导出备份。</string>
+</resources>
