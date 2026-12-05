@@ -38,7 +38,6 @@ import com.philkes.notallyx.utils.SUBFOLDER_AUDIOS
 import com.philkes.notallyx.utils.SUBFOLDER_FILES
 import com.philkes.notallyx.utils.SUBFOLDER_IMAGES
 import com.philkes.notallyx.utils.cancelPinAndReminders
-import com.philkes.notallyx.utils.clearDirectory
 import com.philkes.notallyx.utils.copyToFile
 import com.philkes.notallyx.utils.determineMimeTypeAndExtension
 import com.philkes.notallyx.utils.getCurrentAudioDirectory
@@ -48,17 +47,18 @@ import com.philkes.notallyx.utils.getFileName
 import com.philkes.notallyx.utils.log
 import com.philkes.notallyx.utils.mimeTypeToFileExtension
 import com.philkes.notallyx.utils.pinAndScheduleReminders
-import com.philkes.notallyx.utils.rename
+import com.philkes.notallyx.utils.security.AttachmentStorage
 import com.philkes.notallyx.utils.security.SQLCipherUtils
 import com.philkes.notallyx.utils.security.decryptDatabase
+import com.philkes.notallyx.utils.sha256Hash
 import com.philkes.notallyx.utils.toMessage
 import com.philkes.notallyx.utils.toNotallyXReminder
 import java.io.File
-import java.io.FileInputStream
 import java.io.InputStream
 import java.util.UUID
 import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.withContext
@@ -161,15 +161,16 @@ fun ContextWrapper.readBaseNotes(
  */
 suspend fun ContextWrapper.importZip(
     zipFileUri: Uri,
-    databaseFolder: File,
     zipPassword: String,
     checkDuplicates: Boolean,
     progress: MutableStateFlow<Progress?>? = null,
 ) {
     progress?.value = ImportProgress(indeterminate = true)
+    val databaseFolder = File(cacheDir, "backup-import-${UUID.randomUUID()}")
     try {
         val result =
             withContext(Dispatchers.IO) {
+                check(databaseFolder.mkdir())
                 val stream =
                     requireNotNull(
                         contentResolver.openInputStream(zipFileUri),
@@ -228,49 +229,59 @@ suspend fun ContextWrapper.importZip(
                 val imageRoot = getCurrentImagesDirectory()
                 val fileRoot = getCurrentFilesDirectory()
                 val audioRoot = getCurrentAudioDirectory()
-                baseNotes.forEach { baseNote ->
-                    importFiles(
-                        baseNote.images,
-                        SUBFOLDER_IMAGES,
-                        imageRoot,
-                        zipFile,
-                        current,
-                        total,
-                        progress,
-                    )
-                    importFiles(
-                        baseNote.files,
-                        SUBFOLDER_FILES,
-                        fileRoot,
-                        zipFile,
-                        current,
-                        total,
-                        progress,
-                    )
-                    baseNote.audios.forEach { audio ->
-                        try {
-                            val audioFilePath = "$SUBFOLDER_AUDIOS/${audio.name}"
-                            val entry = zipFile.getFileHeader(audioFilePath)
-                            if (entry != null) {
-                                val name = "${UUID.randomUUID()}.m4a"
-                                zipFile.extractFile(audioFilePath, audioRoot!!.path, name)
-                                audio.name = name
+                val staged = mutableListOf<File>()
+                try {
+                    baseNotes.forEach { baseNote ->
+                        importFiles(
+                            baseNote.images,
+                            SUBFOLDER_IMAGES,
+                            imageRoot,
+                            zipFile,
+                            staged,
+                            current,
+                            total,
+                            progress,
+                        )
+                        importFiles(
+                            baseNote.files,
+                            SUBFOLDER_FILES,
+                            fileRoot,
+                            zipFile,
+                            staged,
+                            current,
+                            total,
+                            progress,
+                        )
+                        baseNote.audios.forEach { audio ->
+                            try {
+                                val entry = zipFile.getFileHeader("$SUBFOLDER_AUDIOS/${audio.name}")
+                                if (entry != null) {
+                                    val name = "${UUID.randomUUID()}.m4a"
+                                    val target = File(audioRoot, name)
+                                    staged.add(target)
+                                    zipFile.getInputStream(entry).use { input ->
+                                        AttachmentStorage.write(this@importZip, target, input)
+                                    }
+                                    audio.name = name
+                                }
+                            } finally {
+                                progress?.value =
+                                    ImportProgress(
+                                        current.getAndIncrement(),
+                                        total,
+                                        stage = ImportStage.IMPORT_FILES,
+                                    )
                             }
-                        } catch (exception: Exception) {
-                            log(TAG, throwable = exception)
-                        } finally {
-                            progress?.value =
-                                ImportProgress(
-                                    current.getAndIncrement(),
-                                    total,
-                                    stage = ImportStage.IMPORT_FILES,
-                                )
                         }
                     }
+                } catch (e: Exception) {
+                    synchronized(AttachmentStorage.mutationLock) {
+                        staged.forEach { it.delete() }
+                    }
+                    throw e
                 }
                 import(baseNotes, originalIds, labels, corruptedNotes, checkDuplicates)
             }
-        databaseFolder.clearDirectory()
         showToast(toMessage(result))
     } catch (e: ZipException) {
         if (e.type == ZipException.Type.WRONG_PASSWORD) {
@@ -280,6 +291,7 @@ suspend fun ContextWrapper.importZip(
             throw e
         }
     } finally {
+        withContext(NonCancellable + Dispatchers.IO) { databaseFolder.deleteRecursively() }
         progress?.value = ImportProgress(inProgress = false)
     }
 }
@@ -307,6 +319,7 @@ private fun ContextWrapper.importFiles(
     subFolder: String,
     localFolder: File?,
     zipFile: ZipFile,
+    staged: MutableList<File>,
     current: AtomicInteger,
     total: Int,
     importingBackup: MutableStateFlow<Progress?>? = null,
@@ -316,12 +329,15 @@ private fun ContextWrapper.importFiles(
             val entry = zipFile.getFileHeader("$subFolder/${file.localName}")
             if (entry != null) {
                 val extension = file.localName.substringAfterLast(".")
+                    .filter { it.isLetterOrDigit() }.take(24)
                 val name = "${UUID.randomUUID()}.$extension"
-                zipFile.extractFile("$subFolder/${file.localName}", localFolder!!.path, name)
+                val target = File(requireNotNull(localFolder), name)
+                staged.add(target)
+                zipFile.getInputStream(entry).use { input ->
+                    AttachmentStorage.write(this, target, input)
+                }
                 file.localName = name
             }
-        } catch (e: Exception) {
-            log(TAG, throwable = e)
         } finally {
             importingBackup?.value =
                 ImportProgress(current.getAndIncrement(), total, stage = ImportStage.IMPORT_FILES)
@@ -527,80 +543,44 @@ suspend fun Context.importFile(
             )
         val displayName = document.name ?: getString(R.string.unknown_name)
         try {
-
-            /*
-            If we have reached this point, an SD card (emulated or real) exists and externalRoot
-            is not null. externalRoot.exists() can be false if the folder `Images` has been deleted after
-            the previous line, but externalRoot itself can't be null
-            */
-            val temp = File(directory, "Temp")
-
-            val inputStream =
-                requireNotNull(
-                    contentResolver.openInputStream(uri),
-                    { "importFile: InputStream for '$uri' is null" },
-                )
-            inputStream.copyToFile(temp)
-
             val originalName = getFileName(uri)
-            when (fileType) {
-                FileType.IMAGE -> {
-                    val options = BitmapFactory.Options()
-                    options.inJustDecodeBounds = true
-                    BitmapFactory.decodeFile(temp.path, options)
-                    val mimeType = options.outMimeType ?: proposedMimeType
-
-                    if (mimeType != null) {
-                        val extension = mimeType.mimeTypeToFileExtension()
-                        if (extension != null) {
-                            val name = "${UUID.randomUUID()}.$extension"
-                            if (temp.rename(name)) {
-                                return@withContext Pair(
-                                    FileAttachment(name, originalName ?: name, mimeType),
-                                    null,
-                                )
-                            } else {
-                                // I don't expect this error to ever happen but just in
-                                // case
-                                return@withContext Pair(
-                                    null,
-                                    FileError(displayName, getString(errorWhileRenaming), fileType),
-                                )
-                            }
-                        } else
+            val (mimeType, extension) =
+                when (fileType) {
+                    FileType.IMAGE -> {
+                        val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                        contentResolver.openInputStream(uri)?.use { input ->
+                            BitmapFactory.decodeStream(input, null, options)
+                        }
+                        val mime = options.outMimeType ?: proposedMimeType
+                        val extension = mime?.mimeTypeToFileExtension()
+                        if (mime == null || extension == null) {
+                            val message =
+                                if (mime == null) R.string.invalid_image
+                                else R.string.image_format_not_supported
                             return@withContext Pair(
                                 null,
-                                FileError(
-                                    displayName,
-                                    getString(R.string.image_format_not_supported),
-                                    fileType,
-                                ),
+                                FileError(displayName, getString(message), fileType),
                             )
-                    } else
-                        return@withContext Pair(
-                            null,
-                            FileError(displayName, getString(R.string.invalid_image), fileType),
-                        )
-                }
-
-                FileType.ANY -> {
-                    val (mimeType, fileExtension) =
-                        contentResolver.determineMimeTypeAndExtension(uri, proposedMimeType)
-                    val name = "${UUID.randomUUID()}${fileExtension}"
-                    if (temp.rename(name)) {
-                        return@withContext Pair(
-                            FileAttachment(name, originalName ?: name, mimeType),
-                            null,
-                        )
-                    } else {
-                        // I don't expect this error to ever happen but just in case
-                        return@withContext Pair(
-                            null,
-                            FileError(displayName, getString(errorWhileRenaming), fileType),
-                        )
+                        }
+                        mime to ".$extension"
                     }
+                    FileType.ANY ->
+                        contentResolver.determineMimeTypeAndExtension(uri, proposedMimeType)
+                }
+            val safeExtension = extension.takeIf { '/' !in it && '\\' !in it }.orEmpty()
+            val name = "${UUID.randomUUID()}$safeExtension"
+            requireNotNull(contentResolver.openInputStream(uri)).use { input ->
+                try {
+                    AttachmentStorage.write(this@importFile, File(directory, name), input)
+                } catch (e: java.io.IOException) {
+                    Log.w(TAG, "Could not store attachment", e)
+                    return@withContext Pair(
+                        null,
+                        FileError(displayName, getString(errorWhileRenaming), fileType),
+                    )
                 }
             }
+            Pair(FileAttachment(name, originalName ?: name, mimeType), null)
         } catch (e: Exception) {
             if (this is ContextWrapper) {
                 log(TAG, throwable = e)
@@ -648,17 +628,18 @@ suspend fun ContextWrapper.importAudio(original: File, deleteOriginalFile: Boole
         the previous line, but audioRoot itself can't be null
         */
         val name = "${UUID.randomUUID()}.m4a"
-        val final = File(audioRoot, name)
-        val input = FileInputStream(original)
-        input.copyToFile(final)
-
-        if (deleteOriginalFile) {
-            original.delete()
-        }
-
         val retriever = MediaMetadataRetriever()
-        retriever.setDataSource(final.path)
-        val duration = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)
+        val duration = try {
+            retriever.setDataSource(original.path)
+            retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)
+        } finally {
+            retriever.release()
+        }
+        val expectedHash = if (deleteOriginalFile) original.sha256Hash() else null
+        original.inputStream().use { input ->
+            AttachmentStorage.write(this@importAudio, File(audioRoot, name), input, expectedHash)
+        }
+        if (deleteOriginalFile) original.delete()
         Audio(name, duration?.toLong(), System.currentTimeMillis())
     }
 }

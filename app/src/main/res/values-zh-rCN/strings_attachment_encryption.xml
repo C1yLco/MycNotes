@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="attachment_encryption">附件加密</string>
+    <string name="attachment_encryption_description">使用保存在本设备上的密钥保护图片、录音和文件。ZIP 备份中的附件可以正常恢复。</string>
+    <string name="attachment_encryption_enable">现有附件将在后台加密。公共目录中的加密附件只能由本次安装的应用读取。换设备时，请通过 ZIP 备份迁移。</string>
+    <string name="attachment_encryption_disable">新附件将以明文保存。现有附件将在后台解密，包括公共目录中的附件。</string>
+    <string name="attachment_encryption_running">正在后台处理现有附件…</string>
+    <string name="attachment_encryption_retry">部分附件仍待处理，应用会在后台重试。</string>
+    <string name="attachment_encryption_change_failed">无法安排附件加密设置的变更。</string>
+    <string name="attachment_access_failed">无法打开附件。</string>
+    <string name="attachment_public_folder_message">将数据库和附件移到应用的公共目录（Android/media/com.philkes.notallyx）。启用附件加密后，公共目录中的附件可由本次安装的应用打开。要在其他设备上读取，请使用 ZIP 备份。</string>
+</resources>

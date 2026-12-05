@@ -10,6 +10,7 @@ import android.os.Bundle
 import android.util.Log
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.work.ExistingPeriodicWorkPolicy
+import androidx.work.ExistingWorkPolicy
 import androidx.work.PeriodicWorkRequest
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
@@ -40,6 +41,7 @@ import com.philkes.notallyx.utils.backup.scheduleAutoBackup
 import com.philkes.notallyx.utils.backup.updateAutoBackup
 import com.philkes.notallyx.utils.log
 import com.philkes.notallyx.utils.security.UnlockReceiver
+import com.philkes.notallyx.utils.security.scheduleAttachmentMigration
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -79,6 +81,13 @@ class NotallyXApplication : Application(), Application.ActivityLifecycleCallback
         preferences = NotallyXPreferences.getInstance(this)
         setTheme(R.style.AppTheme)
         if (isTestRunner()) return
+        applicationScope.launch {
+            try {
+                scheduleAttachmentMigration(this@NotallyXApplication, ExistingWorkPolicy.KEEP)
+            } catch (e: IllegalStateException) {
+                Log.w(TAG, "Could not schedule attachment maintenance", e)
+            }
+        }
         restorePinnedNotifications()
 
         applicationScope.launch {

@@ -5,6 +5,7 @@ import android.content.Intent
 import android.net.Uri
 import android.text.Editable
 import android.text.SpannableStringBuilder
+import android.util.Log
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.philkes.notallyx.R
@@ -50,6 +51,7 @@ import com.philkes.notallyx.utils.getCurrentImagesDirectory
 import com.philkes.notallyx.utils.getTempAudioFile
 import com.philkes.notallyx.utils.scheduleReminder
 import java.io.File
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -134,7 +136,16 @@ open class NoteModel(
 
     fun addAudio() {
         viewModelScope.launch(Dispatchers.IO) {
-            val audio = app.importAudio(app.getTempAudioFile(), true)
+            val audio =
+                try {
+                    app.importAudio(app.getTempAudioFile(), true)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    Log.w("NoteModel", "Could not save audio attachment", e)
+                    app.showToast(R.string.attachment_access_failed)
+                    return@launch
+                }
             attachmentMutex.withLock {
                 val copy = ArrayList(audios.value)
                 copy.add(audio)
