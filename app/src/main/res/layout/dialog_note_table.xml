@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:paddingHorizontal="@dimen/design_inset">
+
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/tableStructure"
+        style="@style/Design.ButtonText"
+        android:layout_width="wrap_content"
+        android:layout_height="48dp"
+        android:text="@string/editor_table_structure" />
+
+    <ScrollView
+        android:layout_width="match_parent"
+        android:layout_height="240dp"
+        android:fillViewport="false">
+
+        <HorizontalScrollView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content">
+
+            <TableLayout
+                android:id="@+id/tableGrid"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content" />
+
+        </HorizontalScrollView>
+    </ScrollView>
+</LinearLayout>

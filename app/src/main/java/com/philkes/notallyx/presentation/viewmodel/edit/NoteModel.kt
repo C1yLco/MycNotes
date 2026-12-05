@@ -2,18 +2,10 @@ package com.philkes.notallyx.presentation.viewmodel.edit
 
 import android.app.Application
 import android.content.Intent
-import android.graphics.Typeface
 import android.net.Uri
 import android.text.Editable
 import android.text.SpannableStringBuilder
-import android.text.Spanned
-import android.text.style.CharacterStyle
-import android.text.style.StrikethroughSpan
-import android.text.style.StyleSpan
-import android.text.style.TypefaceSpan
-import android.text.style.URLSpan
 import android.util.Log
-import androidx.core.text.getSpans
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.philkes.notallyx.R
@@ -28,13 +20,13 @@ import com.philkes.notallyx.data.model.Folder
 import com.philkes.notallyx.data.model.ListItem
 import com.philkes.notallyx.data.model.NoteViewMode
 import com.philkes.notallyx.data.model.Reminder
-import com.philkes.notallyx.data.model.SpanRepresentation
 import com.philkes.notallyx.data.model.Type
 import com.philkes.notallyx.data.model.attachmentsDifferFrom
 import com.philkes.notallyx.data.model.deepCopy
 import com.philkes.notallyx.presentation.activity.note.reminders.ReminderReceiver
 import com.philkes.notallyx.presentation.activity.note.reminders.RemindersActivity.Companion.NEW_REMINDER_ID
 import com.philkes.notallyx.presentation.applySpans
+import com.philkes.notallyx.presentation.extractNoteSpans
 import com.philkes.notallyx.presentation.showToast
 import com.philkes.notallyx.presentation.view.misc.Progress
 import com.philkes.notallyx.presentation.viewmodel.preference.NotallyXPreferences
@@ -48,6 +40,8 @@ import com.philkes.notallyx.utils.FileError
 import com.philkes.notallyx.utils.backup.checkBackupOnSave
 import com.philkes.notallyx.utils.backup.importAudio
 import com.philkes.notallyx.utils.backup.importFile
+import com.philkes.notallyx.utils.changehistory.ChangeHistory
+import com.philkes.notallyx.utils.changehistory.EditTextHistoryTarget
 import com.philkes.notallyx.utils.cancelPinAndReminders
 import com.philkes.notallyx.utils.cancelReminder
 import com.philkes.notallyx.utils.deleteAttachments
@@ -96,6 +90,10 @@ open class NoteModel(
     var modifiedTimestamp = System.currentTimeMillis()
 
     val labels = ArrayList<String>()
+
+    internal val editorHistory = ChangeHistory(maxSize = 50)
+    internal val titleHistoryTarget = EditTextHistoryTarget()
+    internal val bodyHistoryTarget = EditTextHistoryTarget()
 
     var body: Editable = SpannableStringBuilder()
 
@@ -433,7 +431,7 @@ open class NoteModel(
     }
 
     fun getBaseNote(): BaseNote {
-        val spans = getFilteredSpans(body)
+        val spans = body.extractNoteSpans()
         val body = this.body.toString()
         val nonEmptyItems = this.items.filter { item ->
             item.body.isNotEmpty() || item.taskReminder != null ||
@@ -467,68 +465,6 @@ open class NoteModel(
             viewMode.value,
             isPinnedToStatus,
         )
-    }
-
-    private fun getFilteredSpans(spanned: Spanned): ArrayList<SpanRepresentation> {
-        val representations = LinkedHashSet<SpanRepresentation>()
-        spanned.getSpans<CharacterStyle>().forEach { span ->
-            val end = spanned.getSpanEnd(span)
-            val start = spanned.getSpanStart(span)
-            val representation =
-                SpanRepresentation(start, end, false, false, null, false, false, false)
-
-            when (span) {
-                is StyleSpan -> {
-                    representation.bold = span.style == Typeface.BOLD
-                    representation.italic = span.style == Typeface.ITALIC
-                }
-
-                is URLSpan -> {
-                    representation.link = true
-                    representation.linkData = span.url
-                }
-                is TypefaceSpan -> representation.monospace = span.family == "monospace"
-                is StrikethroughSpan -> representation.strikethrough = true
-            }
-
-            if (representation.isNotUseless()) {
-                representations.add(representation)
-            }
-        }
-        return getFilteredRepresentations(ArrayList(representations))
-    }
-
-    private fun getFilteredRepresentations(
-        representations: ArrayList<SpanRepresentation>
-    ): ArrayList<SpanRepresentation> {
-        representations.forEachIndexed { index, representation ->
-            val match = representations.find { spanRepresentation ->
-                spanRepresentation.isEqualInSize(representation)
-            }
-            if (match != null && representations.indexOf(match) != index) {
-                if (match.bold) {
-                    representation.bold = true
-                }
-                if (match.link) {
-                    representation.link = true
-                    representation.linkData = match.linkData
-                }
-                if (match.italic) {
-                    representation.italic = true
-                }
-                if (match.monospace) {
-                    representation.monospace = true
-                }
-                if (match.strikethrough) {
-                    representation.strikethrough = true
-                }
-                val copy = ArrayList(representations)
-                copy[index] = representation
-                copy.remove(match)
-                return getFilteredRepresentations(copy)
-            }
-        }
-        return representations
     }
 
     suspend fun removeReminder(reminder: Reminder) {
