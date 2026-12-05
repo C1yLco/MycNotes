@@ -77,6 +77,7 @@ import java.util.Date
 import java.util.Locale
 import java.util.UUID
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicReference
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
@@ -120,7 +121,13 @@ suspend fun ContextWrapper.createBackup(): Result = withContext(Dispatchers.IO) 
         val folder = requireBackupFolder(path)
             ?: return@withLock Result.success()
         try {
-            val previous = folder.listZipFiles(PERIODIC_BACKUP_FILE_PREFIX)
+            val (emptyLeftovers, previous) = folder.listZipFiles(PERIODIC_BACKUP_FILE_PREFIX)
+                .partition { candidate ->
+                    candidate.length() == 0L &&
+                        runCatching {
+                            contentResolver.openInputStream(candidate.uri)?.use { it.read() == -1 }
+                        }.getOrNull() == true
+                }
             val password = preferences.backupPassword.value
             val name = "$PERIODIC_BACKUP_FILE_PREFIX${backupTimestamp()}_${UUID.randomUUID()}.zip"
             val committed = withBackupArchive(password = password) { archive, counts ->
@@ -130,8 +137,9 @@ suspend fun ContextWrapper.createBackup(): Result = withContext(Dispatchers.IO) 
             recordBackupSuccess(preferences)
             preferences.periodicBackupLastExecution.save(System.currentTimeMillis())
             val (_, maxBackups) = preferences.periodicBackups.value
-            previous.sortedByDescending { it.name.orEmpty() }
+            val expired = previous.sortedByDescending { it.name.orEmpty() }
                 .drop((maxBackups - 1).coerceAtLeast(0))
+            (emptyLeftovers + expired)
                 .forEach { old -> runCatching { old.delete() } }
             Result.success(Data.Builder().putString(OUTPUT_DATA_BACKUP_URI, committed.path).build())
         } catch (e: CancellationException) {
