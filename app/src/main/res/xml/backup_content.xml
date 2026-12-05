@@ -14,4 +14,5 @@
     <exclude
         domain="database"
         path="." />
+    <exclude domain="file" path="attachments/" />
 </full-backup-content>

@@ -14,7 +14,6 @@ import androidx.core.content.IntentCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
-import androidx.lifecycle.lifecycleScope
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.philkes.notallyx.R
 import com.philkes.notallyx.data.model.Audio
@@ -23,18 +22,15 @@ import com.philkes.notallyx.presentation.activity.LockedActivity
 import com.philkes.notallyx.presentation.add
 import com.philkes.notallyx.presentation.dp
 import com.philkes.notallyx.presentation.setCancelButton
+import com.philkes.notallyx.utils.SUBFOLDER_AUDIOS
 import com.philkes.notallyx.utils.audio.AudioPlayService
 import com.philkes.notallyx.utils.audio.LocalBinder
-import com.philkes.notallyx.utils.getCurrentAudioDirectory
-import com.philkes.notallyx.utils.getUriForFile
+import com.philkes.notallyx.utils.resolveAttachmentFile
+import com.philkes.notallyx.utils.security.prepareAttachmentShare
+import com.philkes.notallyx.utils.security.runAttachmentAction
+import com.philkes.notallyx.utils.security.saveAttachment
 import com.philkes.notallyx.utils.wrapWithChooser
-import java.io.File
-import java.io.FileInputStream
-import java.io.FileOutputStream
 import java.text.DateFormat
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 class PlayAudioActivity : LockedActivity<ActivityPlayAudioBinding>() {
 
@@ -178,20 +174,17 @@ class PlayAudioActivity : LockedActivity<ActivityPlayAudioBinding>() {
         }
     }
 
-    private fun share() {
-        val audioRoot = application.getCurrentAudioDirectory()
-        val file = if (audioRoot != null) File(audioRoot, audio.name) else null
-        if (file != null && file.exists()) {
-            val uri = getUriForFile(file)
-            val intent =
-                Intent(Intent.ACTION_SEND)
-                    .apply {
-                        type = "audio/mp4"
-                        putExtra(Intent.EXTRA_STREAM, uri)
-                    }
-                    .wrapWithChooser(this@PlayAudioActivity)
-            startActivity(intent)
-        }
+    private fun share() = runAttachmentAction {
+        val uri = prepareAttachmentShare(SUBFOLDER_AUDIOS, audio.name)
+        val intent =
+            Intent(Intent.ACTION_SEND)
+                .apply {
+                    type = "audio/mp4"
+                    putExtra(Intent.EXTRA_STREAM, uri)
+                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                }
+                .wrapWithChooser(this@PlayAudioActivity)
+        startActivity(intent)
     }
 
     private fun delete() {
@@ -208,8 +201,7 @@ class PlayAudioActivity : LockedActivity<ActivityPlayAudioBinding>() {
     }
 
     private fun saveToDevice() {
-        val audioRoot = application.getCurrentAudioDirectory()
-        val file = if (audioRoot != null) File(audioRoot, audio.name) else null
+        val file = application.resolveAttachmentFile(SUBFOLDER_AUDIOS, audio.name)
         if (file != null && file.exists()) {
             val intent =
                 Intent(Intent.ACTION_CREATE_DOCUMENT)
@@ -227,23 +219,9 @@ class PlayAudioActivity : LockedActivity<ActivityPlayAudioBinding>() {
         }
     }
 
-    private fun writeAudioToUri(uri: Uri) {
-        lifecycleScope.launch {
-            withContext(Dispatchers.IO) {
-                val audioRoot = application.getCurrentAudioDirectory()
-                val file = if (audioRoot != null) File(audioRoot, audio.name) else null
-                if (file != null && file.exists()) {
-                    val output = contentResolver.openOutputStream(uri) as FileOutputStream
-                    output.channel.truncate(0)
-                    val input = FileInputStream(file)
-                    input.copyTo(output)
-                    input.close()
-                    output.close()
-                }
-            }
-            Toast.makeText(this@PlayAudioActivity, R.string.saved_to_device, Toast.LENGTH_LONG)
-                .show()
-        }
+    private fun writeAudioToUri(uri: Uri) = runAttachmentAction {
+        saveAttachment(SUBFOLDER_AUDIOS, audio.name, uri)
+        Toast.makeText(this, R.string.saved_to_device, Toast.LENGTH_LONG).show()
     }
 
     private fun updateUI(service: AudioPlayService) {

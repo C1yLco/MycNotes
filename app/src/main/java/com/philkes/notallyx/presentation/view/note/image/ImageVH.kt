@@ -1,12 +1,12 @@
 package com.philkes.notallyx.presentation.view.note.image
 
-import android.net.Uri
 import android.view.View
 import androidx.recyclerview.widget.RecyclerView
 import com.davemorrissey.labs.subscaleview.ImageSource
 import com.davemorrissey.labs.subscaleview.SubsamplingScaleImageView
 import com.davemorrissey.labs.subscaleview.SubsamplingScaleImageView.DefaultOnImageEventListener
 import com.philkes.notallyx.databinding.RecyclerImageBinding
+import com.philkes.notallyx.utils.security.attachmentImageUri
 import java.io.File
 
 class ImageVH(private val binding: RecyclerImageBinding) : RecyclerView.ViewHolder(binding.root) {
@@ -30,9 +30,9 @@ class ImageVH(private val binding: RecyclerImageBinding) : RecyclerView.ViewHold
 
     fun bind(file: File?) {
         binding.SSIV.recycle()
-        if (file?.exists() == true) {
+        if (file != null) {
             binding.Message.visibility = View.GONE
-            val source = ImageSource.uri(Uri.fromFile(file))
+            val source = ImageSource.uri(binding.root.context.attachmentImageUri(file.name))
             binding.SSIV.setImage(source)
         } else binding.Message.visibility = View.VISIBLE
     }

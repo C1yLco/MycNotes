@@ -18,6 +18,7 @@ import com.philkes.notallyx.utils.SUBFOLDER_IMAGES
 import com.philkes.notallyx.utils.createChannelIfNotExists
 import com.philkes.notallyx.utils.log
 import com.philkes.notallyx.utils.resolveAttachmentFile
+import com.philkes.notallyx.utils.security.AttachmentStorage
 
 /** Scans all notes and removes references to attachments whose underlying files are missing. */
 class CleanupMissingAttachmentsWorker(appContext: Context, params: WorkerParameters) :
@@ -33,6 +34,10 @@ class CleanupMissingAttachmentsWorker(appContext: Context, params: WorkerParamet
         var removedAudios = 0
         var affectedNotes = 0
 
+        fun exists(folder: String, name: String) = synchronized(AttachmentStorage.mutationLock) {
+            ctx.resolveAttachmentFile(folder, name)?.isFile == true
+        }
+
         val notes = dao.getAll()
         ctx.log(TAG, "Scanning ${notes.size} notes to check for missing attachments...")
         notes.forEach { note ->
@@ -41,16 +46,13 @@ class CleanupMissingAttachmentsWorker(appContext: Context, params: WorkerParamet
             val originalAudios = ArrayList(note.audios)
 
             val filteredImages = originalImages.filter { fa: FileAttachment ->
-                val file = ctx.resolveAttachmentFile(SUBFOLDER_IMAGES, fa.localName)
-                file != null && file.exists()
+                exists(SUBFOLDER_IMAGES, fa.localName)
             }
             val filteredFiles = originalFiles.filter { fa: FileAttachment ->
-                val file = ctx.resolveAttachmentFile(SUBFOLDER_FILES, fa.localName)
-                file != null && file.exists()
+                exists(SUBFOLDER_FILES, fa.localName)
             }
             val filteredAudios = originalAudios.filter { au: Audio ->
-                val file = ctx.resolveAttachmentFile(SUBFOLDER_AUDIOS, au.name)
-                file != null && file.exists()
+                exists(SUBFOLDER_AUDIOS, au.name)
             }
 
             val imgRemoved = originalImages.size - filteredImages.size
