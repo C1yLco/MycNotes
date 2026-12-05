@@ -4,15 +4,8 @@ import android.content.ContextWrapper
 import androidx.sqlite.db.SupportSQLiteDatabase
 import androidx.sqlite.db.SupportSQLiteOpenHelper
 import androidx.sqlite.db.framework.FrameworkSQLiteOpenHelperFactory
-import com.philkes.notallyx.utils.backup.backupDatabaseFiles
-import com.philkes.notallyx.utils.log
 
-private const val TAG = "BackupOpenHelperFactory"
-
-/**
- * Default [SupportSQLiteOpenHelper.Factory] that creates database dump before default factory
- * deletes the db.
- */
+/** Installs a non-destructive corruption callback on the framework database. */
 open class BackupOpenHelperFactory(
     private val app: ContextWrapper,
     private val delegate: SupportSQLiteOpenHelper.Factory = FrameworkSQLiteOpenHelperFactory(),
@@ -27,7 +20,7 @@ open class BackupOpenHelperFactory(
                 configuration.name,
                 RecordingCallback(configuration.callback, app),
                 configuration.useNoBackupDirectory,
-                configuration.allowDataLossOnRecovery,
+                false,
             )
         )
 
@@ -49,19 +42,7 @@ open class BackupOpenHelperFactory(
         override fun onOpen(db: SupportSQLiteDatabase) = delegate.onOpen(db)
 
         override fun onCorruption(db: SupportSQLiteDatabase) {
-            try {
-                app.log(TAG, stackTrace = "Database was corrupted")
-                app.backupDatabaseFiles()?.let { delegate.onCorruption(db) }
-            } catch (e: Exception) {
-                throw RuntimeException(
-                    "Database was corrupted, please report this via an issue on Github",
-                    e,
-                )
-            } finally {
-                throw IllegalStateException(
-                    "Database was corrupted, please report this via an issue on Github"
-                )
-            }
+            throw IllegalStateException("Database corruption reported")
         }
     }
 }

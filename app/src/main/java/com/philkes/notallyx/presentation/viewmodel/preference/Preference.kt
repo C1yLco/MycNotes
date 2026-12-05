@@ -74,6 +74,17 @@ abstract class BasePreference<T>(
 
     internal fun save(value: T) {
         sharedPreferences.edit(true) { put(value) }
+        updateCache(value)
+    }
+
+    internal fun saveChecked(value: T) {
+        val editor = sharedPreferences.edit()
+        editor.put(value)
+        check(editor.commit()) { "Could not persist database preference" }
+        updateCache(value)
+    }
+
+    private fun updateCache(value: T) {
         cachedValue = value
         isCached = true
         getData().value = value
@@ -310,9 +321,13 @@ class EncryptedPassphrasePreference(
             random.nextBytes(result)
         }
 
-        val encryptedPassphrase = cipher.doFinal(result)
-        save(encryptedPassphrase)
-        return result
+        try {
+            saveChecked(cipher.doFinal(result))
+            return result
+        } catch (e: Exception) {
+            result.fill(0)
+            throw e
+        }
     }
 }
 
