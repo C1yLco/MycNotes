@@ -54,6 +54,7 @@ data class BaseNoteVHPreferences(
     val hideLabels: Boolean,
     val hideImages: Boolean,
     val sortedBy: NotesSortBy,
+    val autoCheckParent: Boolean,
 )
 
 class BaseNoteVH(
@@ -246,7 +247,8 @@ class BaseNoteVH(
 
     private fun bindList(baseNote: BaseNote, keyword: String) {
         binding.Note.visibility = GONE
-        val initializedItems = baseNote.items.init(autoCheckParent = preferences.autoCheckParent.value)
+        val initializedItems =
+            baseNote.items.init(autoCheckParent = preferences.autoCheckParent)
         if (baseNote.items.isEmpty()) {
             binding.LinearLayout.visibility = GONE
             return

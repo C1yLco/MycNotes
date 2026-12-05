@@ -275,6 +275,7 @@ abstract class NotesFragment : Fragment(), ItemListener {
                         labelTagsHiddenInOverview.value,
                         imagesHiddenInOverview.value,
                         notesSorting.value.sortedBy,
+                        autoCheckParent = autoCheckParent.value,
                     ),
                     model.imageRoot,
                     this@NotesFragment,
