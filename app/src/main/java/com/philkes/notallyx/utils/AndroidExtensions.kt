@@ -19,6 +19,7 @@ import android.os.Bundle
 import android.provider.OpenableColumns
 import android.util.Log
 import android.webkit.MimeTypeMap
+import androidx.activity.ComponentActivity
 import androidx.annotation.ColorInt
 import androidx.annotation.RequiresApi
 import androidx.appcompat.app.AlertDialog
@@ -46,6 +47,8 @@ import com.philkes.notallyx.presentation.showToast
 import com.philkes.notallyx.presentation.viewmodel.ExportMimeType
 import com.philkes.notallyx.utils.backup.FILE_TIMESTAMP_FORMAT
 import com.philkes.notallyx.utils.backup.LOG_DATE_FORMATTER
+import com.philkes.notallyx.utils.security.prepareAttachmentShare
+import com.philkes.notallyx.utils.security.runAttachmentAction
 import java.io.BufferedReader
 import java.io.File
 import java.io.FileOutputStream
@@ -397,16 +400,13 @@ fun Context.viewFile(uri: Uri, mimeType: String) {
     startActivity(intent)
 }
 
-fun ContextWrapper.shareNote(note: BaseNote) {
+fun ComponentActivity.shareNote(note: BaseNote) = runAttachmentAction {
     val body =
         when (note.type) {
             Type.NOTE -> note.body
             Type.LIST -> note.items.toMutableList().toText()
         }
-    val filesUris =
-        note.images
-            .map { File(getCurrentImagesDirectory(), it.localName) }
-            .map { getUriForFile(it) }
+    val filesUris = note.images.map { prepareAttachmentShare(SUBFOLDER_IMAGES, it.localName) }
     shareNote(note.title, body, filesUris)
 }
 

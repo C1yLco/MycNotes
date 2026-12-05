@@ -3,6 +3,8 @@ package android.print
 import android.content.ContentResolver
 import android.content.Context
 import android.util.Log
+import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.documentfile.provider.DocumentFile
@@ -14,15 +16,47 @@ private const val TAG = "PdfExtensions"
  * Needs to be in android.print package to access the package private methods of
  * [PrintDocumentAdapter]
  */
-fun Context.printPdf(file: DocumentFile, content: String, pdfPrintListener: PdfPrintListener) {
+fun Context.printPdf(
+    file: DocumentFile,
+    content: String,
+    pdfPrintListener: PdfPrintListener,
+    loadImage: (WebResourceRequest) -> WebResourceResponse?,
+) {
     val webView = WebView(this)
-    webView.loadDataWithBaseURL(null, content, "text/html", "utf-8", null)
     webView.webViewClient =
         object : WebViewClient() {
 
+            override fun shouldInterceptRequest(
+                view: WebView,
+                request: WebResourceRequest,
+            ): WebResourceResponse? = loadImage(request)
+
+            private var printing = false
+
             override fun onPageFinished(view: WebView?, url: String?) {
-                val adapter = webView.createPrintDocumentAdapter(file.nameWithoutExtension!!)
-                contentResolver.printPdf(file, adapter, pdfPrintListener)
+                if (printing) return
+                printing = true
+                try {
+                    val adapter = webView.createPrintDocumentAdapter(file.nameWithoutExtension!!)
+                    contentResolver.printPdf(
+                        file,
+                        adapter,
+                        object : PdfPrintListener {
+                            override fun onSuccess(file: DocumentFile) {
+                                webView.destroy()
+                                pdfPrintListener.onSuccess(file)
+                            }
+
+                            override fun onFailure(message: CharSequence?) {
+                                webView.destroy()
+                                pdfPrintListener.onFailure(message)
+                            }
+                        },
+                    )
+                } catch (e: Exception) {
+                    webView.destroy()
+                    pdfPrintListener.onFailure(e.message)
+                }
             }
 
             @Suppress("DEPRECATION")
@@ -35,6 +69,7 @@ fun Context.printPdf(file: DocumentFile, content: String, pdfPrintListener: PdfP
                 Log.w(TAG, "PDF WebView load error $errorCode: $description @ $failingUrl")
             }
         }
+    webView.loadDataWithBaseURL(null, content, "text/html", "utf-8", null)
 }
 
 private fun ContentResolver.printPdf(
@@ -49,8 +84,16 @@ private fun ContentResolver.printPdf(
                 pdfPrintListener.onFailure(error)
             }
 
+            override fun onLayoutCancelled() {
+                pdfPrintListener.onFailure(null)
+            }
+
             override fun onLayoutFinished(info: PrintDocumentInfo?, changed: Boolean) {
-                this@printPdf.writeToFile(file, adapter, pdfPrintListener)
+                try {
+                    this@printPdf.writeToFile(file, adapter, pdfPrintListener)
+                } catch (e: Exception) {
+                    pdfPrintListener.onFailure(e.message)
+                }
             }
         }
 
@@ -62,21 +105,31 @@ private fun ContentResolver.writeToFile(
     adapter: PrintDocumentAdapter,
     pdfPrintListener: PdfPrintListener,
 ) {
+    val fileDescriptor = requireNotNull(openFileDescriptor(file.uri, "rw"))
     val onWriteResult =
         object : PrintDocumentAdapter.WriteResultCallback() {
-
             override fun onWriteFailed(error: CharSequence?) {
+                runCatching { fileDescriptor.close() }
                 pdfPrintListener.onFailure(error)
             }
 
+            override fun onWriteCancelled() {
+                runCatching { fileDescriptor.close() }
+                pdfPrintListener.onFailure(null)
+            }
+
             override fun onWriteFinished(pages: Array<out PageRange>?) {
+                runCatching { fileDescriptor.close() }
                 pdfPrintListener.onSuccess(file)
             }
         }
 
-    val pages = arrayOf(PageRange.ALL_PAGES)
-    val fileDescriptor = openFileDescriptor(file.uri, "rw")
-    adapter.onWrite(pages, fileDescriptor, null, onWriteResult)
+    try {
+        adapter.onWrite(arrayOf(PageRange.ALL_PAGES), fileDescriptor, null, onWriteResult)
+    } catch (e: Exception) {
+        runCatching { fileDescriptor.close() }
+        throw e
+    }
 }
 
 private fun createPrintAttributes(): PrintAttributes {

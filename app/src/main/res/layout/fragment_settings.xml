@@ -291,6 +291,10 @@
               android:text="@string/reset_settings" />
 
             <include
+              android:id="@+id/AttachmentEncryption"
+              layout="@layout/preference" />
+
+            <include
               android:id="@+id/DataInPublicFolder"
               layout="@layout/preference" />
 

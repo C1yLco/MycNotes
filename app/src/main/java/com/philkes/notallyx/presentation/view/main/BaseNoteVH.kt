@@ -44,6 +44,7 @@ import com.philkes.notallyx.presentation.viewmodel.preference.TimeFormat
 import com.philkes.notallyx.presentation.viewmodel.preference.displayBodySize
 import com.philkes.notallyx.presentation.viewmodel.preference.displaySmallerSize
 import com.philkes.notallyx.presentation.viewmodel.preference.displayTitleSize
+import com.philkes.notallyx.utils.security.attachmentImageUri
 import java.io.File
 
 data class BaseNoteVHPreferences(
@@ -321,11 +322,11 @@ class BaseNoteVH(
                 ImageLayout.visibility = VISIBLE
                 val image = images[0]
                 val file = if (mediaRoot != null) File(mediaRoot, image.localName) else null
-                if (file?.exists() == true) {
+                if (file != null) {
                     ImageView.visibility = VISIBLE
                     Message.visibility = GONE
                     Glide.with(ImageView.context)
-                        .load(file)
+                        .load(ImageView.context.attachmentImageUri(file.name))
                         .centerCrop()
                         .transition(DrawableTransitionOptions.withCrossFade())
                         .diskCacheStrategy(DiskCacheStrategy.NONE)

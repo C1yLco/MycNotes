@@ -79,15 +79,16 @@ import com.philkes.notallyx.presentation.viewmodel.preference.editTitleSize
 import com.philkes.notallyx.presentation.viewmodel.preference.isAutoSortChecked
 import com.philkes.notallyx.presentation.widget.WidgetProvider
 import com.philkes.notallyx.utils.FileError
+import com.philkes.notallyx.utils.SUBFOLDER_FILES
 import com.philkes.notallyx.utils.changeStatusAndNavigationBarColor
 import com.philkes.notallyx.utils.changehistory.ChangeHistory
 import com.philkes.notallyx.utils.findWebUrls
-import com.philkes.notallyx.utils.getUriForFile
 import com.philkes.notallyx.utils.isInLandscapeMode
 import com.philkes.notallyx.utils.log
+import com.philkes.notallyx.utils.security.prepareAttachmentShare
+import com.philkes.notallyx.utils.security.runAttachmentAction
 import com.philkes.notallyx.utils.textMaxLengthFilter
 import com.philkes.notallyx.utils.wrapWithChooser
-import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -860,19 +861,17 @@ abstract class EditActivity(private val type: Type) : LockedActivity<ActivityEdi
     private fun setupFiles() {
         fileAdapter =
             PreviewFileAdapter({ fileAttachment ->
-                if (notallyModel.filesRoot == null) {
-                    return@PreviewFileAdapter
+                runAttachmentAction {
+                    val uri = prepareAttachmentShare(SUBFOLDER_FILES, fileAttachment.localName)
+                    val intent =
+                        Intent(Intent.ACTION_VIEW)
+                            .apply {
+                                setDataAndType(uri, fileAttachment.mimeType)
+                                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                            }
+                            .wrapWithChooser(this@EditActivity)
+                    startActivity(intent)
                 }
-                val intent =
-                    Intent(Intent.ACTION_VIEW)
-                        .apply {
-                            val file = File(notallyModel.filesRoot, fileAttachment.localName)
-                            val uri = this@EditActivity.getUriForFile(file)
-                            setDataAndType(uri, fileAttachment.mimeType)
-                            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                        }
-                        .wrapWithChooser(this@EditActivity)
-                startActivity(intent)
             }) { fileAttachment ->
                 MaterialAlertDialogBuilder(this)
                     .setMessage(getString(R.string.delete_file, fileAttachment.originalName))
