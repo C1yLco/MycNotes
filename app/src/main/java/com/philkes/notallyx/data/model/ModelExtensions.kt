@@ -17,6 +17,7 @@ import com.philkes.notallyx.utils.getFileName
 import com.philkes.notallyx.utils.getMimeType
 import com.philkes.notallyx.utils.log
 import java.text.DateFormat
+import java.text.DateFormatSymbols
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
@@ -387,6 +388,11 @@ fun Repetition.toText(context: Context): String {
             else "${context.getString(R.string.every)} $value ${context.getString(R.string.months)}"
         return "$prefix $monthlyOptionText"
     }
+    if (unit == RepetitionTimeUnit.WEEKS && weekdays.isNotEmpty()) {
+        val names = DateFormatSymbols.getInstance().shortWeekdays
+        val days = weekdays.sorted().filter { it in Calendar.SUNDAY..Calendar.SATURDAY }
+        return context.getString(R.string.todo_weekly_summary, days.joinToString { names[it] })
+    }
     return when {
         value == 1 && unit == RepetitionTimeUnit.DAYS -> context.getString(R.string.daily)
         value == 1 && unit == RepetitionTimeUnit.WEEKS -> context.getString(R.string.weekly)
@@ -423,16 +429,21 @@ fun RepetitionTimeUnit.toCalendarField(): Int {
 }
 
 fun Reminder.lastNotification(before: Date = Date()): Date? {
-    if (before.before(dateTime) || before == dateTime) {
+    if (before <= (nextDue ?: dateTime)) {
         return null
     }
-    if (repetition == null) {
-        return dateTime
+    val rep = repetition ?: return dateTime
+    val interval = rep.fixedIntervalMillis()
+    if (interval != null) {
+        val steps = (before.time - 1 - dateTime.time) / interval
+        return Date(dateTime.time + steps * interval)
     }
-
+    if (rep.unit == RepetitionTimeUnit.WEEKS && rep.weekdays.isNotEmpty()) {
+        return weeklyOccurrence(before, rep.weekdays, forward = false)
+    }
     val calendar = dateTime.toCalendar()
-    val field = repetition!!.unit.toCalendarField()
-    val value = repetition!!.value
+    val field = rep.unit.toCalendarField()
+    val value = rep.value.coerceAtLeast(1)
 
     var last = calendar.time
     // Increment until we are at or after 'before'
@@ -448,14 +459,18 @@ fun Reminder.lastNotification(before: Date = Date()): Date? {
 }
 
 fun Reminder.nextNotification(from: Date = Date()): Date? {
+    nextDue?.let { if (from < it) return it }
+    val weekdays = repetition?.takeIf { it.unit == RepetitionTimeUnit.WEEKS }?.weekdays.orEmpty()
+    if (weekdays.isNotEmpty()) return weeklyOccurrence(from, weekdays, forward = true)
     if (from.before(dateTime)) {
         return dateTime
     }
-    if (repetition == null) {
-        return null
+    val rep = repetition ?: return null
+    val interval = rep.fixedIntervalMillis()
+    if (interval != null) {
+        val steps = (from.time - dateTime.time) / interval + 1
+        return Date(dateTime.time + steps * interval)
     }
-
-    val rep = repetition!!
     if (rep.unit == RepetitionTimeUnit.MONTHS && rep.occurrence != null && rep.dayOfWeek != null) {
         val next = dateTime.toCalendar()
         val fromCal = from.toCalendar()
@@ -471,22 +486,56 @@ fun Reminder.nextNotification(from: Date = Date()): Date? {
             if (targetDate.after(fromCal)) {
                 return targetDate.time
             }
-            next.add(Calendar.MONTH, rep.value)
+            next.add(Calendar.MONTH, rep.value.coerceAtLeast(1))
         }
     }
     val calendar = dateTime.toCalendar()
-    val field = repetition!!.unit.toCalendarField()
-    val value = repetition!!.value
+    val field = rep.unit.toCalendarField()
+    val value = rep.value.coerceAtLeast(1)
+    val anchorDay = calendar.get(Calendar.DAY_OF_MONTH)
 
     // If from is exactly at dateTime, we want the next one
     while (true) {
         calendar.add(field, value)
+        if (rep.unit == RepetitionTimeUnit.MONTHS) {
+            calendar.set(
+                Calendar.DAY_OF_MONTH,
+                minOf(anchorDay, calendar.getActualMaximum(Calendar.DAY_OF_MONTH)),
+            )
+        }
         if (calendar.time.after(from)) {
             break
         }
     }
 
     return calendar.time
+}
+
+private fun Repetition.fixedIntervalMillis(): Long? {
+    val size = when (unit) {
+        RepetitionTimeUnit.MINUTES -> 60_000L
+        RepetitionTimeUnit.HOURS -> 3_600_000L
+        else -> return null
+    }
+    return size * value.coerceAtLeast(1)
+}
+
+private fun Reminder.weeklyOccurrence(from: Date, weekdays: Set<Int>, forward: Boolean): Date? {
+    val anchor = dateTime.toCalendar()
+    val candidate = maxOf(from, dateTime).toCalendar()
+    val earliest = maxOf(dateTime, nextDue ?: dateTime)
+    repeat(8) {
+        candidate.set(Calendar.HOUR_OF_DAY, anchor.get(Calendar.HOUR_OF_DAY))
+        candidate.set(Calendar.MINUTE, anchor.get(Calendar.MINUTE))
+        candidate.set(Calendar.SECOND, anchor.get(Calendar.SECOND))
+        candidate.set(Calendar.MILLISECOND, anchor.get(Calendar.MILLISECOND))
+        val date = candidate.time
+        if (date >= earliest && candidate.get(Calendar.DAY_OF_WEEK) in weekdays &&
+            (if (forward) date > from else date < from)
+        ) return date
+        candidate.add(Calendar.DAY_OF_MONTH, if (forward) 1 else -1)
+    }
+    return null
 }
 
 private fun findOccurrenceInMonth(
@@ -498,9 +547,9 @@ private fun findOccurrenceInMonth(
 ): Calendar {
     val cal =
         Calendar.getInstance().apply {
+            set(Calendar.DAY_OF_MONTH, 1)
             set(Calendar.YEAR, year)
             set(Calendar.MONTH, month)
-            set(Calendar.DAY_OF_MONTH, 1)
             set(Calendar.HOUR_OF_DAY, originalTime.get(Calendar.HOUR_OF_DAY))
             set(Calendar.MINUTE, originalTime.get(Calendar.MINUTE))
             set(Calendar.SECOND, originalTime.get(Calendar.SECOND))

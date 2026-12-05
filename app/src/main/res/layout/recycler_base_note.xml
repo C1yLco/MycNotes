@@ -101,7 +101,7 @@
             <androidx.constraintlayout.helper.widget.Flow
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                app:constraint_referenced_ids="Date,ReminderChip"
+                app:constraint_referenced_ids="Date,ChecklistProgress,ReminderChip"
                 app:flow_wrapMode="chain"
                 app:flow_horizontalStyle="spread_inside"
                 app:flow_horizontalBias="0"
@@ -111,6 +111,13 @@
                 app:layout_constraintBottom_toBottomOf="parent"
                 app:layout_constraintStart_toStartOf="parent"
                 app:layout_constraintEnd_toEndOf="parent" />
+
+            <TextView
+                android:id="@+id/ChecklistProgress"
+                style="@style/DesignText.Small"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:visibility="gone" />
 
             <TextView
                 android:id="@+id/Date"

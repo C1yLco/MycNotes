@@ -4,19 +4,24 @@ import android.graphics.Paint
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View.GONE
+import android.view.ViewConfiguration
 import android.view.ViewGroup
+import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.view.inputmethod.InputMethodManager
 import android.widget.CompoundButton.OnCheckedChangeListener
 import android.widget.EditText
 import android.widget.TextView.INVISIBLE
 import android.widget.TextView.VISIBLE
 import androidx.annotation.ColorInt
+import androidx.appcompat.widget.PopupMenu
+import androidx.core.view.updateLayoutParams
 import androidx.recyclerview.widget.ItemTouchHelper
 import androidx.recyclerview.widget.RecyclerView
 import androidx.recyclerview.widget.RecyclerView.NO_POSITION
 import cn.leaqi.drawer.SwipeDrawer.DIRECTION_LEFT
 import cn.leaqi.drawer.SwipeDrawer.STATE_CLOSE
 import cn.leaqi.drawer.SwipeDrawer.STATE_OPEN
+import com.philkes.notallyx.R
 import com.philkes.notallyx.data.imports.txt.extractListItems
 import com.philkes.notallyx.data.imports.txt.findListSyntaxRegex
 import com.philkes.notallyx.data.model.ListItem
@@ -46,6 +51,8 @@ class ListItemVH(
 ) : RecyclerView.ViewHolder(binding.root) {
 
     private var dragHandleInitialY: Float = 0f
+    private var dragStarted = false
+    private var boundItemId = -1
 
     init {
         val body = textSize.editBodySize
@@ -67,11 +74,16 @@ class ListItemVH(
 
         binding.DragHandle.setOnTouchListener { _, event ->
             when (event.actionMasked) {
-                MotionEvent.ACTION_DOWN -> dragHandleInitialY = event.y
-                MotionEvent.ACTION_MOVE,
-                MotionEvent.ACTION_CANCEL -> {
-                    val dY = Math.abs(dragHandleInitialY!! - event.y)
-                    if (dY > binding.DragHandle.measuredHeight * 0.15f) {
+                MotionEvent.ACTION_DOWN -> {
+                    dragHandleInitialY = event.y
+                    dragStarted = false
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    val dY = kotlin.math.abs(dragHandleInitialY - event.y)
+                    if (!dragStarted && !inCheckedList &&
+                        dY > ViewConfiguration.get(binding.root.context).scaledTouchSlop
+                    ) {
+                        dragStarted = true
                         touchHelper.startDrag(this)
                     }
                 }
@@ -79,10 +91,11 @@ class ListItemVH(
             false
         }
 
-        binding.SwipeLayout.setOnDrawerChange { view, state, progress ->
+        binding.SwipeLayout.setOnDrawerChange { _, state, _ ->
+            if (absoluteAdapterPosition == NO_POSITION) return@setOnDrawerChange
             when (state) {
-                STATE_OPEN -> listManager.changeIsChild(absoluteAdapterPosition, true)
-                STATE_CLOSE -> listManager.changeIsChild(absoluteAdapterPosition, false)
+                STATE_OPEN -> listManager.changeIsChild(absoluteAdapterPosition, true, inCheckedList = inCheckedList)
+                STATE_CLOSE -> listManager.changeIsChild(absoluteAdapterPosition, false, inCheckedList = inCheckedList)
             }
         }
     }
@@ -95,13 +108,23 @@ class ListItemVH(
         autoSort: ListItemSort,
         viewMode: NoteViewMode,
     ) {
+        boundItemId = item.id
+        val parent = if (item.isChild) listManager.findParent(item)?.second else null
+        val hidden = parent?.collapsed == true && !listManager.showCollapsedChildren
+        itemView.visibility = if (hidden) GONE else VISIBLE
+        itemView.updateLayoutParams<ViewGroup.LayoutParams> {
+            height = if (hidden) 0 else WRAP_CONTENT
+        }
+        if (hidden) itemView.clearFocus()
+        bindRowActions(item, position, viewMode)
         updateEditText(item, position, viewMode)
 
         updateCheckBox(item, position)
 
         updateDeleteButton(item, position, viewMode)
 
-        updateSwipe(item.isChild, viewMode == NoteViewMode.EDIT && position != 0 && !item.checked)
+        updateSwipe(item.isChild, viewMode == NoteViewMode.EDIT &&
+            position != 0 && item.children.isEmpty(), item.id)
         binding.DragHandle.apply {
             visibility =
                 when {
@@ -124,6 +147,55 @@ class ListItemVH(
             selected?.let { binding.EditText.select(it.startIdx, it.endIdx) }
         }
         binding.root.setControlsContrastColorForAllViews(backgroundColor)
+    }
+
+    private fun bindRowActions(item: ListItem, position: Int, mode: NoteViewMode) {
+        binding.Collapse.apply {
+            visibility = if (item.children.isEmpty()) GONE else VISIBLE
+            contentDescription = context.getString(
+                if (item.collapsed) R.string.todo_expand else R.string.todo_collapse
+            )
+            setImageResource(
+                if (item.collapsed) R.drawable.design_chevron else R.drawable.design_chevron_down
+            )
+            setOnClickListener { listManager.toggleCollapsed(absoluteAdapterPosition, inCheckedList) }
+        }
+        binding.Indent.apply {
+            visibility = if (mode == NoteViewMode.EDIT &&
+                position != 0 && item.children.isEmpty()
+            ) VISIBLE else GONE
+            rotation = if (item.isChild) 180f else 0f
+            contentDescription = context.getString(
+                if (item.isChild) R.string.todo_outdent else R.string.todo_indent
+            )
+            setOnClickListener {
+                listManager.changeIsChild(absoluteAdapterPosition, !item.isChild, inCheckedList = inCheckedList)
+            }
+        }
+        binding.RowActions.apply {
+            visibility = if (mode == NoteViewMode.EDIT) VISIBLE else GONE
+            setImageResource(
+                if (item.taskReminder == null) R.drawable.more_vert else R.drawable.notifications
+            )
+            contentDescription = context.getString(
+                if (item.taskReminder != null) R.string.todo_edit_recurrence else R.string.todo_row_actions
+            )
+            setOnClickListener { anchor ->
+                PopupMenu(context, anchor).apply {
+                    if (item.body.isNotBlank() && listManager.editTaskReminder != null) {
+                        menu.add(R.string.todo_edit_recurrence).setOnMenuItemClickListener {
+                            listManager.editTaskReminder?.invoke(item)
+                            true
+                        }
+                    }
+                    menu.add(R.string.delete).setOnMenuItemClickListener {
+                        listManager.delete(absoluteAdapterPosition, inCheckedList = inCheckedList)
+                        true
+                    }
+                    show()
+                }
+            }
+        }
     }
 
     fun focusEditText(
@@ -223,6 +295,9 @@ class ListItemVH(
                 if (absoluteAdapterPosition != NO_POSITION) {
                     listManager.changeChecked(absoluteAdapterPosition, isChecked, inCheckedList)
                 }
+                listManager.allItems().firstOrNull { it.id == boundItemId }?.let {
+                    binding.CheckBox.isChecked = it.checked
+                }
                 binding.CheckBox.setOnCheckedChangeListener(checkBoxListener)
             }
         }
@@ -234,10 +309,11 @@ class ListItemVH(
         }
     }
 
-    private fun updateSwipe(open: Boolean, canSwipe: Boolean) {
+    private fun updateSwipe(open: Boolean, canSwipe: Boolean, itemId: Int) {
         binding.SwipeLayout.apply {
             intercept = canSwipe
             post {
+                if (boundItemId != itemId) return@post
                 if (open) {
                     openDrawer(DIRECTION_LEFT, false, false)
                 } else {

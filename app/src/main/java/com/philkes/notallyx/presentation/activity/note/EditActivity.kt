@@ -537,7 +537,7 @@ abstract class EditActivity(
         }
     }
 
-    protected fun endSearch() {
+    protected open fun endSearch() {
         binding.EnterSearchKeyword.apply {
             visibility = GONE
             setText("")

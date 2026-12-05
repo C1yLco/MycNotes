@@ -11,6 +11,7 @@ import com.philkes.notallyx.presentation.view.note.listitem.adapter.ListItemAdap
 import com.philkes.notallyx.presentation.view.note.listitem.adapter.ListItemVH
 import com.philkes.notallyx.presentation.view.note.listitem.init
 import com.philkes.notallyx.presentation.view.note.listitem.sorting.SortedItemsList
+import com.philkes.notallyx.presentation.viewmodel.preference.BooleanPreference
 import com.philkes.notallyx.presentation.viewmodel.preference.EnumPreference
 import com.philkes.notallyx.presentation.viewmodel.preference.ListItemSort
 import com.philkes.notallyx.presentation.viewmodel.preference.NotallyXPreferences
@@ -26,10 +27,11 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
-import org.mockito.Mockito.any
+import org.mockito.Mockito.`when`
 import org.mockito.Mockito.anyInt
 import org.mockito.Mockito.mock
-import org.mockito.Mockito.`when`
+import org.mockito.kotlin.any
+import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.doAnswer
 
 open class ListManagerTestBase {
@@ -65,7 +67,10 @@ open class ListManagerTestBase {
         `when`(recyclerView.findViewHolderForAdapterPosition(anyInt())).thenReturn(listItemVH)
     }
 
-    protected fun setSorting(sorting: ListItemSort) {
+    protected fun setSorting(sorting: ListItemSort, autoCheckParent: Boolean = true) {
+        val autoCheckPreference = mock(BooleanPreference::class.java)
+        `when`(autoCheckPreference.value).thenReturn(autoCheckParent)
+        `when`(preferences.autoCheckParent).thenReturn(autoCheckPreference)
         itemsInternal = mutableListOf<ListItem>()
         val listItemSortingPreference = mock(EnumPreference::class.java)
         `when`(listItemSortingPreference.value).thenReturn(sorting)
@@ -94,11 +99,11 @@ open class ListManagerTestBase {
             .`when`(adapter)
             .submitList(any())
         doAnswer { invocation ->
-                val listArgument = invocation.getArgument<MutableList<ListItem>>(0)
-                itemsInternal = listArgument
+                itemsInternal = invocation.getArgument<MutableList<ListItem>>(0)
+                invocation.getArgument<Runnable?>(1)?.run()
             }
             .`when`(adapter)
-            .submitList(any(), any())
+            .submitList(any(), anyOrNull())
 
         listManager.init(adapter, itemsChecked, adapterChecked)
         adapter.submitList(items)

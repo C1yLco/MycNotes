@@ -19,10 +19,13 @@ import androidx.test.espresso.action.ViewActions.closeSoftKeyboard
 import androidx.test.espresso.action.ViewActions.replaceText
 import androidx.test.espresso.action.ViewActions.scrollTo
 import androidx.test.espresso.action.ViewActions.typeText
+import androidx.test.espresso.assertion.ViewAssertions.doesNotExist
 import androidx.test.espresso.assertion.ViewAssertions.matches
 import androidx.test.espresso.matcher.RootMatchers.isDialog
-import androidx.test.espresso.matcher.ViewMatchers.isRoot
 import androidx.test.espresso.matcher.ViewMatchers.hasDescendant
+import androidx.test.espresso.matcher.ViewMatchers.isDisplayed
+import androidx.test.espresso.matcher.ViewMatchers.isRoot
+import androidx.test.espresso.matcher.ViewMatchers.withContentDescription
 import androidx.test.espresso.matcher.ViewMatchers.withId
 import androidx.test.espresso.matcher.ViewMatchers.withText
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -36,10 +39,13 @@ import com.philkes.notallyx.R
 import com.philkes.notallyx.data.ShadowContextImplMedia
 import com.philkes.notallyx.data.imports.google.GoogleKeepImporterTest.Companion.createBaseNote
 import com.philkes.notallyx.data.model.Label
+import com.philkes.notallyx.data.model.ListItem
 import com.philkes.notallyx.data.model.Reminder
+import com.philkes.notallyx.data.model.Type
 import com.philkes.notallyx.databinding.DialogDatabaseRecoveryPasswordBinding
 import com.philkes.notallyx.presentation.activity.main.MainActivity.Companion.EXTRA_FRAGMENT_TO_OPEN
 import com.philkes.notallyx.presentation.activity.note.EditActivity.Companion.EXTRA_SELECTED_BASE_NOTE
+import com.philkes.notallyx.presentation.activity.note.EditListActivity
 import com.philkes.notallyx.presentation.activity.note.EditNoteActivity
 import com.philkes.notallyx.presentation.view.OverlayDrawerLayout
 import com.philkes.notallyx.presentation.view.misc.StylableEditTextWithHistory
@@ -60,6 +66,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
+import org.hamcrest.Matchers.allOf
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -155,6 +162,46 @@ class ScreenshotTests {
                 .captureRoboImage(
                     "${ScreenshotTests::class.java.simpleName}/editNote/02_underline.png"
                 )
+        }
+    }
+
+    @Test
+    fun checklistSubtasks() = runTest {
+        val noteId = withContext(Dispatchers.IO) {
+            database.getBaseNoteDao().insert(
+                createBaseNote(
+                    type = Type.LIST,
+                    title = "Weekend errands",
+                    timestamp = fixedTime.time,
+                    modifiedTimestamp = fixedTime.time,
+                    items = listOf(
+                        ListItem("Groceries", false, false, 0, mutableListOf()),
+                        ListItem("Vegetables", true, true, 1, mutableListOf()),
+                        ListItem("Bread", false, true, 2, mutableListOf()),
+                    ),
+                )
+            )
+        }
+        val intent = Intent(context, EditListActivity::class.java)
+            .putExtra(EXTRA_SELECTED_BASE_NOTE, noteId)
+        ActivityScenario.launch<EditListActivity>(intent).use {
+            val collapse = onView(allOf(withId(R.id.Collapse), isDisplayed()))
+            val subtask = onView(allOf(withText("Vegetables"), isDisplayed()))
+
+            subtask.check(matches(isDisplayed()))
+            collapse.check(matches(withContentDescription(R.string.todo_collapse)))
+            collapse.perform(click())
+            collapse.check(matches(withContentDescription(R.string.todo_expand)))
+            subtask.check(doesNotExist())
+            onView(isRoot()).captureRoboImage(
+                "${ScreenshotTests::class.java.simpleName}/checklist/collapsed.png"
+            )
+            collapse.perform(click())
+            collapse.check(matches(withContentDescription(R.string.todo_collapse)))
+            subtask.check(matches(isDisplayed()))
+            onView(isRoot()).captureRoboImage(
+                "${ScreenshotTests::class.java.simpleName}/checklist/expanded.png"
+            )
         }
     }
 

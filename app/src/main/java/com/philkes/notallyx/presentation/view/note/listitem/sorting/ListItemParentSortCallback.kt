@@ -4,7 +4,6 @@ import androidx.recyclerview.widget.RecyclerView
 import androidx.recyclerview.widget.SortedList
 import androidx.recyclerview.widget.SortedListAdapterCallback
 import com.philkes.notallyx.data.model.ListItem
-import com.philkes.notallyx.presentation.view.note.listitem.containsId
 import com.philkes.notallyx.presentation.view.note.listitem.findParent
 
 /**
@@ -21,54 +20,24 @@ open class ListItemParentSortCallback(adapter: RecyclerView.Adapter<*>?) :
     }
 
     override fun compare(item1: ListItem?, item2: ListItem?): Int {
-        return when {
-            item1 == null && item2 == null -> 0
-            item1 == null && item2 != null -> -1
-            item1 != null && item2 == null -> 1
-            item1!!.id == item2!!.id -> 0
-            !item1.isChild && item2.isChild -> {
-                val parent2 =
-                    if (item1.children.containsId(item2.id)) {
-                        item1
-                    } else {
-                        items!!.findParent(item2)!!.second
-                    }
-                return when {
-                    item1.id == parent2.id -> compareItems(item1, item2)
-                    else -> compare(item1, parent2)
-                }
-            }
-
-            item1.isChild && !item2.isChild -> {
-                val parent1 =
-                    if (item2.children.containsId(item1.id)) {
-                        item2
-                    } else {
-                        items!!.findParent(item1)!!.second
-                    }
-                when {
-                    item2.id == parent1.id -> compareItems(item1, item2)
-                    else -> compare(parent1, item2)
-                }
-            }
-            else -> {
-                return compareItems(item1, item2)
-            }
+        if (item1 == null) return if (item2 == null) 0 else -1
+        if (item2 == null) return 1
+        if (item1.id == item2.id) return 0
+        val first = parentOrSelf(item1)
+        val second = parentOrSelf(item2)
+        if (first.id == second.id) {
+            val depth = item1.isChild.compareTo(item2.isChild)
+            return if (depth != 0) depth else compareValues(item1.order, item2.order)
         }
+        val comparison = compareItems(first, second)
+        return if (comparison != 0) comparison else first.id.compareTo(second.id)
     }
 
-    protected open fun compareItems(item1: ListItem, item2: ListItem): Int {
-        val orderCmp = item1.order!!.compareTo(item2.order!!)
-        if (orderCmp == 0 && item1.isChildOf(item2)) {
-            return -1 // happens when a parent with children is moved up, the children is
-            // moved first
-        }
-        if (orderCmp == 0 && item2.isChildOf(item1)) {
-            return 1 // happens when a parent with children is moved down, the children is
-            // moved first
-        }
-        return orderCmp
-    }
+    private fun parentOrSelf(item: ListItem): ListItem =
+        if (item.isChild) items?.findParent(item)?.second ?: item else item
+
+    protected open fun compareItems(item1: ListItem, item2: ListItem): Int =
+        compareValues(item1.order, item2.order)
 
     override fun areContentsTheSame(oldItem: ListItem?, newItem: ListItem?): Boolean {
         return oldItem == newItem

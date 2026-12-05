@@ -72,7 +72,7 @@ class RemindersActivity : LockedActivity<ActivityRemindersBinding>(), ReminderLi
         val noteId = intent.getLongExtra(NOTE_ID, 0L)
         lifecycleScope.launch {
             model.setState(noteId)
-            if (model.reminders.value.isEmpty()) {
+            if (model.reminders.value.none { !it.isTaskReminder }) {
                 showDatePickerDialog()
             } else if (!canScheduleAlarms()) {
                 checkNotificationPermission(
@@ -177,8 +177,9 @@ class RemindersActivity : LockedActivity<ActivityRemindersBinding>(), ReminderLi
         repeatOnLifecycleScope {
             launch {
                 model.reminders.collect { reminders ->
-                    reminderAdapter.submitList(reminders)
-                    if (reminders.isEmpty()) {
+                    val noteReminders = reminders.filterNot { it.isTaskReminder }
+                    reminderAdapter.submitList(noteReminders)
+                    if (noteReminders.isEmpty()) {
                         binding.EmptyState.visibility = View.VISIBLE
                     } else binding.EmptyState.visibility = View.INVISIBLE
                 }
@@ -213,6 +214,8 @@ class RemindersActivity : LockedActivity<ActivityRemindersBinding>(), ReminderLi
                     override fun onTimeSet(view: TimePicker?, hourOfDay: Int, minute: Int) {
                         calendar.set(Calendar.HOUR_OF_DAY, hourOfDay)
                         calendar.set(Calendar.MINUTE, minute)
+                        calendar.set(Calendar.SECOND, 0)
+                        calendar.set(Calendar.MILLISECOND, 0)
                         showRepetitionDialog(reminder, calendar) { updatedRepetition ->
                             val updatedReminder =
                                 Reminder(
@@ -293,7 +296,15 @@ class RemindersActivity : LockedActivity<ActivityRemindersBinding>(), ReminderLi
                             R.id.Custom -> reminder?.repetition?.copy()
                             else -> null
                         }
-                    onRepetitionSelected(repetition)
+                    if (repetition?.unit == RepetitionTimeUnit.WEEKS &&
+                        dialogView.RepetitionOptions.checkedRadioButtonId == R.id.Weekly
+                    ) {
+                        showRepeatWeekdays(
+                            reminder?.repetition?.weekdays.orEmpty(),
+                            calendar.get(Calendar.DAY_OF_WEEK),
+                            onRepetitionSelected,
+                        )
+                    } else onRepetitionSelected(repetition)
                 }
                 .setNegativeButton(R.string.back) { _, _ ->
                     showTimePickerDialog(reminder, calendar)
