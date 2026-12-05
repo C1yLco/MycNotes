@@ -2,12 +2,10 @@ package com.philkes.notallyx.utils
 
 import android.content.Intent
 import android.os.Bundle
-import android.provider.DocumentsContract
 import android.text.SpannableString
 import android.text.Spanned
 import android.text.method.LinkMovementMethod
 import android.text.style.ClickableSpan
-import android.util.Log
 import android.view.View
 import android.widget.TextView
 import androidx.activity.result.ActivityResultLauncher
@@ -28,7 +26,6 @@ import com.philkes.notallyx.presentation.showToast
 import com.philkes.notallyx.presentation.view.misc.Progress
 import com.philkes.notallyx.presentation.viewmodel.ExportMimeType
 import com.philkes.notallyx.presentation.viewmodel.preference.NotallyXPreferences
-import com.philkes.notallyx.utils.backup.FILE_TIMESTAMP_FORMAT
 import com.philkes.notallyx.utils.backup.backupDatabaseFiles
 import com.philkes.notallyx.utils.backup.exportAsZip
 import com.philkes.notallyx.utils.backup.exportRawDatabase
@@ -151,16 +148,7 @@ class ErrorActivity : AppCompatActivity() {
                 )
                 .setPositiveButton(R.string.continue_) { _, _ ->
                     val intent =
-                        Intent(Intent.ACTION_CREATE_DOCUMENT)
-                            .apply {
-                                type = MIME_TYPE_ZIP
-                                addCategory(Intent.CATEGORY_OPENABLE)
-                                putExtra(
-                                    Intent.EXTRA_TITLE,
-                                    "NotallyX_Crash_Backup-${FILE_TIMESTAMP_FORMAT.format(Date())}",
-                                )
-                            }
-                            .wrapWithChooser(this@ErrorActivity)
+                        Intent(Intent.ACTION_OPEN_DOCUMENT_TREE)
                     exportBackupActivityResultLauncher.launch(intent)
                 }
                 .setCancelButton()
@@ -172,12 +160,6 @@ class ErrorActivity : AppCompatActivity() {
                     result.data?.data?.let { uri ->
                         val preferences = NotallyXPreferences.getInstance(this)
                         val exceptionHandler = CoroutineExceptionHandler { _, throwable ->
-                            try {
-                                DocumentsContract.deleteDocument(contentResolver, uri)
-                                Log.d(TAG, "Successfully deleted empty backup file '$uri'")
-                            } catch (e: Exception) {
-                                Log.w(TAG, "Failed to delete empty backup file '$uri'", e)
-                            }
                             showErrorDialog(
                                 throwable,
                                 auto_backup_failed,
@@ -190,20 +172,7 @@ class ErrorActivity : AppCompatActivity() {
                                 neutralButtonTextResId = R.string.export_database,
                                 neutralButtonClickListener = { _, _ ->
                                     val intent =
-                                        Intent(Intent.ACTION_CREATE_DOCUMENT)
-                                            .apply {
-                                                type = "application/octet-stream"
-                                                addCategory(Intent.CATEGORY_OPENABLE)
-                                                putExtra(
-                                                    Intent.EXTRA_TITLE,
-                                                    "NotallyX_Raw_Database-${
-                                                        FILE_TIMESTAMP_FORMAT.format(
-                                                            Date()
-                                                        )
-                                                    }.sqlite",
-                                                )
-                                            }
-                                            .wrapWithChooser(this@ErrorActivity)
+                                        Intent(Intent.ACTION_OPEN_DOCUMENT_TREE)
                                     exportDatabaseActivityResultLauncher.launch(intent)
                                 },
                             )
@@ -228,12 +197,6 @@ class ErrorActivity : AppCompatActivity() {
                 if (result.resultCode == RESULT_OK) {
                     result.data?.data?.let { uri ->
                         val exceptionHandler = CoroutineExceptionHandler { _, throwable ->
-                            try {
-                                DocumentsContract.deleteDocument(contentResolver, uri)
-                                Log.d(TAG, "Successfully deleted empty database file '$uri'")
-                            } catch (e: Exception) {
-                                Log.w(TAG, "Failed to delete empty database file '$uri'", e)
-                            }
                             showErrorDialog(
                                 throwable,
                                 auto_backup_failed,

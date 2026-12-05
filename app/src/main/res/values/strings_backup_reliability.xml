@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="backup_last_time">Last backup: %1$s</string>
+    <string name="backup_status_never">Never</string>
+    <string name="backup_verification_passed">Latest verification passed</string>
+    <string name="backup_verification_failed">Latest backup or verification failed</string>
+    <string name="backup_verification_pending">Awaiting first verification</string>
+    <string name="backup_export_failed">Could not export the backup.</string>
+</resources>

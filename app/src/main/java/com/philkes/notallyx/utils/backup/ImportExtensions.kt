@@ -59,8 +59,9 @@ import java.util.UUID
 import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import net.lingala.zip4j.ZipFile
 import net.lingala.zip4j.exception.ZipException
@@ -68,6 +69,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 private const val TAG = "ImportExtensions"
+private val restoreMutex = Mutex()
 
 fun getOptionalColumns(db: SQLiteDatabase, tableName: String): Array<String> {
     val existingColumns = mutableSetOf<String>()
@@ -98,7 +100,7 @@ suspend fun ContextWrapper.importRawDatabase(
     checkDuplicates: Boolean,
     importProgress: MutableStateFlow<Progress?>? = null,
 ): ImportResult {
-    val tempDbFile = File(cacheDir, DATABASE_NAME + "_IMPORT")
+    val tempDbFile = File.createTempFile(DATABASE_NAME, "_IMPORT", cacheDir)
     try {
         requireNotNull(
                 contentResolver.openInputStream(dbFileUri),
@@ -108,7 +110,11 @@ suspend fun ContextWrapper.importRawDatabase(
                 inputStream.copyToFile(tempDbFile)
                 val (baseNotes, originalIds, labels, corruptedNotes) =
                     readBaseNotes(tempDbFile, importProgress)
-                val import = import(baseNotes, originalIds, labels, corruptedNotes, checkDuplicates)
+                tempDbFile.checkBackupDatabase()
+                val import = restoreMutex.withLock {
+                    savePreRestoreSnapshot()
+                    import(baseNotes, originalIds, labels, corruptedNotes, checkDuplicates)
+                }
                 importProgress?.value = ImportProgress(inProgress = false)
                 return import
             }
@@ -155,6 +161,24 @@ fun ContextWrapper.readBaseNotes(
     }
 }
 
+internal fun scanBackupAttachments(dbFile: File): Set<String> =
+    SQLiteDatabase.openDatabase(dbFile.path, null, SQLiteDatabase.OPEN_READONLY).use { database ->
+        database.query("Label", null, null, null, null, null, null).use { labels ->
+            while (labels.moveToNext()) labels.toLabel()
+        }
+        val columns = getOptionalColumns(database, "BaseNote")
+        buildSet {
+            database.query("BaseNote", columns, null, null, null, null, null).use { notes ->
+                while (notes.moveToNext()) {
+                    val note = notes.toBaseNote(database, strictJson = true)
+                    note.images.forEach { add("$SUBFOLDER_IMAGES/${it.localName}") }
+                    note.files.forEach { add("$SUBFOLDER_FILES/${it.localName}") }
+                    note.audios.forEach { add("$SUBFOLDER_AUDIOS/${it.name}") }
+                }
+            }
+        }
+    }
+
 /**
  * We only import the images/files referenced in notes. e.g If someone has added garbage to the ZIP
  * file, like a 100 MB image, ignore it.
@@ -170,117 +194,137 @@ suspend fun ContextWrapper.importZip(
     try {
         val result =
             withContext(Dispatchers.IO) {
-                check(databaseFolder.mkdir())
-                val stream =
-                    requireNotNull(
-                        contentResolver.openInputStream(zipFileUri),
-                        { "InputStream for zipFileUri '$zipFileUri' is null" },
+                restoreMutex.withLock {
+                    check(databaseFolder.mkdir())
+                    val stream =
+                        requireNotNull(
+                            contentResolver.openInputStream(zipFileUri),
+                            { "InputStream for zipFileUri '$zipFileUri' is null" },
+                        )
+                    val tempZipFile = File(databaseFolder, "TEMP.zip")
+                    stageBackupZip(stream, tempZipFile, zipPassword)
+                    val zipFile = ZipFile(tempZipFile)
+                    if (zipFile.isEncrypted) {
+                        zipFile.setPassword(zipPassword.toCharArray())
+                    }
+                    val manifest = zipFile.verifyManifest()
+                    zipFile.extractFile(
+                        NotallyDatabase.DATABASE_NAME,
+                        databaseFolder.path,
+                        NotallyDatabase.DATABASE_NAME,
                     )
-                val tempZipFile = File(databaseFolder, "TEMP.zip")
-                stageBackupZip(stream, tempZipFile, zipPassword)
-                val zipFile = ZipFile(tempZipFile)
-                if (zipFile.isEncrypted) {
-                    zipFile.setPassword(zipPassword.toCharArray())
-                }
-                zipFile.extractFile(
-                    NotallyDatabase.DATABASE_NAME,
-                    databaseFolder.path,
-                    NotallyDatabase.DATABASE_NAME,
-                )
 
-                var dbFile = File(databaseFolder, NotallyDatabase.DATABASE_NAME)
-                val state = SQLCipherUtils.getDatabaseState(this@importZip, dbFile)
-                if (state == SQLCipherUtils.State.ENCRYPTED) {
-                    val fallbackEncryptionKey =
-                        NotallyXPreferences.getInstance(this@importZip)
-                            .fallbackDatabaseEncryptionKey
-                            .getFreshValue()
-                    if (fallbackEncryptionKey != null) {
-                        val dbFileDecrypted =
-                            File(databaseFolder, "${NotallyDatabase.DATABASE_NAME}-decrypted")
-                        try {
-                            decryptDatabase(
-                                this@importZip,
-                                fallbackEncryptionKey,
-                                dbFile,
-                                dbFileDecrypted,
-                            )
-                        } finally {
-                            fallbackEncryptionKey.fill(0)
-                        }
-                        dbFile = dbFileDecrypted
-                    } else {
-                        throw IllegalArgumentException(
-                            "Backup contains encrypted database and 'fallbackDatabaseEncryptionKey' has no value!"
-                        )
-                    }
-                }
-
-                delay(1000)
-                val (baseNotes, originalIds, labels, corruptedNotes) =
-                    readBaseNotes(dbFile, progress)
-                val total =
-                    baseNotes.fold(0) { acc, baseNote ->
-                        acc + baseNote.images.size + baseNote.files.size + baseNote.audios.size
-                    }
-                progress?.value = ImportProgress(0, total, stage = ImportStage.IMPORT_FILES)
-
-                val current = AtomicInteger(1)
-                val imageRoot = getCurrentImagesDirectory()
-                val fileRoot = getCurrentFilesDirectory()
-                val audioRoot = getCurrentAudioDirectory()
-                val staged = mutableListOf<File>()
-                try {
-                    baseNotes.forEach { baseNote ->
-                        importFiles(
-                            baseNote.images,
-                            SUBFOLDER_IMAGES,
-                            imageRoot,
-                            zipFile,
-                            staged,
-                            current,
-                            total,
-                            progress,
-                        )
-                        importFiles(
-                            baseNote.files,
-                            SUBFOLDER_FILES,
-                            fileRoot,
-                            zipFile,
-                            staged,
-                            current,
-                            total,
-                            progress,
-                        )
-                        baseNote.audios.forEach { audio ->
+                    var dbFile = File(databaseFolder, NotallyDatabase.DATABASE_NAME)
+                    val state = SQLCipherUtils.getDatabaseState(this@importZip, dbFile)
+                    if (state == SQLCipherUtils.State.ENCRYPTED) {
+                        val fallbackEncryptionKey =
+                            NotallyXPreferences.getInstance(this@importZip)
+                                .fallbackDatabaseEncryptionKey
+                                .getFreshValue()
+                        if (fallbackEncryptionKey != null) {
+                            val dbFileDecrypted =
+                                File(databaseFolder, "${NotallyDatabase.DATABASE_NAME}-decrypted")
                             try {
-                                val entry = zipFile.getFileHeader("$SUBFOLDER_AUDIOS/${audio.name}")
-                                if (entry != null) {
-                                    val name = "${UUID.randomUUID()}.m4a"
-                                    val target = File(audioRoot, name)
-                                    staged.add(target)
-                                    zipFile.getInputStream(entry).use { input ->
-                                        AttachmentStorage.write(this@importZip, target, input)
-                                    }
-                                    audio.name = name
-                                }
+                                decryptDatabase(
+                                    this@importZip,
+                                    fallbackEncryptionKey,
+                                    dbFile,
+                                    dbFileDecrypted,
+                                )
                             } finally {
-                                progress?.value =
-                                    ImportProgress(
-                                        current.getAndIncrement(),
-                                        total,
-                                        stage = ImportStage.IMPORT_FILES,
-                                    )
+                                fallbackEncryptionKey.fill(0)
                             }
+                            dbFile = dbFileDecrypted
+                        } else {
+                            throw IllegalArgumentException(
+                                "Backup contains encrypted database and 'fallbackDatabaseEncryptionKey' has no value!"
+                            )
                         }
                     }
-                } catch (e: Exception) {
-                    synchronized(AttachmentStorage.mutationLock) {
-                        staged.forEach { it.delete() }
+
+                    dbFile.verifyBackupDatabase(manifest)
+                    val (baseNotes, originalIds, labels, corruptedNotes) =
+                        readBaseNotes(dbFile, progress)
+                    if (manifest != null) {
+                        check(corruptedNotes == 0)
+                        validateRestoreSchema(dbFile)
                     }
-                    throw e
+                    savePreRestoreSnapshot()
+                    val total =
+                        baseNotes.fold(0) { acc, baseNote ->
+                            acc + baseNote.images.size + baseNote.files.size + baseNote.audios.size
+                        }
+                    progress?.value = ImportProgress(0, total, stage = ImportStage.IMPORT_FILES)
+
+                    val current = AtomicInteger(1)
+                    val imageRoot = getCurrentImagesDirectory()
+                    val fileRoot = getCurrentFilesDirectory()
+                    val audioRoot = getCurrentAudioDirectory()
+                    val staged = mutableListOf<File>()
+                    val result = withContext(NonCancellable) {
+                        try {
+                            baseNotes.forEach { baseNote ->
+                                importFiles(
+                                    baseNote.images,
+                                    SUBFOLDER_IMAGES,
+                                    imageRoot,
+                                    zipFile,
+                                    staged,
+                                    current,
+                                    total,
+                                    progress,
+                                )
+                                importFiles(
+                                    baseNote.files,
+                                    SUBFOLDER_FILES,
+                                    fileRoot,
+                                    zipFile,
+                                    staged,
+                                    current,
+                                    total,
+                                    progress,
+                                )
+                                baseNote.audios.forEach { audio ->
+                                    try {
+                                        val entry =
+                                            zipFile.getFileHeader("$SUBFOLDER_AUDIOS/${audio.name}")
+                                        if (entry != null) {
+                                            val name = "${UUID.randomUUID()}.m4a"
+                                            val target = File(audioRoot, name)
+                                            staged.add(target)
+                                            zipFile.getInputStream(entry).use { input ->
+                                                AttachmentStorage.write(this@importZip, target, input)
+                                            }
+                                            audio.name = name
+                                        }
+                                    } finally {
+                                        progress?.value =
+                                            ImportProgress(
+                                                current.getAndIncrement(),
+                                                total,
+                                                stage = ImportStage.IMPORT_FILES,
+                                            )
+                                    }
+                                }
+                            }
+                            applyImport(
+                                baseNotes,
+                                originalIds,
+                                labels,
+                                corruptedNotes,
+                                checkDuplicates,
+                                strict = manifest != null,
+                            )
+                        } catch (e: Exception) {
+                            synchronized(AttachmentStorage.mutationLock) {
+                                staged.forEach { it.delete() }
+                            }
+                            throw e
+                        }
+                    }
+                    refreshImportedReminders()
+                    result
                 }
-                import(baseNotes, originalIds, labels, corruptedNotes, checkDuplicates)
             }
         showToast(toMessage(result))
     } catch (e: BackupCryptoException) {
@@ -309,15 +353,27 @@ private suspend fun ContextWrapper.import(
     readCorrupted: Int,
     checkDuplicates: Boolean,
 ): ImportResult {
-    val notallyDatabase = NotallyDatabase.getDatabase(this@import).value
-    val importResult =
-        notallyDatabase!!
-            .getCommonDao()
-            .importBackup(baseNotes, originalIds, labels, readCorrupted, checkDuplicates)
-    val notesToRemind = notallyDatabase.getBaseNoteDao().getAllWithRemindersOrPinned()
-    cancelPinAndReminders(notesToRemind)
-    pinAndScheduleReminders(notesToRemind)
-    return importResult
+    val result = applyImport(baseNotes, originalIds, labels, readCorrupted, checkDuplicates)
+    refreshImportedReminders()
+    return result
+}
+
+private suspend fun ContextWrapper.applyImport(
+    baseNotes: List<BaseNote>,
+    originalIds: List<Long>,
+    labels: List<Label>,
+    readCorrupted: Int,
+    checkDuplicates: Boolean,
+    strict: Boolean = false,
+): ImportResult =
+    checkNotNull(NotallyDatabase.getDatabase(this).value).getCommonDao()
+        .importBackup(baseNotes, originalIds, labels, readCorrupted, checkDuplicates, strict)
+
+private suspend fun ContextWrapper.refreshImportedReminders() {
+    val database = checkNotNull(NotallyDatabase.getDatabase(this).value)
+    val notes = database.getBaseNoteDao().getAllWithRemindersOrPinned()
+    cancelPinAndReminders(notes)
+    pinAndScheduleReminders(notes)
 }
 
 private fun ContextWrapper.importFiles(
@@ -358,7 +414,10 @@ private fun Cursor.toLabel(): Label {
     return Label(value, order)
 }
 
-private fun Cursor.toBaseNote(sourceDb: SQLiteDatabase): BaseNote {
+private fun Cursor.toBaseNote(sourceDb: SQLiteDatabase, strictJson: Boolean = false): BaseNote {
+    fun <T> parseJson(raw: String, legacy: (String) -> T, strict: (JSONArray) -> T): T =
+        if (strictJson) strict(JSONArray(raw)) else legacy(raw)
+
     val typeTmp = getString(getColumnIndexOrThrow("type"))
     val folderTmp = getString(getColumnIndexOrThrow("folder"))
     val color =
@@ -416,32 +475,38 @@ private fun Cursor.toBaseNote(sourceDb: SQLiteDatabase): BaseNote {
     val type = Type.valueOfOrDefault(typeTmp)
     val folder = Folder.valueOfOrDefault(folderTmp)
 
-    val labels = Converters.jsonToLabels(labelsTmp)
-    val spans = Converters.jsonToSpans(spansTmp).filter { it.isInsideBounds() }
-    val items = Converters.jsonToItems(itemsTmp)
+    val labels = parseJson(labelsTmp, Converters::jsonToLabels, Converters::jsonToLabels)
+    val spans =
+        parseJson(spansTmp, Converters::jsonToSpans, Converters::jsonToSpans)
+            .filter { it.isInsideBounds() }
+    val items = parseJson(itemsTmp, Converters::jsonToItems, Converters::jsonToItems)
 
     val imagesIndex = getColumnIndex("images")
     val images =
         if (imagesIndex != -1) {
-            Converters.jsonToFiles(getString(imagesIndex))
+            parseJson(getString(imagesIndex), Converters::jsonToFiles, Converters::jsonToFiles)
         } else emptyList()
 
     val filesIndex = getColumnIndex("files")
     val files =
         if (filesIndex != -1) {
-            Converters.jsonToFiles(getString(filesIndex))
+            parseJson(getString(filesIndex), Converters::jsonToFiles, Converters::jsonToFiles)
         } else emptyList()
 
     val audiosIndex = getColumnIndex("audios")
     val audios =
         if (audiosIndex != -1) {
-            Converters.jsonToAudios(getString(audiosIndex))
+            parseJson(getString(audiosIndex), Converters::jsonToAudios, Converters::jsonToAudios)
         } else emptyList()
 
     val remindersIndex = getColumnIndex("reminders")
     val reminders =
         if (remindersIndex != -1) {
-            Converters.jsonToReminders(getString(remindersIndex))
+            parseJson(
+                getString(remindersIndex),
+                Converters::jsonToReminders,
+                Converters::jsonToReminders,
+            )
         } else {
             // Notally introduced "reminder" column
             val reminderIndex = getColumnIndex("reminder")

@@ -170,6 +170,7 @@ class NotallyXPreferences private constructor(private val context: ContextWrappe
     val backupOnSave =
         BooleanPreference("backupOnSave", preferences, false, R.string.auto_backup_on_save)
     val periodicBackups = PeriodicBackupsPreference(preferences)
+    internal val backupStatus = BackupStatusPreference(preferences)
     val periodicBackupLastExecution =
         LongPreference("periodicBackupLastExecution", preferences, -1L)
     val autoRemoveDeletedNotesAfterDays =
@@ -376,6 +377,7 @@ class NotallyXPreferences private constructor(private val context: ContextWrappe
                 periodicBackups,
                 backupPassword,
                 backupOnSave,
+                backupStatus,
                 autoSaveAfterIdleTime,
                 imagesHiddenInOverview,
                 autoRemoveDeletedNotesAfterDays,

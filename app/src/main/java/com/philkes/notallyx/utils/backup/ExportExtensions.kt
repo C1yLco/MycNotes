@@ -2,7 +2,6 @@ package com.philkes.notallyx.utils.backup
 
 import android.Manifest
 import android.app.Activity
-import android.app.Application
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
@@ -15,7 +14,6 @@ import android.os.Build
 import android.os.ParcelFileDescriptor
 import android.print.PdfPrintListener
 import android.print.printPdf
-import android.provider.OpenableColumns
 import android.text.TextUtils
 import android.util.Base64
 import android.util.Base64OutputStream
@@ -33,53 +31,46 @@ import androidx.work.ListenableWorker.Result
 import androidx.work.PeriodicWorkRequest
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
+import com.philkes.notallyx.BuildConfig
 import com.philkes.notallyx.R
 import com.philkes.notallyx.data.NotallyDatabase
 import com.philkes.notallyx.data.NotallyDatabase.Companion.DATABASE_NAME
+import com.philkes.notallyx.data.copyAndSync
 import com.philkes.notallyx.data.model.BaseNote
-import com.philkes.notallyx.data.model.Converters
-import com.philkes.notallyx.data.model.FileAttachment
 import com.philkes.notallyx.data.model.toJson
 import com.philkes.notallyx.data.model.toMarkdown
 import com.philkes.notallyx.data.model.toTxt
 import com.philkes.notallyx.data.model.writeHtml
+import com.philkes.notallyx.data.syncDirectory
 import com.philkes.notallyx.presentation.activity.main.MainActivity
 import com.philkes.notallyx.presentation.activity.main.fragment.settings.SettingsFragment
 import com.philkes.notallyx.presentation.getQuantityString
 import com.philkes.notallyx.presentation.view.misc.Progress
 import com.philkes.notallyx.presentation.viewmodel.ExportMimeType
-import com.philkes.notallyx.presentation.viewmodel.edit.BackupFile
+import com.philkes.notallyx.presentation.viewmodel.preference.BackupStatus
 import com.philkes.notallyx.presentation.viewmodel.preference.Constants.PASSWORD_EMPTY
 import com.philkes.notallyx.presentation.viewmodel.preference.NotallyXPreferences
 import com.philkes.notallyx.presentation.viewmodel.preference.NotallyXPreferences.Companion.EMPTY_PATH
 import com.philkes.notallyx.presentation.viewmodel.progress.BackupProgress
-import com.philkes.notallyx.utils.MIME_TYPE_ZIP
-import com.philkes.notallyx.utils.SUBFOLDER_AUDIOS
-import com.philkes.notallyx.utils.SUBFOLDER_FILES
 import com.philkes.notallyx.utils.SUBFOLDER_IMAGES
-import com.philkes.notallyx.utils.ZipVerificationException
 import com.philkes.notallyx.utils.copyToLarge
 import com.philkes.notallyx.utils.createChannelIfNotExists
 import com.philkes.notallyx.utils.createFileSafe
 import com.philkes.notallyx.utils.createReportBugIntent
-import com.philkes.notallyx.utils.getCurrentMediaRoot
 import com.philkes.notallyx.utils.getDocumentFolder
 import com.philkes.notallyx.utils.getExternalCrashesDirectory
 import com.philkes.notallyx.utils.getLogFileUri
-import com.philkes.notallyx.utils.keepOnlyNewest
 import com.philkes.notallyx.utils.listZipFiles
 import com.philkes.notallyx.utils.log
 import com.philkes.notallyx.utils.resolveAttachmentFile
 import com.philkes.notallyx.utils.security.AttachmentStorage
 import com.philkes.notallyx.utils.security.decryptDatabase
 import com.philkes.notallyx.utils.security.getInitializedCipherForDecryption
+import com.philkes.notallyx.utils.security.openCipherDatabase
 import com.philkes.notallyx.utils.sha256Hash
-import com.philkes.notallyx.utils.verify
 import com.philkes.notallyx.utils.wrapWithChooser
 import java.io.File
 import java.io.File.createTempFile
-import java.io.FileInputStream
-import java.io.FileOutputStream
 import java.io.IOException
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -92,6 +83,8 @@ import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
@@ -100,7 +93,6 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import net.lingala.zip4j.ZipFile
-import net.lingala.zip4j.exception.ZipException
 import net.lingala.zip4j.model.ZipParameters
 import net.lingala.zip4j.model.enums.CompressionLevel
 
@@ -117,417 +109,220 @@ val LOG_DATE_FORMATTER = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.ENGLISH)
 
 const val ON_SAVE_BACKUP_FILE = "NotallyX_AutoBackup"
 const val PERIODIC_BACKUP_FILE_PREFIX = "NotallyX_Backup_"
-const val ON_SAVE_BACKUP_TEMP_FILE = "${ON_SAVE_BACKUP_FILE}_tmp"
 const val ON_SAVE_BACKUP_PREVIOUS_FILE = "${ON_SAVE_BACKUP_FILE}_previous"
-private val ON_SAVE_BACKUP_LEFTOVER_FILES =
-    listOf(ON_SAVE_BACKUP_TEMP_FILE, ON_SAVE_BACKUP_PREVIOUS_FILE)
+internal const val PRE_RESTORE_BACKUP_DIRECTORY = "pre-restore-backups"
+private val backupMutex = Mutex()
 
-private val periodicBackupMutex = Mutex()
-
-suspend fun ContextWrapper.createBackup(): Result {
-    return periodicBackupMutex.withLock {
-        val app = applicationContext as Application
-        val preferences = NotallyXPreferences.getInstance(app)
-        val (_, maxBackups) = preferences.periodicBackups.value
+suspend fun ContextWrapper.createBackup(): Result = withContext(Dispatchers.IO) {
+    backupMutex.withLock {
+        val preferences = NotallyXPreferences.getInstance(this@createBackup)
         val path = preferences.backupsFolder.value
-
-        if (path != EMPTY_PATH) {
-            val uri = path.toUri()
-            val folder =
-                requireBackupFolder(
-                    path,
-                    "Periodic Backup failed, because auto-backup path '$path' is invalid",
-                ) ?: return@withLock Result.success()
-            var zipDocument: DocumentFile? = null
-            try {
-                val backupFilePrefix = PERIODIC_BACKUP_FILE_PREFIX
-                folder.listZipFiles(backupFilePrefix).forEach {
-                    if (it.length() == 0L) {
-                        log(TAG, msg = "Deleting empty backup leftover '${it.name}'")
-                        it.delete()
-                    }
+        if (path == EMPTY_PATH) return@withLock Result.success()
+        val folder = requireBackupFolder(path)
+            ?: return@withLock Result.success()
+        try {
+            val (emptyLeftovers, previous) = folder.listZipFiles(PERIODIC_BACKUP_FILE_PREFIX)
+                .partition { candidate ->
+                    candidate.length() == 0L &&
+                        runCatching {
+                            contentResolver.openInputStream(candidate.uri)?.use { it.read() == -1 }
+                        }.getOrNull() == true
                 }
-                val previousBackups = folder.listZipFiles(backupFilePrefix)
-                val name =
-                    "$backupFilePrefix${FILE_TIMESTAMP_FORMAT.format(System.currentTimeMillis())}"
-                log(TAG, msg = "Creating '$uri/$name.zip'...")
-                zipDocument = folder.createFileSafe(MIME_TYPE_ZIP, name, ".zip")
-                val (exportedNotes, exportedAttachments) =
-                    app.exportAsZip(zipDocument.uri, password = preferences.backupPassword.value)
-                log(TAG, msg = "Exported $exportedNotes notes and $exportedAttachments attachments")
-
-                if (exportedNotes == 0 && previousBackups.isNotEmpty()) {
-                    log(
-                        TAG,
-                        msg =
-                            "Backup contains no notes and previous backups exist, skipping backup",
-                    )
-                    zipDocument.delete()
-                    return@withLock Result.success()
-                }
-
-                val backupFiles =
-                    folder.listZipFiles(backupFilePrefix).sortedByDescending { it.name.orEmpty() }
-                log(TAG, msg = "Found ${backupFiles.size} backups")
-                val backupsToBeDeleted = backupFiles.drop(maxBackups)
-                if (backupsToBeDeleted.isNotEmpty()) {
-                    log(
-                        TAG,
-                        msg =
-                            "Deleting ${backupsToBeDeleted.size} oldest backups (maxBackups: $maxBackups): ${backupsToBeDeleted.joinToString { "'${it.name.toString()}'" }}",
-                    )
-                }
-                backupsToBeDeleted.forEach {
-                    if (it.exists()) {
-                        it.delete()
-                    }
-                }
-                log(TAG, msg = "Finished backup to '${zipDocument.uri}'")
-                preferences.periodicBackupLastExecution.save(Date().time)
-                return@withLock Result.success(
-                    Data.Builder().putString(OUTPUT_DATA_BACKUP_URI, zipDocument.uri.path!!).build()
-                )
-            } catch (e: Exception) {
-                log(TAG, msg = "Failed creating backup to '$path'", throwable = e)
-                try {
-                    zipDocument?.takeIf { it.exists() }?.delete()
-                } catch (deleteException: Exception) {
-                    log(
-                        TAG,
-                        msg = "Failed to delete incomplete backup '${zipDocument?.uri}'",
-                        throwable = deleteException,
-                    )
-                }
-                tryPostErrorNotification(e)
-                return Result.success(
-                    Data.Builder().putString(OUTPUT_DATA_EXCEPTION, e.message).build()
-                )
-            }
+            val password = preferences.backupPassword.value
+            val name = "$PERIODIC_BACKUP_FILE_PREFIX${backupTimestamp()}_${UUID.randomUUID()}.zip"
+            val committed = withBackupArchive(password = password) { archive, counts ->
+                if (counts.first == 0 && previous.isNotEmpty()) return@withBackupArchive null
+                publishBackup(folder, name, archive) { verifyBackupArchive(it, password) }
+            } ?: return@withLock Result.success()
+            recordBackupSuccess(preferences)
+            preferences.periodicBackupLastExecution.save(System.currentTimeMillis())
+            val (_, maxBackups) = preferences.periodicBackups.value
+            val expired = previous.sortedByDescending { it.name.orEmpty() }
+                .drop((maxBackups - 1).coerceAtLeast(0))
+            (emptyLeftovers + expired)
+                .forEach { old -> runCatching { old.delete() } }
+            Result.success(Data.Builder().putString(OUTPUT_DATA_BACKUP_URI, committed.path).build())
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            recordBackupFailure(preferences, e)
+            Result.success(Data.Builder().putString(OUTPUT_DATA_EXCEPTION, e.message).build())
         }
-        return@withLock Result.success()
     }
 }
 
-fun ContextWrapper.autoBackupOnSaveFileExists(backupPath: String): Boolean {
-    val backupFolderFile = getDocumentFolder(backupPath.toUri())
-    return backupFolderFile?.let {
-        val autoBackupFile = it.findFile("$ON_SAVE_BACKUP_FILE.zip")
-        autoBackupFile != null && autoBackupFile.exists()
-    } ?: false
-}
+fun ContextWrapper.autoBackupOnSaveFileExists(backupPath: String): Boolean =
+    modifiedNoteBackupExists(backupPath)
 
-private val autoBackupOnSaveMutex = Mutex()
-
+@Suppress("UNUSED_PARAMETER")
 suspend fun ContextWrapper.autoBackupOnSave(
     backupPath: String,
     password: String,
     savedNote: BaseNote?,
     previousPassword: String = password,
-) {
-    return autoBackupOnSaveMutex.withLock {
-        Log.d(
-            TAG,
-            "Starting Auto Backup${savedNote?.let { " for Note id: ${it.id} title: ${it.title}" } ?: ""}...",
-        )
-        val folder =
-            requireBackupFolder(
-                backupPath,
-                "Auto backup on note save (${savedNote?.let { "id: '${savedNote.id}, title: '${savedNote.title}'" }}) failed, because auto-backup path '$backupPath' is invalid",
-            ) ?: return@withLock
-        val workDir = File(cacheDir, "auto_backup_${UUID.randomUUID()}")
+) = withContext(Dispatchers.IO) {
+    backupMutex.withLock {
+        val preferences = NotallyXPreferences.getInstance(this@autoBackupOnSave)
+        val folder = requireBackupFolder(backupPath)
+            ?: return@withLock
         try {
-            val previousDir = File(workDir, "previous").apply { mkdirs() }
-            val newDir = File(workDir, "new").apply { mkdirs() }
-
-            recoverInterruptedReplace(folder)
-            val existingBackup =
-                folder.findFile("$ON_SAVE_BACKUP_FILE.zip")?.takeIf {
-                    it.exists() && it.length() > 0
+            val name = "$ON_SAVE_BACKUP_FILE.zip"
+            val existing = folder.findFile(name)
+            val interrupted = folder.listZipFiles(ON_SAVE_BACKUP_PREVIOUS_FILE)
+            val written = withBackupArchive(password = password) { archive, counts ->
+                if (counts.first == 0 && (existing != null || interrupted.isNotEmpty())) {
+                    return@withBackupArchive false
                 }
-            val hasPrevious =
-                existingBackup != null &&
-                    try {
-                        extractBackupWithAnyPassword(
-                            existingBackup.uri,
-                            previousDir,
-                            listOf(previousPassword, password).distinct(),
-                        )
-                        true
-                    } catch (e: IOException) {
-                        if (e !is ZipException && e !is BackupCryptoException) throw e
-                        preserveUnreadableBackup(folder, existingBackup, e)
-                        previousDir.deleteRecursively()
-                        previousDir.mkdirs()
-                        false
-                    }
-
-            val resultZip = File(workDir, "result.zip")
-            if (savedNote == null || !hasPrevious) {
-                if (savedNote != null) {
-                    log(TAG, msg = "Creating full backup since no readable auto backup ZIP exists")
-                }
-                Log.d(TAG, "Creating full auto backup")
-                val (exportedNotes, _) = exportAsZip(Uri.fromFile(resultZip), password = password)
-                if (hasPrevious && exportedNotes == 0) {
-                    log(TAG, msg = "Database contains no notes, keeping the existing auto backup")
-                    return@withLock
-                }
-            } else {
-                Log.d(TAG, "Creating partial auto backup for Note ${savedNote.id}")
-                previousDir.copyRecursively(newDir, overwrite = true)
-                val (_, databaseFile) = copyDatabase()
-                try {
-                    toBackupFiles(savedNote, databaseFile).forEach { backupFile ->
-                        val target = File(newDir, backupFile.targetPath)
-                        target.parentFile?.mkdirs()
-                        val input =
-                            if (backupFile.file == databaseFile) databaseFile.inputStream()
-                            else AttachmentStorage.open(backupFile.file)
-                        input.use { source -> target.outputStream().use { source.copyTo(it) } }
-                    }
-                } finally {
-                    try {
-                        databaseFile.delete()
-                    } catch (e: Exception) {
-                        log(
-                            TAG,
-                            msg =
-                                "Failed to delete temp db copy file: '${databaseFile.absolutePath}'",
-                            throwable = e,
-                        )
-                    }
-                }
-                zipDirectory(newDir, resultZip, password)
+                publishBackup(folder, name, archive, existing) { verifyBackupArchive(it, password) }
+                true
             }
-
-            replaceFileSafely(
-                folder,
-                ON_SAVE_BACKUP_FILE,
-                ON_SAVE_BACKUP_TEMP_FILE,
-                ON_SAVE_BACKUP_PREVIOUS_FILE,
-                resultZip,
-            )
-            Log.d(TAG, "Finished auto backup")
+            if (written) {
+                recordBackupSuccess(preferences)
+                interrupted.forEach { old -> runCatching { old.delete() } }
+            }
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
-            try {
-                log(
-                    TAG,
-                    "Auto backup on note save (${savedNote?.let { "id: '${savedNote.id}, title: '${savedNote.title}'" }}) failed",
-                    e,
-                )
-            } catch (logException: Exception) {
-                tryPostErrorNotification(logException)
-                return@withLock
-            }
-            tryPostErrorNotification(e)
-        } finally {
-            workDir.deleteRecursively()
+            recordBackupFailure(preferences, e)
         }
     }
 }
+
+private fun backupTimestamp(): String =
+    synchronized(FILE_TIMESTAMP_FORMAT) { FILE_TIMESTAMP_FORMAT.format(Date()) }
 
 private fun isBackupPasswordSet(password: String?): Boolean =
     !password.isNullOrBlank() && password != PASSWORD_EMPTY
 
-private fun ContextWrapper.toBackupFiles(note: BaseNote, databaseFile: File): List<BackupFile> {
-    fun resolve(folder: String, names: List<String>) = names.mapNotNull { name ->
-        resolveAttachmentFile(folder, name)?.takeIf { it.isFile }?.let {
-            BackupFile("$folder/$name", it)
-        }
-    }
-    return resolve(SUBFOLDER_IMAGES, note.images.map { it.localName }) +
-        resolve(SUBFOLDER_FILES, note.files.map { it.localName }) +
-        resolve(SUBFOLDER_AUDIOS, note.audios.map { it.name }) +
-        BackupFile(DATABASE_NAME, databaseFile)
+private fun recordBackupSuccess(preferences: NotallyXPreferences) {
+    preferences.backupStatus.save(BackupStatus(System.currentTimeMillis(), verified = true))
 }
 
-private fun ContextWrapper.extractBackupWithAnyPassword(
-    uri: Uri,
-    outputDir: File,
-    passwords: List<String>,
-) {
-    val tempZipFile = createTempFile("previous", ".zip", outputDir.parentFile ?: cacheDir)
+private fun ContextWrapper.recordBackupFailure(preferences: NotallyXPreferences, e: Exception) {
+    preferences.backupStatus.save(preferences.backupStatus.value.copy(verified = false))
+    log(TAG, msg = "Backup or restore verification failed", throwable = e)
+    tryPostErrorNotification(e)
+}
+
+internal suspend fun ContextWrapper.publishBackup(
+    folder: DocumentFile,
+    name: String,
+    archive: File,
+    existing: DocumentFile? = null,
+    verify: (Uri) -> Unit = {},
+): Uri {
+    if (folder.uri.scheme == "file") {
+        return commitLocalBackup(File(requireNotNull(folder.uri.path), name), archive, verify)
+    }
+    val temp = folder.createFile("application/octet-stream", ".backup-${UUID.randomUUID()}.partial")
+        ?: throw IOException("Could not create temporary backup document")
+    var previous: DocumentFile? = null
+    var committed = false
     try {
-        val inputStream =
-            contentResolver.openInputStream(uri) ?: throw IOException("Can not open '$uri'")
-        inputStream.use { input -> tempZipFile.outputStream().use { input.copyToLarge(it) } }
-        val passwordsToTry =
-            passwords.filter { isBackupPasswordSet(it) }.distinct() + PASSWORD_EMPTY
-        var lastException: Exception? = null
-        for (candidate in passwordsToTry) {
+        val descriptor = contentResolver.openFileDescriptor(temp.uri, "wt")
+            ?: throw IOException("Could not open temporary backup document")
+        ParcelFileDescriptor.AutoCloseOutputStream(descriptor).use { output ->
+            archive.inputStream().use { it.copyToLarge(output) }
+            output.flush()
             try {
-                extractZipToDirectory(tempZipFile, outputDir, candidate)
-                return
-            } catch (e: IOException) {
-                if (e !is ZipException && e !is BackupAuthenticationException) throw e
-                lastException = e
-                outputDir.deleteRecursively()
-                outputDir.mkdirs()
+                output.fd.sync()
+            } catch (e: java.io.SyncFailedException) {
+                // Some SAF providers supply pipes or proxies that do not support fsync.
+                Log.w(TAG, "Provider could not sync the backup document", e)
             }
         }
-        throw lastException ?: IOException("No password to extract '$uri'")
+        checkBackupCopy(archive, temp.uri)
+        verify(temp.uri)
+        currentCoroutineContext().ensureActive()
+
+        if (existing != null) {
+            val previousName =
+                "${ON_SAVE_BACKUP_PREVIOUS_FILE}_${backupTimestamp()}_${UUID.randomUUID()}.zip"
+            if (!existing.renameTo(previousName)) {
+                throw IOException("Could not preserve previous backup")
+            }
+            previous = existing
+            check(existing.name == previousName) { "Provider changed previous backup name" }
+        }
+        if (!temp.renameTo(name) || temp.name != name) {
+            throw IOException("Provider could not commit backup document")
+        }
+        checkBackupCopy(archive, temp.uri)
+        committed = true
+        // The previous document is removed only after the committed document reads back correctly.
+        runCatching { previous?.delete() }
+        return temp.uri
     } finally {
-        tempZipFile.delete()
+        if (!committed) {
+            runCatching { temp.delete() }
+            runCatching { previous?.renameTo(name) }
+        }
     }
 }
 
-private fun ContextWrapper.recoverInterruptedReplace(folder: DocumentFile) {
-    if (folder.findFile("$ON_SAVE_BACKUP_FILE.zip")?.exists() == true) {
-        return
-    }
-    val leftover =
-        ON_SAVE_BACKUP_LEFTOVER_FILES.firstNotNullOfOrNull { name ->
-            folder.findFile("$name.zip")?.takeIf { it.exists() && it.length() > 0 }
-        } ?: return
-    log(TAG, msg = "Restoring interrupted auto backup '${leftover.name}'")
-    if (!leftover.renameTo("$ON_SAVE_BACKUP_FILE.zip")) {
-        val target = folder.createFileSafe(MIME_TYPE_ZIP, ON_SAVE_BACKUP_FILE, ".zip")
-        copyDocumentVerified(leftover.uri, target.uri)
-        leftover.delete()
+private fun ContextWrapper.checkBackupCopy(source: File, destination: Uri) {
+    if (sha256Hash(destination)?.contentEquals(source.sha256Hash()) != true) {
+        throw IOException("Backup document does not match staged archive")
     }
 }
 
-private fun ContextWrapper.preserveUnreadableBackup(
-    folder: DocumentFile,
-    backup: DocumentFile,
-    cause: Exception,
-) {
-    val newName =
-        "${ON_SAVE_BACKUP_FILE}_unreadable_${FILE_TIMESTAMP_FORMAT.format(System.currentTimeMillis())}"
-    log(
-        TAG,
-        msg = "Existing auto backup '${backup.name}' can not be read, keeping it as '$newName.zip'",
-        throwable = cause,
+private suspend fun ContextWrapper.commitLocalBackup(
+    target: File,
+    archive: File,
+    verify: (Uri) -> Unit,
+): Uri {
+    val context = currentCoroutineContext()
+    commitBackupFile(
+        target,
+        write = { output -> archive.inputStream().use { it.copyToLarge(output) } },
+        verify = { candidate ->
+            checkBackupCopy(archive, Uri.fromFile(candidate))
+            verify(Uri.fromFile(candidate))
+            context.ensureActive()
+        },
     )
-    if (!backup.renameTo("$newName.zip")) {
-        val copy = folder.createFileSafe(MIME_TYPE_ZIP, newName, ".zip")
-        copyDocumentVerified(backup.uri, copy.uri)
-        backup.delete()
-    }
+    runCatching { syncDirectory(requireNotNull(target.absoluteFile.parentFile)) }
+        .onFailure { Log.w(TAG, "Could not sync backup directory", it) }
+    return Uri.fromFile(target)
 }
 
-private fun ContextWrapper.replaceFileSafely(
-    folder: DocumentFile,
-    fileName: String,
-    tempFileName: String,
-    previousFileName: String,
-    source: File,
-) {
-    folder.findFile("$tempFileName.zip")?.delete()
-    val temp = folder.createFileSafe(MIME_TYPE_ZIP, tempFileName, ".zip")
+private fun ContextWrapper.verifyBackupArchive(uri: Uri, password: String) {
+    val work = File(cacheDir, "backup-verify-${UUID.randomUUID()}").apply { check(mkdir()) }
     try {
-        writeFileVerified(source, temp.uri)
-    } catch (e: Exception) {
-        runCatching { temp.delete() }
-        throw e
-    }
-    val old = folder.findFile("$fileName.zip")?.takeIf { it.exists() }
-    if (old == null) {
-        if (temp.renameTo("$fileName.zip")) {
-            return
-        }
-    } else {
-        folder.findFile("$previousFileName.zip")?.delete()
-        if (old.renameTo("$previousFileName.zip")) {
-            if (temp.renameTo("$fileName.zip")) {
-                old.delete()
-                return
-            }
-            if (!old.renameTo("$fileName.zip")) {
-                throw IOException(
-                    "Replacing '$fileName.zip' failed, the old and new ZIP are kept as '$previousFileName.zip' and '$tempFileName.zip'"
-                )
-            }
-            runCatching { temp.delete() }
-            throw IOException("Replacing '$fileName.zip' failed, the old ZIP was kept")
-        }
-        if (!old.delete()) {
-            runCatching { temp.delete() }
-            throw IOException("Could not delete old backup '${old.uri}'")
-        }
-    }
-    log(TAG, msg = "Renaming '${temp.uri}' failed, writing '$fileName.zip' directly")
-    val target = folder.createFileSafe(MIME_TYPE_ZIP, fileName, ".zip")
-    try {
-        writeFileVerified(source, target.uri)
-    } catch (e: Exception) {
-        runCatching { target.delete() }
-        throw e
-    }
-    temp.delete()
-}
-
-private fun ContextWrapper.writeFileVerified(source: File, target: Uri) {
-    val outputStream =
-        contentResolver.openOutputStream(target)
-            ?: throw IOException("Could not open output stream for '$target'")
-    outputStream.use { out ->
-        (out as? FileOutputStream)?.channel?.truncate(0)
-        FileInputStream(source).use { input -> input.copyToLarge(out) }
-        out.flush()
-    }
-    val targetSha256 = runCatching { sha256Hash(target) }.getOrNull()
-    if (targetSha256 == null || !targetSha256.contentEquals(source.sha256Hash())) {
-        throw IOException("Writing '$target' failed, its content does not match '${source.name}'")
-    }
-}
-
-private fun ContextWrapper.copyDocumentVerified(source: Uri, target: Uri) {
-    val tempFile = createTempFile("copy", ".zip", cacheDir)
-    try {
-        val inputStream =
-            contentResolver.openInputStream(source) ?: throw IOException("Can not open '$source'")
-        inputStream.use { input -> tempFile.outputStream().use { input.copyToLarge(it) } }
-        writeFileVerified(tempFile, target)
+        val payload = File(work, "payload.zip")
+        stageBackupZip(
+            requireNotNull(contentResolver.openInputStream(uri)),
+            payload,
+            password,
+        )
+        val zip = ZipFile(payload)
+        val manifest = checkNotNull(zip.verifyManifest(required = true))
+        zip.extractFile(DATABASE_NAME, work.path, DATABASE_NAME)
+        val database = File(work, DATABASE_NAME)
+        database.verifyBackupDatabase(manifest)
+        validateRestoreSchema(database)
     } finally {
-        tempFile.delete()
+        work.deleteRecursively()
     }
 }
 
-private fun zipDirectory(sourceDir: File, zip: File, password: String) {
-    val encrypted = isBackupPasswordSet(password)
-    val payload = if (encrypted) createTempFile("payload", ".zip", zip.parentFile!!) else zip
-    try {
-        val zipFile = ZipFile(payload)
-        val zipParameters =
-            ZipParameters().apply {
-                compressionLevel = CompressionLevel.NO_COMPRESSION
-                isIncludeRootFolder = false
-            }
-        zipFile.addFolder(sourceDir, zipParameters)
-        zipFile.verify(File(sourceDir, DATABASE_NAME))
-        if (encrypted) encryptBackupZip(payload, zip, password)
-    } finally {
-        if (encrypted) payload.delete()
-    }
-}
-
-private fun extractZipToDirectory(zip: File, outputDir: File, password: String) {
-    val encrypted = zip.inputStream().buffered().use { BackupCrypto.matchesMagic(it) }
-    val payload = if (encrypted) createTempFile("payload", ".zip", zip.parentFile!!) else zip
-    val chars = if (!encrypted && isBackupPasswordSet(password)) password.toCharArray() else null
-    try {
-        if (encrypted) stageBackupZip(zip.inputStream(), payload, password)
-        ZipFile(payload, chars).extractAll(outputDir.absolutePath)
-    } finally {
-        chars?.fill('\u0000')
-        if (encrypted) payload.delete()
-    }
-}
-
-private fun ContextWrapper.requireBackupFolder(path: String, msg: String): DocumentFile? {
+private fun ContextWrapper.requireBackupFolder(path: String): DocumentFile? {
     return try {
         val uri = path.toUri()
         val folder = getDocumentFolder(uri)
-        if (folder == null || !folder.exists()) {
-            log(TAG, msg = msg)
-            tryPostErrorNotification(BackupFolderNotExistsException(path))
+        if (folder == null || !folder.isDirectory) {
+            recordBackupFailure(
+                NotallyXPreferences.getInstance(this),
+                BackupFolderNotExistsException(path),
+            )
             return null
         }
         folder
     } catch (e: Exception) {
-        log(TAG, msg = msg, throwable = e)
-        tryPostErrorNotification(BackupFolderNotExistsException(path, e))
+        recordBackupFailure(
+            NotallyXPreferences.getInstance(this),
+            BackupFolderNotExistsException(path, e),
+        )
         return null
     }
 }
@@ -561,46 +356,21 @@ fun ContextWrapper.modifiedNoteBackupExists(backupPath: String): Boolean {
 
 typealias NotesAndAttachments = Pair<Int, Int>
 
-suspend fun ContextWrapper.exportRawDatabase(fileUri: Uri) {
-    val (_, databaseCopy) = copyDatabase()
-    val database =
-        SQLiteDatabase.openDatabase(databaseCopy.path, null, SQLiteDatabase.OPEN_READONLY)
-    database
-        .rawQuery(
-            "SELECT name FROM sqlite_master WHERE type='table' AND name=?",
-            arrayOf("BaseNote"),
-        )
-        .use { cursor ->
-            if (cursor.count < 1) {
-                throw IOException("Database does not contain 'BaseNote' table!")
-            }
-        }
-    val outputStream =
-        contentResolver.openOutputStream(fileUri)
-            ?: throw IOException("Failed to open output stream for $fileUri")
-    outputStream.use { outputStream ->
-        (outputStream as? FileOutputStream)?.channel?.truncate(0)
-        FileInputStream(databaseCopy).use { inputStream ->
-            inputStream.copyToLarge(outputStream)
-            outputStream.flush()
-        }
-    }
+// The emergency SQLite export has no ZIP manifest or attachments.
+suspend fun ContextWrapper.exportRawDatabase(folderUri: Uri) {
+    val folder = requireNotNull(getDocumentFolder(folderUri))
+    check(folder.isDirectory)
+    val (_, snapshot) = copyDatabase()
     try {
-        databaseCopy.delete()
-    } catch (e: Exception) {
-        log(
-            TAG,
-            msg = "Failed to delete raw db copy file: '${databaseCopy.absolutePath}'",
-            throwable = e,
+        snapshot.checkBackupDatabase()
+        snapshot.databaseVersionAndCount()
+        publishBackup(
+            folder,
+            "NotallyX_Raw_Database_${backupTimestamp()}_${UUID.randomUUID()}.sqlite",
+            snapshot,
         )
-    }
-    contentResolver.query(fileUri, null, null, null, null)?.use { cursor ->
-        val sizeIndex = cursor.getColumnIndex(OpenableColumns.SIZE)
-        if (cursor.moveToFirst()) {
-            if (cursor.getLong(sizeIndex) <= 0) {
-                throw IOException("Exported Raw Database file is empty!")
-            }
-        }
+    } finally {
+        snapshot.delete()
     }
 }
 
@@ -609,152 +379,111 @@ suspend fun ContextWrapper.exportAsZip(
     compress: Boolean = false,
     password: String = PASSWORD_EMPTY,
     backupProgress: MutableStateFlow<Progress?>? = null,
-    retryOnFail: Boolean = true,
-): NotesAndAttachments {
-    backupProgress?.value = BackupProgress(indeterminate = true)
-    val tempFile = createTempFile("export", "tmp", cacheDir)
-    var databaseTemp: File? = null
-    var encryptedTemp: File? = null
-    try {
-        val zipFile = ZipFile(tempFile)
-        val zipParameters =
-            ZipParameters().apply {
-                if (!compress) {
-                    compressionLevel = CompressionLevel.NO_COMPRESSION
-                }
-            }
-
-        val (databaseOriginal, databaseCopy) = copyDatabase()
-        databaseTemp = databaseCopy
-        zipFile.addFile(databaseCopy, zipParameters.copy(DATABASE_NAME))
-
-        val totalNotes = databaseOriginal.getBaseNoteDao().count()
-        val images = databaseOriginal.getBaseNoteDao().getAllImages().toFileAttachments()
-        val files = databaseOriginal.getBaseNoteDao().getAllFiles().toFileAttachments()
-        val audios = databaseOriginal.getBaseNoteDao().getAllAudios()
-        val totalAttachments = images.count() + files.count() + audios.size
-        backupProgress?.value =
-            BackupProgress(
-                0,
-                totalAttachments,
-                countSuffix = getQuantityString(R.plurals.attachments, totalAttachments),
-            )
-
-        val counter = AtomicInteger(0)
-        val missingAttachments = ArrayList<String>()
-        images.export(
-            zipFile,
-            zipParameters,
-            SUBFOLDER_IMAGES,
-            this,
-            backupProgress,
-            totalAttachments,
-            counter,
-            missingAttachments,
-        )
-        files.export(
-            zipFile,
-            zipParameters,
-            SUBFOLDER_FILES,
-            this,
-            backupProgress,
-            totalAttachments,
-            counter,
-            missingAttachments,
-        )
-        audios
-            .asSequence()
-            .flatMap { string -> Converters.jsonToAudios(string) }
-            .forEach { audio ->
-                try {
-                    if (
-                        !backupAttachmentFile(
-                            this,
-                            zipFile,
-                            zipParameters,
-                            SUBFOLDER_AUDIOS,
-                            audio.name,
-                        )
-                    ) {
-                        missingAttachments.add("Audio: ${audio.name}")
-                    }
-                } finally {
-                    backupProgress?.value =
-                        BackupProgress(
-                            counter.incrementAndGet(),
-                            totalAttachments,
-                            countSuffix =
-                                getQuantityString(R.plurals.attachments, totalAttachments),
-                        )
-                }
-            }
+): NotesAndAttachments = withContext(Dispatchers.IO) {
+    backupMutex.withLock {
+        val preferences = NotallyXPreferences.getInstance(this@exportAsZip)
         try {
-            zipFile.verify(databaseCopy)
-        } catch (e: ZipVerificationException) {
-            log(TAG, throwable = e)
-            if (retryOnFail) {
-                zipFile.file.delete()
-                log(TAG, stackTrace = "Retrying to export ZIP to $fileUri...")
-                return exportAsZip(fileUri, compress, password, backupProgress, false)
-            } else {
-                throw IOException(
-                    "exportAsZip failed because created '${zipFile.file}' is not a valid ZIP!"
-                )
-            }
-        }
-        val archive =
-            if (isBackupPasswordSet(password)) {
-                createTempFile("export-encrypted", ".tmp", cacheDir).also {
-                    encryptedTemp = it
-                    encryptBackupZip(zipFile.file, it, password)
+            val counts = withBackupArchive(compress, password, backupProgress) { archive, counts ->
+                val path = requireNotNull(fileUri.path)
+                if (fileUri.scheme == "file") {
+                    commitLocalBackup(File(path), archive) { verifyBackupArchive(it, password) }
+                } else {
+                    val folder = requireNotNull(getDocumentFolder(fileUri))
+                    check(folder.isDirectory) { "Select a folder to export a backup" }
+                    publishBackup(
+                        folder,
+                        "NotallyX Backup ${backupTimestamp()}_${UUID.randomUUID()}.zip",
+                        archive,
+                    ) { verifyBackupArchive(it, password) }
                 }
-            } else {
-                zipFile.file
+                counts
             }
-        requireNotNull(contentResolver.openOutputStream(fileUri, "wt")).use { outputStream ->
-            (outputStream as? FileOutputStream)?.channel?.truncate(0)
-            FileInputStream(archive).use { inputStream ->
-                inputStream.copyToLarge(outputStream)
-                outputStream.flush()
+            recordBackupSuccess(preferences)
+            counts
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            preferences.backupStatus.save(preferences.backupStatus.value.copy(verified = false))
+            throw e
+        }
+    }
+}
+
+internal suspend fun ContextWrapper.savePreRestoreSnapshot() = backupMutex.withLock {
+    val preferences = NotallyXPreferences.getInstance(this)
+    val directory = File(noBackupFilesDir, PRE_RESTORE_BACKUP_DIRECTORY)
+    check(directory.isDirectory || directory.mkdirs())
+    val password = preferences.backupPassword.value
+    withBackupArchive(password = password) { archive, _ ->
+        commitLocalBackup(
+            File(directory, "NotallyX_PreRestore_${backupTimestamp()}_${UUID.randomUUID()}.zip"),
+            archive,
+        ) { verifyBackupArchive(it, password) }
+    }
+}
+
+private suspend fun <T> ContextWrapper.withBackupArchive(
+    compress: Boolean = false,
+    password: String,
+    backupProgress: MutableStateFlow<Progress?>? = null,
+    publish: suspend (File, NotesAndAttachments) -> T,
+): T {
+    backupProgress?.value = BackupProgress(indeterminate = true)
+    val work = File(cacheDir, "backup-export-${UUID.randomUUID()}")
+    var databaseTemp: File? = null
+    try {
+        check(work.mkdir())
+        val (_, database) = copyDatabase()
+        databaseTemp = database
+        val (version, count) = database.databaseVersionAndCount()
+        val paths = scanBackupAttachments(database).sorted()
+        val payload = File(work, "payload.zip")
+        val zip = ZipFile(payload)
+        val parameters = ZipParameters().apply {
+            if (!compress) compressionLevel = CompressionLevel.NO_COMPRESSION
+        }
+        zip.addFile(database, parameters.copy(DATABASE_NAME))
+        paths.forEachIndexed { index, path ->
+            val folder = path.substringBefore('/')
+            val name = path.substringAfter('/')
+            check(name.isNotBlank() && name != "." && name != ".." && '/' !in name && '\\' !in name)
+            check(backupAttachmentFile(this, zip, parameters, folder, name)) {
+                "Missing backup attachment '$path'"
             }
+            backupProgress?.value = BackupProgress(
+                index + 1,
+                paths.size,
+                countSuffix = getQuantityString(R.plurals.attachments, paths.size),
+            )
         }
-        // Guard against null/IO issues when immediately reopening fileUri via SAF
-        val sourceSha256 = runCatching { archive.sha256Hash() }.getOrNull()
-        val targetSha256 = runCatching { sha256Hash(fileUri) }.getOrNull()
-        if (
-            sourceSha256 == null ||
-                targetSha256 == null ||
-                !targetSha256.contentEquals(sourceSha256)
-        ) {
-            log(TAG, stackTrace = "Exported zipFile '$fileUri' has wrong SHA-256 hash!")
-            if (retryOnFail) {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                    try {
-                        contentResolver.delete(fileUri, null)
-                    } catch (e: Exception) {
-                        log(TAG, msg = "Deleting $fileUri failed", throwable = e)
-                    }
-                }
-                zipFile.file.delete()
-                encryptedTemp?.delete()
-                log(TAG, stackTrace = "Retrying to export ZIP to $fileUri...")
-                return exportAsZip(fileUri, compress, password, backupProgress, false)
-            } else {
-                throw IOException(
-                    "exportAsZip failed because created '$fileUri' has wrong or unverifiable SHA-256 hash!"
-                )
+        val hashes = paths.mapNotNull { path ->
+            zip.getFileHeader(path)?.let { header ->
+                path to zip.getInputStream(header).use { it.backupDigest() }
             }
+        }.toMap()
+        val manifest = BackupManifest(
+            noteCount = count,
+            attachments = hashes,
+            databaseSha256 = database.inputStream().use { it.backupDigest() },
+            appVersion = BuildConfig.VERSION_NAME,
+            databaseVersion = version,
+            createdAt = System.currentTimeMillis(),
+        )
+        manifest.encode().inputStream().use {
+            zip.addStream(it, parameters.copy(BACKUP_MANIFEST))
         }
-        // Post skipped attachments notification if any were missing
-        if (missingAttachments.isNotEmpty()) {
-            postSkippedAttachmentsNotification(missingAttachments)
+        zip.comment = MANIFEST_COMMENT
+        val archive = if (isBackupPasswordSet(password)) {
+            File(work, "encrypted.zip").also { encryptBackupZip(payload, it, password) }
+        } else {
+            payload
         }
-        return Pair(totalNotes, totalAttachments)
+        currentCoroutineContext().ensureActive()
+        return publish(archive, Pair(count, hashes.size))
     } finally {
         databaseTemp?.delete()
-        encryptedTemp?.delete()
+        work.deleteRecursively()
         backupProgress?.value = BackupProgress(inProgress = false)
-        tempFile.delete()
     }
 }
 
@@ -789,6 +518,21 @@ suspend fun ContextWrapper.copyDatabase(
                     } finally {
                         passphrase.fill(0)
                     }
+                } else if (decrypt) {
+                    // SQLite takes a consistent read snapshot including committed WAL contents.
+                    check(copy.delete())
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                        SQLiteDatabase.openDatabase(source.path, null, SQLiteDatabase.OPEN_READONLY)
+                            .use { it.execSQL("VACUUM INTO ?", arrayOf(copy.path)) }
+                    } else {
+                        // The bundled SQLite supports VACUUM INTO on older Android versions.
+                        openCipherDatabase(source, byteArrayOf(), writable = true).use { connection ->
+                            connection.compileStatement("VACUUM INTO ?").use { statement ->
+                                statement.bindString(1, copy.path)
+                                statement.execute()
+                            }
+                        }
+                    }
                 } else {
                     source.copyToLarge(copy, overwrite = true)
                 }
@@ -799,43 +543,6 @@ suspend fun ContextWrapper.copyDatabase(
             }
         }
     }
-
-private fun List<String>.toFileAttachments(): Sequence<FileAttachment> {
-    return asSequence().flatMap { string -> Converters.jsonToFiles(string) }
-}
-
-private fun Sequence<FileAttachment>.export(
-    zipFile: ZipFile,
-    zipParameters: ZipParameters,
-    subfolder: String,
-    context: ContextWrapper,
-    backupProgress: MutableStateFlow<Progress?>?,
-    total: Int,
-    counter: AtomicInteger,
-    missingDisplayNames: MutableList<String>,
-) {
-    forEach { file ->
-        try {
-            if (!backupAttachmentFile(context, zipFile, zipParameters, subfolder, file.localName)) {
-                val typePrefix =
-                    when (subfolder) {
-                        SUBFOLDER_IMAGES -> "Image"
-                        SUBFOLDER_FILES -> "File"
-                        else -> subfolder
-                    }
-                val display = file.originalName.ifBlank { file.localName }
-                missingDisplayNames.add("$typePrefix: $display")
-            }
-        } finally {
-            backupProgress?.value =
-                BackupProgress(
-                    counter.incrementAndGet(),
-                    total,
-                    countSuffix = context.getQuantityString(R.plurals.attachments, total),
-                )
-        }
-    }
-}
 
 fun WorkInfo.PeriodicityInfo.isEqualTo(value: Long, unit: TimeUnit): Boolean {
     return repeatIntervalMillis == unit.toMillis(value)
@@ -898,59 +605,6 @@ private fun backupAttachmentFile(
         }
     }
     return true
-}
-
-private fun ContextWrapper.postSkippedAttachmentsNotification(missingAttachments: List<String>) {
-    getSystemService<NotificationManager>()?.let { manager ->
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            manager.createChannelIfNotExists(NOTIFICATION_CHANNEL_ID)
-        }
-        val maxToShow = 10
-        val lines = missingAttachments.take(maxToShow)
-        val more = missingAttachments.size - lines.size
-        val bigText = buildString {
-            append(getString(R.string.auto_backup_skipped_files, missingAttachments.size))
-            append(" (${getCurrentMediaRoot()})")
-            append('\n')
-            lines.forEachIndexed { idx, name ->
-                if (idx > 0) append('\n')
-                append("• ")
-                append(name)
-            }
-            if (more > 0) {
-                append('\n')
-                append("+")
-                append(more)
-                append(" …")
-            }
-        }
-
-        val cleanupIntent =
-            Intent(this, CleanupMissingAttachmentsReceiver::class.java).apply {
-                action = CleanupMissingAttachmentsReceiver.ACTION_CLEANUP_MISSING_ATTACHMENTS
-            }
-        val cleanupPendingIntent =
-            PendingIntent.getBroadcast(
-                this,
-                0,
-                cleanupIntent,
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-            )
-
-        val notification =
-            NotificationCompat.Builder(this, NOTIFICATION_CHANNEL_ID)
-                .setSmallIcon(R.drawable.export)
-                .setContentTitle(getString(R.string.backup))
-                .setContentText(
-                    getString(R.string.auto_backup_skipped_files, missingAttachments.size) +
-                        " (${getCurrentMediaRoot()})"
-                )
-                .setStyle(NotificationCompat.BigTextStyle().bigText(bigText))
-                .setPriority(NotificationCompat.PRIORITY_DEFAULT)
-                .addAction(R.drawable.delete, getString(R.string.clean_up), cleanupPendingIntent)
-                .build()
-        manager.notify(NOTIFICATION_ID + 1, notification)
-    }
 }
 
 private fun ZipParameters.copy(fileNameInZip: String? = this.fileNameInZip): ZipParameters {
@@ -1277,7 +931,8 @@ private fun ContextWrapper.tryPostErrorNotification(e: Throwable) {
         }
     }
     if (
-        checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) ==
+        Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) ==
             PackageManager.PERMISSION_GRANTED
     ) {
         try {
@@ -1326,42 +981,51 @@ fun Activity.exportNote(
 }
 
 fun ContextWrapper.backupDatabaseFiles(date: Date = Date()): File? {
-    val timestamp = FILE_TIMESTAMP_FORMAT.format(date)
+    val timestamp = synchronized(FILE_TIMESTAMP_FORMAT) { FILE_TIMESTAMP_FORMAT.format(date) }
     val crashesDir =
         try {
             getExternalCrashesDirectory()
         } catch (_: Exception) {
             File(filesDir, "crashes").apply { mkdirs() }
         }
-    val targetDir = File(crashesDir, timestamp).apply { mkdirs() }
-    log(TAG, "Backing up raw database files to '$targetDir'")
-    val externalCopySuccess =
-        copyFiles(
+    val targetDir = File(crashesDir, "${timestamp}_${UUID.randomUUID()}")
+    val staged = File(crashesDir, ".backup-${UUID.randomUUID()}.partial")
+    return try {
+        check(staged.mkdir())
+        copyCrashDatabaseFiles(
             NotallyDatabase.getExternalDatabaseFiles(this),
-            File(targetDir, "external").apply { mkdirs() },
+            File(staged, "external"),
         )
-    val internalCopySuccess =
-        copyFiles(
+        copyCrashDatabaseFiles(
             NotallyDatabase.getInternalDatabaseFiles(this),
-            File(targetDir, "internal").apply { mkdirs() },
+            File(staged, "internal"),
         )
-    keepOnlyNewest(crashesDir, 20)
-    return if (externalCopySuccess && internalCopySuccess) targetDir else null
+        check(staged.walkTopDown().any { it.isFile }) { "No database files to preserve" }
+        syncDirectory(staged)
+        check(staged.renameTo(targetDir)) { "Could not commit raw database snapshot" }
+        syncDirectory(crashesDir)
+        crashesDir.listFiles().orEmpty()
+            .filter { it.isDirectory && !it.name.startsWith('.') }
+            .sortedByDescending { it.name }
+            .drop(20)
+            .forEach { it.deleteRecursively() }
+        targetDir
+    } catch (e: Exception) {
+        log(TAG, "Could not preserve raw database files", throwable = e)
+        null
+    } finally {
+        staged.deleteRecursively()
+    }
 }
 
-private fun ContextWrapper.copyFiles(sourceFiles: List<File>, targetDir: File): Boolean {
-    var success = true
-    sourceFiles.forEach { sourceFile ->
-        if (sourceFile.exists()) {
-            try {
-                val destination = File(targetDir, sourceFile.name)
-                log(TAG, msg = "Copying file '${sourceFile.path}' to '${destination.path}'...")
-                sourceFile.copyTo(destination, overwrite = true)
-            } catch (e: Exception) {
-                log(TAG, msg = "Failed to copy file '${sourceFile.path}'", throwable = e)
-                success = false
-            }
+private fun copyCrashDatabaseFiles(sourceFiles: List<File>, targetDir: File) {
+    check(targetDir.mkdir())
+    sourceFiles.filter(File::isFile).forEach { source ->
+        val destination = File(targetDir, source.name)
+        source.copyAndSync(destination)
+        check(source.sha256Hash().contentEquals(destination.sha256Hash())) {
+            "Raw database file changed while copying"
         }
     }
-    return success
+    syncDirectory(targetDir)
 }

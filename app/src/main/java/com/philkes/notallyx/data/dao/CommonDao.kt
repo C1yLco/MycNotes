@@ -17,6 +17,7 @@ import com.philkes.notallyx.data.model.getNoteTypeFromUrl
 import com.philkes.notallyx.data.model.isNoteUrl
 import com.philkes.notallyx.data.model.toText
 import com.philkes.notallyx.utils.NoteSplitUtils
+import kotlinx.coroutines.CancellationException
 
 @Dao
 abstract class CommonDao(private val database: NotallyDatabase) {
@@ -95,6 +96,7 @@ abstract class CommonDao(private val database: NotallyDatabase) {
         labels: List<Label>,
         readCorrupted: Int,
         checkDuplicates: Boolean,
+        strict: Boolean = false,
     ): ImportResult {
         val baseNoteDao = database.getBaseNoteDao()
 
@@ -125,6 +127,7 @@ abstract class CommonDao(private val database: NotallyDatabase) {
                         Pair(newId, listOf(Pair(newId, original.spans)))
                     }
                 } catch (e: Exception) {
+                    if (strict || e is CancellationException) throw e
                     Log.e(
                         "Import",
                         "Failed to import note ${original.title} (id: ${original.id}), skipping it as corrupted",
@@ -158,6 +161,7 @@ abstract class CommonDao(private val database: NotallyDatabase) {
                 try {
                     baseNoteDao.updateSpans(noteId, updated)
                 } catch (e: Exception) {
+                    if (strict || e is CancellationException) throw e
                     Log.e("Import", "Failed to update spans for noteId: ${noteId})", e)
                 }
             }

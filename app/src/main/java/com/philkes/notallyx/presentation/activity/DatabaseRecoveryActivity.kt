@@ -21,8 +21,13 @@ import com.philkes.notallyx.utils.backup.BackupAuthenticationException
 import com.philkes.notallyx.utils.backup.BackupCryptoException
 import com.philkes.notallyx.utils.backup.UnsupportedBackupVersionException
 import com.philkes.notallyx.utils.backup.latestRecoveryBackup
+import com.philkes.notallyx.utils.backup.publishBackup
 import com.philkes.notallyx.utils.backup.restoreRecoveryBackup
+import com.philkes.notallyx.utils.getDocumentFolder
 import com.philkes.notallyx.utils.log
+import com.philkes.notallyx.utils.sha256Hash
+import java.io.File
+import java.util.UUID
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 import kotlinx.coroutines.CancellationException
@@ -32,8 +37,7 @@ import kotlinx.coroutines.withContext
 
 class DatabaseRecoveryActivity : AppCompatActivity() {
     private val export =
-        registerForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri
-            ->
+        registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
             if (uri == null) showOptions() else exportSnapshot(uri)
         }
 
@@ -85,7 +89,7 @@ class DatabaseRecoveryActivity : AppCompatActivity() {
                 .setPositiveButton(R.string.database_recovery_retry) { _, _ -> retry() }
                 .setNegativeButton(R.string.database_recovery_restore) { _, _ -> confirmRestore() }
                 .setNeutralButton(R.string.database_recovery_export) { _, _ ->
-                    export.launch("MycNotes-database-recovery.zip")
+                    export.launch(null)
                 }
                 .create()
         dialog.setOnCancelListener { finish() }
@@ -170,18 +174,32 @@ class DatabaseRecoveryActivity : AppCompatActivity() {
                             )
                             .preserve()
                 )
-            val stream = requireNotNull(contentResolver.openOutputStream(uri, "wt"))
-            ZipOutputStream(stream).use { zip ->
-                snapshot
-                    .walkTopDown()
-                    .filter { it.isFile }
-                    .forEach { file ->
-                        zip.putNextEntry(
-                            ZipEntry(file.relativeTo(snapshot).invariantSeparatorsPath)
-                        )
+            val folder = requireNotNull(getDocumentFolder(uri))
+            check(folder.isDirectory)
+            val archive = File.createTempFile("recovery-snapshot", ".zip", cacheDir)
+            try {
+                val sourceFiles = snapshot.walkTopDown().filter { it.isFile }.associateBy {
+                    it.relativeTo(snapshot).invariantSeparatorsPath
+                }
+                check(sourceFiles.isNotEmpty())
+                ZipOutputStream(archive.outputStream()).use { zip ->
+                    sourceFiles.forEach { (name, file) ->
+                        zip.putNextEntry(ZipEntry(name))
                         file.inputStream().use { it.copyTo(zip) }
                         zip.closeEntry()
                     }
+                }
+                java.util.zip.ZipFile(archive).use { zip ->
+                    check(zip.size() == sourceFiles.size)
+                    sourceFiles.forEach { (name, file) ->
+                        val entry = requireNotNull(zip.getEntry(name))
+                        val hash = zip.getInputStream(entry).sha256Hash()
+                        check(hash.contentEquals(file.sha256Hash()))
+                    }
+                }
+                publishBackup(folder, "MycNotes-database-recovery-${UUID.randomUUID()}.zip", archive)
+            } finally {
+                archive.delete()
             }
         }
         showToast(R.string.database_recovery_exported)

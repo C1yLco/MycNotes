@@ -8,6 +8,7 @@ import androidx.test.core.app.ApplicationProvider
 import com.philkes.notallyx.data.NotallyDatabase
 import com.philkes.notallyx.data.ShadowContextImplMedia
 import com.philkes.notallyx.data.model.BaseNote
+import com.philkes.notallyx.data.model.FileAttachment
 import com.philkes.notallyx.data.model.Folder
 import com.philkes.notallyx.data.model.Type
 import com.philkes.notallyx.presentation.viewmodel.preference.NotallyXPreferences
@@ -33,10 +34,12 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.SQLiteMode
 import org.robolectric.shadows.ShadowEnvironment
 
 @RunWith(RobolectricTestRunner::class)
 @Config(manifest = Config.NONE, sdk = [35], shadows = [ShadowContextImplMedia::class])
+@SQLiteMode(SQLiteMode.Mode.NATIVE)
 class NotallyXPreferencesBackupsTest {
 
     private lateinit var application: Application
@@ -201,6 +204,32 @@ class NotallyXPreferencesBackupsTest {
             delay(20)
             application.createBackup()
             assertThat(periodicBackupZips()).hasSize(2).contains(firstBackup)
+        }
+    }
+
+    @Test
+    fun unverifiablePeriodicBackupKeepsLastVerifiedFileAndStatusTime() {
+        runBlocking {
+            val noteDao = createFileDatabase().getBaseNoteDao()
+            preferences.periodicBackups.save(PeriodicBackup(periodInDays = 1, maxBackups = 1))
+            noteDao.insert(createSampleNote(title = "First", body = "Body"))
+            application.createBackup()
+
+            val previous = periodicBackupZips().single()
+            val previousBytes = previous.readBytes()
+            val verifiedAt = preferences.backupStatus.value.lastSuccessAt
+            assertThat(verifiedAt).isPositive()
+            assertThat(preferences.backupStatus.value.verified).isTrue()
+
+            val missing = FileAttachment("missing.bin", "missing.bin", "application/octet-stream")
+            val note = createSampleNote(title = "Unavailable attachment", body = "Body")
+            noteDao.insert(note.copy(files = listOf(missing)))
+            application.createBackup()
+
+            assertThat(periodicBackupZips()).containsExactly(previous)
+            assertThat(previous.readBytes()).isEqualTo(previousBytes)
+            assertThat(preferences.backupStatus.value.lastSuccessAt).isEqualTo(verifiedAt)
+            assertThat(preferences.backupStatus.value.verified).isFalse()
         }
     }
 
