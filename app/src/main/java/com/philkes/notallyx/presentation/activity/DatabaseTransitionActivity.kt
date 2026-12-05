@@ -6,6 +6,7 @@ import android.content.Intent
 import android.os.Bundle
 import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.lifecycleScope
+import com.philkes.notallyx.NotallyXApplication
 import com.philkes.notallyx.R
 import com.philkes.notallyx.data.NotallyDatabase
 import com.philkes.notallyx.data.NotallyDatabase.Companion.DATABASE_NAME
@@ -84,6 +85,7 @@ class DatabaseTransitionActivity : AppCompatActivity() {
             }
         binding.TransitionText.setText(messageResId)
 
+        val notallyXApplication = application as NotallyXApplication
         lifecycleScope.launch {
             try {
                 when (action) {
