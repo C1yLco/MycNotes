@@ -177,7 +177,7 @@ suspend fun ContextWrapper.importZip(
                         { "InputStream for zipFileUri '$zipFileUri' is null" },
                     )
                 val tempZipFile = File(databaseFolder, "TEMP.zip")
-                stream.copyToFile(tempZipFile)
+                stageBackupZip(stream, tempZipFile, zipPassword)
                 val zipFile = ZipFile(tempZipFile)
                 if (zipFile.isEncrypted) {
                     zipFile.setPassword(zipPassword.toCharArray())
@@ -283,6 +283,12 @@ suspend fun ContextWrapper.importZip(
                 import(baseNotes, originalIds, labels, corruptedNotes, checkDuplicates)
             }
         showToast(toMessage(result))
+    } catch (e: BackupCryptoException) {
+        log(TAG, throwable = e)
+        showToast(
+            if (e is UnsupportedBackupVersionException) R.string.backup_version_unsupported
+            else R.string.backup_authentication_failed
+        )
     } catch (e: ZipException) {
         if (e.type == ZipException.Type.WRONG_PASSWORD) {
             log(TAG, throwable = e)

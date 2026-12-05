@@ -12,6 +12,7 @@ import android.os.Build
 import android.os.Bundle
 import android.provider.DocumentsContract
 import android.provider.Settings
+import android.text.InputType
 import android.text.method.PasswordTransformationMethod
 import android.util.Log
 import android.view.LayoutInflater
@@ -265,13 +266,16 @@ class SettingsFragment : Fragment() {
                 model.importXmlBackup(uri)
             }
 
-            MIME_TYPE_ZIP -> {
+            MIME_TYPE_ZIP, "application/x-zip-compressed", "application/octet-stream", null -> {
                 val layout = DialogImportBinding.inflate(layoutInflater, null, false)
                 val password = model.preferences.backupPassword.value
                 layout.InputText.apply {
                     if (password != PASSWORD_EMPTY) {
                         setText(password)
                     }
+                    setRawInputType(
+                        InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+                    )
                     transformationMethod = PasswordTransformationMethod.getInstance()
                 }
                 layout.InputTextLayout.endIconMode = END_ICON_PASSWORD_TOGGLE
@@ -536,7 +540,15 @@ class SettingsFragment : Fragment() {
                     Intent(Intent.ACTION_OPEN_DOCUMENT)
                         .apply {
                             type = "*/*"
-                            putExtra(Intent.EXTRA_MIME_TYPES, arrayOf(MIME_TYPE_ZIP, "text/xml"))
+                            putExtra(
+                                Intent.EXTRA_MIME_TYPES,
+                                arrayOf(
+                                    MIME_TYPE_ZIP,
+                                    "application/x-zip-compressed",
+                                    "application/octet-stream",
+                                    "text/xml",
+                                ),
+                            )
                             addCategory(Intent.CATEGORY_OPENABLE)
                         }
                         .wrapWithChooser(requireContext())

@@ -103,7 +103,6 @@ import net.lingala.zip4j.ZipFile
 import net.lingala.zip4j.exception.ZipException
 import net.lingala.zip4j.model.ZipParameters
 import net.lingala.zip4j.model.enums.CompressionLevel
-import net.lingala.zip4j.model.enums.EncryptionMethod
 
 private const val TAG = "ExportExtensions"
 private const val NOTIFICATION_CHANNEL_ID = "AutoBackups"
@@ -254,7 +253,8 @@ suspend fun ContextWrapper.autoBackupOnSave(
                             listOf(previousPassword, password).distinct(),
                         )
                         true
-                    } catch (e: ZipException) {
+                    } catch (e: IOException) {
+                        if (e !is ZipException && e !is BackupCryptoException) throw e
                         preserveUnreadableBackup(folder, existingBackup, e)
                         previousDir.deleteRecursively()
                         previousDir.mkdirs()
@@ -358,7 +358,8 @@ private fun ContextWrapper.extractBackupWithAnyPassword(
             try {
                 extractZipToDirectory(tempZipFile, outputDir, candidate)
                 return
-            } catch (e: ZipException) {
+            } catch (e: IOException) {
+                if (e !is ZipException && e !is BackupAuthenticationException) throw e
                 lastException = e
                 outputDir.deleteRecursively()
                 outputDir.mkdirs()
@@ -484,24 +485,34 @@ private fun ContextWrapper.copyDocumentVerified(source: Uri, target: Uri) {
 }
 
 private fun zipDirectory(sourceDir: File, zip: File, password: String) {
-    val isEncrypted = isBackupPasswordSet(password)
-    val zipFile = ZipFile(zip, if (isEncrypted) password.toCharArray() else null)
-    val zipParameters =
-        ZipParameters().apply {
-            isEncryptFiles = isEncrypted
-            compressionLevel = CompressionLevel.NO_COMPRESSION
-            if (isEncryptFiles) {
-                encryptionMethod = EncryptionMethod.AES
+    val encrypted = isBackupPasswordSet(password)
+    val payload = if (encrypted) createTempFile("payload", ".zip", zip.parentFile!!) else zip
+    try {
+        val zipFile = ZipFile(payload)
+        val zipParameters =
+            ZipParameters().apply {
+                compressionLevel = CompressionLevel.NO_COMPRESSION
+                isIncludeRootFolder = false
             }
-            isIncludeRootFolder = false
-        }
-    zipFile.addFolder(sourceDir, zipParameters)
-    zipFile.verify(File(sourceDir, DATABASE_NAME))
+        zipFile.addFolder(sourceDir, zipParameters)
+        zipFile.verify(File(sourceDir, DATABASE_NAME))
+        if (encrypted) encryptBackupZip(payload, zip, password)
+    } finally {
+        if (encrypted) payload.delete()
+    }
 }
 
 private fun extractZipToDirectory(zip: File, outputDir: File, password: String) {
-    val zipFile = ZipFile(zip, if (isBackupPasswordSet(password)) password.toCharArray() else null)
-    zipFile.extractAll(outputDir.absolutePath)
+    val encrypted = zip.inputStream().buffered().use { BackupCrypto.matchesMagic(it) }
+    val payload = if (encrypted) createTempFile("payload", ".zip", zip.parentFile!!) else zip
+    val chars = if (!encrypted && isBackupPasswordSet(password)) password.toCharArray() else null
+    try {
+        if (encrypted) stageBackupZip(zip.inputStream(), payload, password)
+        ZipFile(payload, chars).extractAll(outputDir.absolutePath)
+    } finally {
+        chars?.fill('\u0000')
+        if (encrypted) payload.delete()
+    }
 }
 
 private fun ContextWrapper.requireBackupFolder(path: String, msg: String): DocumentFile? {
@@ -603,17 +614,13 @@ suspend fun ContextWrapper.exportAsZip(
     backupProgress?.value = BackupProgress(indeterminate = true)
     val tempFile = createTempFile("export", "tmp", cacheDir)
     var databaseTemp: File? = null
+    var encryptedTemp: File? = null
     try {
-        val isEncrypted = isBackupPasswordSet(password)
-        val zipFile = ZipFile(tempFile, if (isEncrypted) password.toCharArray() else null)
+        val zipFile = ZipFile(tempFile)
         val zipParameters =
             ZipParameters().apply {
-                isEncryptFiles = isEncrypted
                 if (!compress) {
                     compressionLevel = CompressionLevel.NO_COMPRESSION
-                }
-                if (isEncryptFiles) {
-                    encryptionMethod = EncryptionMethod.AES
                 }
             }
 
@@ -695,15 +702,24 @@ suspend fun ContextWrapper.exportAsZip(
                 )
             }
         }
-        contentResolver.openOutputStream(fileUri)?.use { outputStream ->
+        val archive =
+            if (isBackupPasswordSet(password)) {
+                createTempFile("export-encrypted", ".tmp", cacheDir).also {
+                    encryptedTemp = it
+                    encryptBackupZip(zipFile.file, it, password)
+                }
+            } else {
+                zipFile.file
+            }
+        requireNotNull(contentResolver.openOutputStream(fileUri, "wt")).use { outputStream ->
             (outputStream as? FileOutputStream)?.channel?.truncate(0)
-            FileInputStream(zipFile.file).use { inputStream ->
+            FileInputStream(archive).use { inputStream ->
                 inputStream.copyToLarge(outputStream)
                 outputStream.flush()
             }
         }
         // Guard against null/IO issues when immediately reopening fileUri via SAF
-        val sourceSha256 = runCatching { zipFile.file.sha256Hash() }.getOrNull()
+        val sourceSha256 = runCatching { archive.sha256Hash() }.getOrNull()
         val targetSha256 = runCatching { sha256Hash(fileUri) }.getOrNull()
         if (
             sourceSha256 == null ||
@@ -720,6 +736,7 @@ suspend fun ContextWrapper.exportAsZip(
                     }
                 }
                 zipFile.file.delete()
+                encryptedTemp?.delete()
                 log(TAG, stackTrace = "Retrying to export ZIP to $fileUri...")
                 return exportAsZip(fileUri, compress, password, backupProgress, false)
             } else {
@@ -735,6 +752,7 @@ suspend fun ContextWrapper.exportAsZip(
         return Pair(totalNotes, totalAttachments)
     } finally {
         databaseTemp?.delete()
+        encryptedTemp?.delete()
         backupProgress?.value = BackupProgress(inProgress = false)
         tempFile.delete()
     }

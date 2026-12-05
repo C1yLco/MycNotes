@@ -37,6 +37,7 @@ import com.philkes.notallyx.data.ShadowContextImplMedia
 import com.philkes.notallyx.data.imports.google.GoogleKeepImporterTest.Companion.createBaseNote
 import com.philkes.notallyx.data.model.Label
 import com.philkes.notallyx.data.model.Reminder
+import com.philkes.notallyx.databinding.DialogDatabaseRecoveryPasswordBinding
 import com.philkes.notallyx.presentation.activity.main.MainActivity.Companion.EXTRA_FRAGMENT_TO_OPEN
 import com.philkes.notallyx.presentation.activity.note.EditActivity.Companion.EXTRA_SELECTED_BASE_NOTE
 import com.philkes.notallyx.presentation.activity.note.EditNoteActivity
@@ -183,6 +184,34 @@ class ScreenshotTests {
                 onView(isRoot())
                     .inRoot(isDialog())
                     .captureRoboImage("${ScreenshotTests::class.java.simpleName}/design/alert.png")
+            } finally {
+                scenario.onActivity { dialog.dismiss() }
+            }
+        }
+    }
+
+    @Test
+    fun backupRecoveryPasswordDialog() {
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            lateinit var dialog: AlertDialog
+            scenario.onActivity { activity ->
+                val binding = DialogDatabaseRecoveryPasswordBinding.inflate(activity.layoutInflater)
+                dialog =
+                    MaterialAlertDialogBuilder(activity)
+                        .setTitle(R.string.backup_password)
+                        .setMessage(R.string.backup_authentication_failed)
+                        .setView(binding.root)
+                        .setPositiveButton(android.R.string.ok, null)
+                        .setNegativeButton(R.string.cancel, null)
+                        .show()
+            }
+
+            try {
+                onView(isRoot())
+                    .inRoot(isDialog())
+                    .captureRoboImage(
+                        "${ScreenshotTests::class.java.simpleName}/design/backup_password.png"
+                    )
             } finally {
                 scenario.onActivity { dialog.dismiss() }
             }

@@ -37,8 +37,20 @@ For added security, you can password-encrypt your backup files:
 
 1. Go to Settings > **Security**.
 2. Tap **Backup password** and set an encryption password.
-3. Future exported backups will be encrypted with AES using your password.
-4. When restoring from an encrypted backup file, you will be prompted to enter this password.
+3. New manual and automatic backups use AES-256-GCM authenticated encryption with a key derived from your password using Argon2id.
+4. Enter the password that was active when the backup was created. Changing the password leaves existing backups protected by their original passwords.
+
+The app retains the `.zip` filename extension for backup discovery. Open encrypted backups from **Import backup** in MycNotes. Backups created without a password are standard ZIP files. MycNotes can also restore older ZIP backups, including ZipCrypto and AES-encrypted ZIPs.
+
+### Encrypted backup format (version 1)
+
+The 49-byte header contains the ASCII magic `MYCNBACK`, a one-byte version, three big-endian 32-bit Argon2id parameters (memory in KiB, iterations, parallelism), a random 16-byte salt, and a random 12-byte base nonce. Argon2id v1.3 derives a 32-byte AES key from the UTF-8 password. New files use 64 MiB, three iterations, and one lane. The reader bounds header-supplied parameters before allocating memory.
+
+The payload is a ZIP stream in records of up to 1 MiB. Each record contains a big-endian 32-bit plaintext length, ciphertext of that length, and a 16-byte GCM tag. A mandatory zero-length authenticated record ends the stream. The per-record nonce XORs the big-endian 64-bit record index, starting at zero, into the last eight bytes of the base nonce. Associated data is the complete header, the 64-bit big-endian record index, a one-byte final flag (0 or 1), and the 32-bit big-endian plaintext length. Version 1 allows up to 1,048,576 data records.
+
+MycNotes checks every record, the terminal record, and end-of-file before importing any notes or attachments. It stages the ZIP in private app storage, so large backups require temporary disk space while encryption and authentication use bounded memory.
+
+MycNotes uses Bouncy Castle's maintained [Argon2BytesGenerator](https://downloads.bouncycastle.org/java/docs/bcprov-jdk18on-javadoc/org/bouncycastle/crypto/generators/Argon2BytesGenerator.html) directly in Java. This avoids native binaries and Android provider registration. The library's [MIT-style license](https://downloads.bouncycastle.org/java/docs/bcprov-jdk18on-javadoc/org/bouncycastle/LICENSE.html) is compatible with GPL-3.0.
 
 ## Restoring from Backup
 
