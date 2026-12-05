@@ -128,6 +128,11 @@ class SettingsFragment : Fragment() {
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
+        setupRemoteBackup(FragmentSettingsBinding.bind(view), model.preferences) { config, backup ->
+            promptBackupPassword { password, checkDuplicates ->
+                model.importRemoteBackup(config, backup, password, checkDuplicates)
+            }
+        }
         setupActivityResultLaunchers()
         val showImportBackupsFolder =
             getExtraBooleanFromBundleOrIntent(
@@ -266,35 +271,42 @@ class SettingsFragment : Fragment() {
             }
 
             MIME_TYPE_ZIP, "application/x-zip-compressed", "application/octet-stream", null -> {
-                val layout = DialogImportBinding.inflate(layoutInflater, null, false)
-                val password = model.preferences.backupPassword.value
-                layout.InputText.apply {
-                    if (password != PASSWORD_EMPTY) {
-                        setText(password)
-                    }
-                    setRawInputType(
-                        InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
-                    )
-                    transformationMethod = PasswordTransformationMethod.getInstance()
+                promptBackupPassword { password, checkDuplicates ->
+                    model.importZipBackup(uri, password, checkDuplicates)
                 }
-                layout.InputTextLayout.endIconMode = END_ICON_PASSWORD_TOGGLE
-                layout.Message.apply {
-                    setText(R.string.import_backup_password_hint)
-                    visibility = View.VISIBLE
-                }
-                MaterialAlertDialogBuilder(requireContext())
-                    .setTitle(R.string.backup_password)
-                    .setView(layout.root)
-                    .setPositiveButton(R.string.import_backup) { dialog, _ ->
-                        dialog.cancel()
-                        val usedPassword = layout.InputText.text.toString()
-                        val checkDuplicates = layout.CheckDuplicates.isChecked
-                        model.importZipBackup(uri, usedPassword, checkDuplicates)
-                    }
-                    .setCancelButton()
-                    .show()
             }
         }
+    }
+
+    private fun promptBackupPassword(onImport: (String, Boolean) -> Unit) {
+        val layout = DialogImportBinding.inflate(layoutInflater, null, false)
+        val password = model.preferences.backupPassword.value
+        layout.InputText.apply {
+            isSaveEnabled = false
+            if (password != PASSWORD_EMPTY) {
+                setText(password)
+            }
+            setRawInputType(
+                InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+            )
+            transformationMethod = PasswordTransformationMethod.getInstance()
+        }
+        layout.InputTextLayout.endIconMode = END_ICON_PASSWORD_TOGGLE
+        layout.Message.apply {
+            setText(R.string.import_backup_password_hint)
+            visibility = View.VISIBLE
+        }
+        MaterialAlertDialogBuilder(requireContext())
+            .setTitle(R.string.backup_password)
+            .setView(layout.root)
+            .setPositiveButton(R.string.import_backup) { dialog, _ ->
+                dialog.cancel()
+                val usedPassword = layout.InputText.text.toString()
+                val checkDuplicates = layout.CheckDuplicates.isChecked
+                onImport(usedPassword, checkDuplicates)
+            }
+            .setCancelButton()
+            .show()
     }
 
     private fun NotallyXPreferences.setupAppearance(binding: FragmentSettingsBinding) {

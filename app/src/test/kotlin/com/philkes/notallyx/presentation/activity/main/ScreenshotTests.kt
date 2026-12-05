@@ -43,7 +43,9 @@ import com.philkes.notallyx.data.model.ListItem
 import com.philkes.notallyx.data.model.Reminder
 import com.philkes.notallyx.data.model.Type
 import com.philkes.notallyx.databinding.DialogDatabaseRecoveryPasswordBinding
+import com.philkes.notallyx.databinding.DialogRemoteBackupBinding
 import com.philkes.notallyx.presentation.activity.main.MainActivity.Companion.EXTRA_FRAGMENT_TO_OPEN
+import com.philkes.notallyx.presentation.activity.main.fragment.settings.createRemoteBackupDialog
 import com.philkes.notallyx.presentation.activity.note.EditActivity.Companion.EXTRA_SELECTED_BASE_NOTE
 import com.philkes.notallyx.presentation.activity.note.EditListActivity
 import com.philkes.notallyx.presentation.activity.note.EditNoteActivity
@@ -267,12 +269,41 @@ class ScreenshotTests {
     }
 
     @Test
+    fun remoteBackupConfigurationUsesGroupedSettingsStyle() {
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            lateinit var dialog: AlertDialog
+            scenario.onActivity { activity ->
+                val fields = DialogRemoteBackupBinding.inflate(activity.layoutInflater)
+                fields.Protocol.check(R.id.S3)
+                fields.Region.setText("us-east-1")
+                fields.Keep.setText("7")
+                fields.PathStyle.isChecked = true
+                dialog = createRemoteBackupDialog(activity, fields).apply { show() }
+            }
+            try {
+                for (action in listOf(R.string.remote_test, R.string.save, R.string.cancel)) {
+                    onView(withText(action)).inRoot(isDialog()).check(matches(isDisplayed()))
+                }
+                onView(isRoot())
+                    .inRoot(isDialog())
+                    .captureRoboImage(
+                        "${ScreenshotTests::class.java.simpleName}/design/remote_backup.png"
+                    )
+            } finally {
+                scenario.onActivity { dialog.dismiss() }
+            }
+        }
+    }
+
+    @Test
     fun settings() = runTest {
         val intent =
             Intent(context, MainActivity::class.java).apply {
                 putExtra(EXTRA_FRAGMENT_TO_OPEN, R.id.Settings)
             }
         ActivityScenario.launch<MainActivity>(intent).use { scenario ->
+            onView(withId(R.id.RemoteDestination))
+                .check(matches(hasDescendant(withText(R.string.remote_destination))))
             onView(withId(R.id.AttachmentEncryption))
                 .check(matches(hasDescendant(withText(R.string.attachment_encryption))))
             onView(withId(R.id.BackupVerificationStatus))

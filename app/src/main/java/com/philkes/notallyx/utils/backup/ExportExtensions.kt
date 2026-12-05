@@ -191,7 +191,7 @@ suspend fun ContextWrapper.autoBackupOnSave(
 private fun backupTimestamp(): String =
     synchronized(FILE_TIMESTAMP_FORMAT) { FILE_TIMESTAMP_FORMAT.format(Date()) }
 
-private fun isBackupPasswordSet(password: String?): Boolean =
+internal fun isBackupPasswordSet(password: String?): Boolean =
     !password.isNullOrBlank() && password != PASSWORD_EMPTY
 
 private fun recordBackupSuccess(preferences: NotallyXPreferences) {
@@ -286,7 +286,11 @@ private suspend fun ContextWrapper.commitLocalBackup(
     return Uri.fromFile(target)
 }
 
-private fun ContextWrapper.verifyBackupArchive(uri: Uri, password: String) {
+private fun ContextWrapper.verifyBackupArchive(
+    uri: Uri,
+    password: String,
+    requireEncrypted: Boolean = false,
+) {
     val work = File(cacheDir, "backup-verify-${UUID.randomUUID()}").apply { check(mkdir()) }
     try {
         val payload = File(work, "payload.zip")
@@ -294,6 +298,7 @@ private fun ContextWrapper.verifyBackupArchive(uri: Uri, password: String) {
             requireNotNull(contentResolver.openInputStream(uri)),
             payload,
             password,
+            requireEncrypted,
         )
         val zip = ZipFile(payload)
         val manifest = checkNotNull(zip.verifyManifest(required = true))
@@ -405,6 +410,22 @@ suspend fun ContextWrapper.exportAsZip(
         } catch (e: Exception) {
             preferences.backupStatus.save(preferences.backupStatus.value.copy(verified = false))
             throw e
+        }
+    }
+}
+
+internal suspend fun ContextWrapper.createVerifiedRemoteArchive(
+    target: File,
+    password: String,
+): Boolean = withContext(Dispatchers.IO) {
+    require(isBackupPasswordSet(password))
+    backupMutex.withLock {
+        withBackupArchive(compress = true, password = password) { archive, counts ->
+            if (counts.first == 0) return@withBackupArchive false
+            commitLocalBackup(target, archive) {
+                verifyBackupArchive(it, password, requireEncrypted = true)
+            }
+            true
         }
     }
 }

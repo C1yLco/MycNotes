@@ -188,6 +188,7 @@ suspend fun ContextWrapper.importZip(
     zipPassword: String,
     checkDuplicates: Boolean,
     progress: MutableStateFlow<Progress?>? = null,
+    requireEncrypted: Boolean = false,
 ) {
     progress?.value = ImportProgress(indeterminate = true)
     val databaseFolder = File(cacheDir, "backup-import-${UUID.randomUUID()}")
@@ -202,12 +203,12 @@ suspend fun ContextWrapper.importZip(
                             { "InputStream for zipFileUri '$zipFileUri' is null" },
                         )
                     val tempZipFile = File(databaseFolder, "TEMP.zip")
-                    stageBackupZip(stream, tempZipFile, zipPassword)
+                    stageBackupZip(stream, tempZipFile, zipPassword, requireEncrypted)
                     val zipFile = ZipFile(tempZipFile)
                     if (zipFile.isEncrypted) {
                         zipFile.setPassword(zipPassword.toCharArray())
                     }
-                    val manifest = zipFile.verifyManifest()
+                    val manifest = zipFile.verifyManifest(required = requireEncrypted)
                     zipFile.extractFile(
                         NotallyDatabase.DATABASE_NAME,
                         databaseFolder.path,

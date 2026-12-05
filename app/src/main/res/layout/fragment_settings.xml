@@ -239,6 +239,35 @@
             style="@style/PreferenceHeader"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:text="@string/remote_backup" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:background="@drawable/design_group"
+            android:clipToOutline="true"
+            android:divider="@drawable/design_hairline"
+            android:showDividers="middle">
+
+            <include
+                android:id="@+id/RemoteDestination"
+                layout="@layout/preference" />
+
+            <include
+                android:id="@+id/RemoteBackupNow"
+                layout="@layout/preference" />
+
+            <include
+                android:id="@+id/RemoteRestore"
+                layout="@layout/preference" />
+
+        </LinearLayout>
+
+        <TextView
+            style="@style/PreferenceHeader"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
             android:text="@string/security" />
 
         <LinearLayout

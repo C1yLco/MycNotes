@@ -14,6 +14,7 @@ import com.philkes.notallyx.data.dao.BaseNoteDao
 import com.philkes.notallyx.data.dao.CommonDao
 import com.philkes.notallyx.data.dao.LabelDao
 import com.philkes.notallyx.data.imports.ImportException
+import com.philkes.notallyx.data.imports.ImportProgress
 import com.philkes.notallyx.data.imports.ImportSource
 import com.philkes.notallyx.data.imports.NotesImporter
 import com.philkes.notallyx.data.model.BaseNote
@@ -35,13 +36,19 @@ import com.philkes.notallyx.utils.backup.exportAsZip
 import com.philkes.notallyx.utils.backup.importRawDatabase
 import com.philkes.notallyx.utils.backup.importZip
 import com.philkes.notallyx.utils.backup.readAsBackup
+import com.philkes.notallyx.utils.backup.remote.RemoteBackup
+import com.philkes.notallyx.utils.backup.remote.RemoteBackupConfig
+import com.philkes.notallyx.utils.backup.remote.RemoteBackupDestination
 import com.philkes.notallyx.utils.cancelPinAndReminders
 import com.philkes.notallyx.utils.deleteAttachments
 import com.philkes.notallyx.utils.log
 import com.philkes.notallyx.utils.toMessage
+import java.io.File
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -191,6 +198,39 @@ class SettingsViewModel(
 
         viewModelScope.launch(exceptionHandler) {
             app.importZip(uri, password, checkDuplicates, importProgress)
+        }
+    }
+
+    internal fun importRemoteBackup(
+        config: RemoteBackupConfig,
+        backup: RemoteBackup,
+        password: String,
+        checkDuplicates: Boolean,
+    ) {
+        viewModelScope.launch {
+            var file: File? = null
+            importProgress.value = ImportProgress(indeterminate = true)
+            try {
+                withContext(Dispatchers.IO) {
+                    val download = File.createTempFile("remote-restore-", ".zip", app.cacheDir)
+                    file = download
+                    RemoteBackupDestination(config).download(backup, download)
+                    app.importZip(
+                        Uri.fromFile(download),
+                        password,
+                        checkDuplicates,
+                        importProgress,
+                        requireEncrypted = true,
+                    )
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                app.showToast(R.string.remote_restore_failed)
+            } finally {
+                withContext(NonCancellable + Dispatchers.IO) { file?.delete() }
+                importProgress.value = ImportProgress(inProgress = false)
+            }
         }
     }
 
