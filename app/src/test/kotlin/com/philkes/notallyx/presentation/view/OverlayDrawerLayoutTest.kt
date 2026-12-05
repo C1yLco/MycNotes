@@ -7,6 +7,7 @@ import android.os.SystemClock
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
+import android.view.ViewGroup
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.widget.FrameLayout
 import androidx.test.core.app.ApplicationProvider
@@ -29,14 +30,14 @@ class OverlayDrawerLayoutTest {
     private lateinit var drawer: OverlayDrawerLayout
     private lateinit var panel: View
     private lateinit var scrim: View
-    private lateinit var content: View
+    private lateinit var content: FrameLayout
     private var downTime = 0L
 
     @Before
     fun setUp() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         drawer = OverlayDrawerLayout(context)
-        content = View(context)
+        content = FrameLayout(context)
         scrim = View(context)
         panel = View(context)
         drawer.addView(content, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
@@ -61,11 +62,13 @@ class OverlayDrawerLayoutTest {
         settle()
         assertTrue(drawer.isOpen())
         assertEquals(0f, panel.translationX, 0.01f)
+        assertEquals(ViewGroup.FOCUS_BLOCK_DESCENDANTS, content.descendantFocusability)
 
         send(MotionEvent.ACTION_DOWN, 370f, 300f)
         send(MotionEvent.ACTION_UP, 370f, 300f, 40)
         settle()
         assertFalse(drawer.isOpen())
+        assertEquals(ViewGroup.FOCUS_BEFORE_DESCENDANTS, content.descendantFocusability)
     }
 
     @Test

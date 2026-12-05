@@ -7,6 +7,7 @@ import android.util.AttributeSet
 import android.view.MotionEvent
 import android.view.VelocityTracker
 import android.view.ViewConfiguration
+import android.view.ViewGroup
 import android.view.animation.DecelerateInterpolator
 import android.widget.FrameLayout
 import androidx.core.content.ContextCompat
@@ -113,8 +114,10 @@ class OverlayDrawerLayout(context: Context, attrs: AttributeSet? = null) :
         content.importantForAccessibility =
             if (visible) IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
             else IMPORTANT_FOR_ACCESSIBILITY_AUTO
-        content.descendantFocusability =
-            if (visible) FOCUS_BLOCK_DESCENDANTS else FOCUS_BEFORE_DESCENDANTS
+        (content as? ViewGroup)?.let {
+            it.descendantFocusability =
+                if (visible) FOCUS_BLOCK_DESCENDANTS else FOCUS_BEFORE_DESCENDANTS
+        }
         if (visibilityChanged) {
             onOverlayVisibilityChanged?.invoke(visible)
         }
