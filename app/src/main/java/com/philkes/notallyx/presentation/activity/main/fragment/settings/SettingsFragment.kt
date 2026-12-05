@@ -1121,7 +1121,13 @@ class SettingsFragment : Fragment() {
                                                 Intent.EXTRA_EMAIL,
                                                 arrayOf("notallyx@yahoo.com"),
                                             )
-                                            putExtra(Intent.EXTRA_SUBJECT, "NotallyX [Feedback]")
+                                            putExtra(
+                                                Intent.EXTRA_SUBJECT,
+                                                getString(
+                                                    R.string.feedback_email_subject,
+                                                    getString(R.string.app_name),
+                                                ),
+                                            )
                                             val app =
                                                 requireContext().applicationContext as Application
                                             val log = app.getLogFile()

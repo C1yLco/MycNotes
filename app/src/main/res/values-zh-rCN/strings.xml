@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="app_name">Myc笔记</string>
     <string name="about">关于</string>
     <string name="add_images">添加图片</string>
     <string name="add_item">添加项目</string>
@@ -26,14 +27,14 @@
     <string name="audio_recordings">录音</string>
     <string name="auto_backup">自动备份</string>
     <string name="auto_backup_error_message">自动备份时出错：\'%1$s\' 请检查你的设置或报告故障</string>
-    <string name="auto_backup_failed">NotallyX 自动备份失败了</string>
+    <string name="auto_backup_failed">Myc笔记 自动备份失败了</string>
     <string name="auto_backup_last">上次备份</string>
     <string name="auto_backup_on_save">保存笔记时自动备份</string>
     <string name="auto_backup_on_save_hint">启用本选项后，每当退出笔记时都会在所配置的”备份文件夹“中自动创建一个备份文件（”NotallyX_AutoBackup.zip）。请注意这可能影响性能</string>
     <string name="auto_backup_skipped_files">跳过了 %1$d 个缺失的附加文件/图片</string>
     <string name="auto_backups_folder">备份文件夹</string>
     <string name="auto_backups_folder_hint">保存所有自动备份文件的文件夹。如果要对备份使用云存储/WebDAV，请阅读文档（单击“%1$s”）</string>
-    <string name="auto_backups_folder_rechoose">你需要重新选择备份文件夹，这样 NotallyX 有写入它的权限。你也可以“取消”跳过导入备份文件夹的值</string>
+    <string name="auto_backups_folder_rechoose">你需要重新选择备份文件夹，这样 Myc笔记 有写入它的权限。你也可以“取消”跳过导入备份文件夹的值</string>
     <string name="auto_backups_folder_set">先在上方设置备份文件夹</string>
     <string name="auto_remove_deleted_notes">多久后对已删除笔记自动采取永久删除操作</string>
     <string name="auto_remove_deleted_notes_hint">启用后，被删除的笔记将在 X 天后被永久性删除</string>
@@ -317,10 +318,10 @@
     <string name="plain_text_files">Markdown/纯文本文件</string>
     <string name="plain_text_files_help">要从纯文本（单文件或文件夹）导入笔记，单击“导入”。每个文件被导入为单独的笔记，文件的名称变成笔记的标题。如果文本内容以清单语法开头（如   Markdown ’- [x]’, NotallyX 语法 ’[✓]’, 或 ’*’, ’-’），它将被转换为清单笔记。</string>
     <string name="play">播放</string>
-    <string name="please_grant_notally_alarm">请授予 NotallyX 发送提醒的权限</string>
-    <string name="please_grant_notally_audio">请授予 NotallyX 录音权限。录音永远不会离开你的设备</string>
-    <string name="please_grant_notally_notification">请授予 NotallyX 发送通知的权限</string>
-    <string name="please_grant_notally_notification_auto_backup">如果自动备份失败，你会收到一则通知（前提是你授予了 NotallyX 发送通知的权限）</string>
+    <string name="please_grant_notally_alarm">请授予 Myc笔记 发送提醒的权限</string>
+    <string name="please_grant_notally_audio">请授予 Myc笔记 录音权限。录音永远不会离开你的设备</string>
+    <string name="please_grant_notally_notification">请授予 Myc笔记 发送通知的权限</string>
+    <string name="please_grant_notally_notification_auto_backup">如果自动备份失败，你会收到一则通知（前提是你授予了 Myc笔记 发送通知的权限）</string>
     <string name="previous">前一个</string>
     <string name="quillpad_help">要从 Quillpad 导入笔记，必须将 Quillpad 笔记导出为 .ZIP 备份文件。具体步骤为打开 Quillpad，转到设置&gt;备份&gt;创建备份，在手机上保存 .ZIP 。\n\n如果已经有 Quillpad 的 .ZIP 备份文件，单击导入并选中该文件。</string>
     <string name="rate">给应用打分</string>
@@ -355,7 +356,7 @@
     <string name="save_recording">保存录音？</string>
     <string name="save_to_device">保存到设备</string>
     <string name="saved_to_device">已保存到设备</string>
-    <string name="saved_to_notally">已保存至 NotallyX</string>
+    <string name="saved_to_notally">已保存至 Myc笔记</string>
     <string name="search">搜索</string>
     <string name="security">安全</string>
     <string name="select_all">全选</string>
@@ -400,7 +401,7 @@
     <string name="time_format_overview">时间格式概览</string>
     <string name="title">标题</string>
     <string name="to_pin_note_status_bar">要固定笔记到状态栏，请允许本应用发送通知。轻按系统设置&gt;权限，允许通知</string>
-    <string name="to_record_audio">要录音，请允许 NotallyX 访问你的麦克风。轻按“设置”&gt;“权限”，打开麦克风</string>
+    <string name="to_record_audio">要录音，请允许 Myc笔记 访问你的麦克风。轻按“设置”&gt;“权限”，打开麦克风</string>
     <string name="unarchive">取消存档</string>
     <plurals name="unarchived_selected_notes">
         <item quantity="one">恢复了 %1$d 则已存档的笔记</item>
@@ -426,12 +427,12 @@
     <string name="weeks">周</string>
     <string name="wrong_password">提供的密码错误</string>
     <string name="backup_authentication_failed">无法验证备份。密码可能不正确，或备份文件已损坏。</string>
-    <string name="backup_version_unsupported">当前应用不支持此备份格式版本。请尝试使用更新版本的 MycNotes。</string>
+    <string name="backup_version_unsupported">当前应用不支持此备份格式版本。请尝试使用更新版本的 Myc笔记。</string>
     <string name="yearly">一年</string>
     <string name="years">年</string>
     <string name="your_notes_associated">不会删除与此标签相关联的笔记</string>
     <string name="database_recovery_title">数据库恢复</string>
-    <string name="database_recovery_message">MycNotes 无法打开笔记。数据库文件会保留以便恢复。你可以重试打开、恢复最新的自动备份，或将原始文件导出为 ZIP 以便手动恢复。请妥善保管该 ZIP 文件。</string>
+    <string name="database_recovery_message">Myc笔记 无法打开笔记。数据库文件会保留以便恢复。你可以重试打开、恢复最新的自动备份，或将原始文件导出为 ZIP 以便手动恢复。请妥善保管该 ZIP 文件。</string>
     <string name="database_recovery_retry">重试</string>
     <string name="database_recovery_restore">恢复备份</string>
     <string name="database_recovery_export">导出原始文件</string>
@@ -487,4 +488,7 @@
     <string name="network_purpose_upload">上传和管理远程备份</string>
     <string name="network_purpose_restore">浏览或恢复远程备份</string>
     <string name="network_enable_first">请先在「隐私与联网」中允许远程备份联网。</string>
+    <string name="feedback_email_subject">%1$s [反馈]</string>
+    <string name="image_save_title">%1$s 图片</string>
+    <string name="auto_backup_bug_report_log_prompt">请在此处粘贴 %1$s 的日志内容（错误通知 → “查看日志”）</string>
 </resources>

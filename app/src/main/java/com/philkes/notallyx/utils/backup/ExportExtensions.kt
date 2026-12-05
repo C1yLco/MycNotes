@@ -876,7 +876,10 @@ private fun ContextWrapper.tryPostErrorNotification(e: Throwable) {
                 } catch (e: IllegalArgumentException) {
                     createReportBugIntent(
                         stackTrace =
-                            "PLEASE PASTE YOUR NOTALLYX LOGS FILE CONTENT HERE (Error Notification -> 'View Logs')",
+                            getString(
+                                R.string.auto_backup_bug_report_log_prompt,
+                                getString(R.string.app_name),
+                            ),
                         title = "Auto Backup failed",
                         body = "Error occurred during auto backup, see logs below.",
                     )
