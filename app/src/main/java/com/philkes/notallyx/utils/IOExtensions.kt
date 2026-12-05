@@ -20,6 +20,7 @@ import com.philkes.notallyx.presentation.view.misc.Progress
 import com.philkes.notallyx.presentation.viewmodel.preference.NotallyXPreferences
 import com.philkes.notallyx.presentation.viewmodel.progress.DeleteAttachmentProgress
 import com.philkes.notallyx.presentation.widget.WidgetProvider
+import com.philkes.notallyx.utils.security.AttachmentStorage
 import java.io.File
 import java.io.FileFilter
 import java.io.FileOutputStream
@@ -102,41 +103,35 @@ fun ContextWrapper.getCurrentMediaRoot(): File {
     return if (isDataInPublicEnabled()) getExternalMediaDirectory() else getPrivateAttachmentsRoot()
 }
 
-fun ContextWrapper.getAlternateImagesDirectory(): File {
-    return if (isDataInPublicEnabled()) getExternalImagesDirectory()
-    else getPrivateImagesDirectory()
-}
+private val ATTACHMENT_FOLDERS = listOf(SUBFOLDER_IMAGES, SUBFOLDER_FILES, SUBFOLDER_AUDIOS)
 
-fun ContextWrapper.getAlternateFilesDirectory(): File {
-    return if (isDataInPublicEnabled()) getExternalFilesDirectory() else getPrivateFilesDirectory()
-}
+private fun ContextWrapper.externalAttachmentDirectory(subfolder: String): File? =
+    externalMediaDirs.firstOrNull()?.let { File(it, subfolder) }
 
-fun ContextWrapper.getAlternateAudioDirectory(): File {
-    return if (isDataInPublicEnabled()) getExternalAudioDirectory() else getPrivateAudioDirectory()
-}
+internal fun ContextWrapper.attachmentDirectories(): List<File> =
+    ATTACHMENT_FOLDERS.flatMap { subfolder ->
+        listOfNotNull(
+            File(getPrivateAttachmentsRoot(), subfolder),
+            externalAttachmentDirectory(subfolder),
+        )
+    }
 
 /**
  * Resolve an attachment file location by checking the current-mode directory first, then fallback.
  */
 fun ContextWrapper.resolveAttachmentFile(subfolder: String, localName: String): File? {
-    val current =
-        when (subfolder) {
-            SUBFOLDER_IMAGES -> getCurrentImagesDirectory()
-            SUBFOLDER_FILES -> getCurrentFilesDirectory()
-            SUBFOLDER_AUDIOS -> getCurrentAudioDirectory()
-            else -> null
-        }
-    val alt =
-        when (subfolder) {
-            SUBFOLDER_IMAGES -> getAlternateImagesDirectory()
-            SUBFOLDER_FILES -> getAlternateFilesDirectory()
-            SUBFOLDER_AUDIOS -> getAlternateAudioDirectory()
-            else -> null
-        }
+    if (subfolder !in ATTACHMENT_FOLDERS || localName.isEmpty() ||
+        localName in setOf(".", "..") || File(localName).name != localName || '\\' in localName
+    ) return null
+    val privateDirectory = File(getPrivateAttachmentsRoot(), subfolder)
+    val publicDirectory = externalAttachmentDirectory(subfolder)
+    val publicMode = isDataInPublicEnabled()
+    val current = if (publicMode) publicDirectory else privateDirectory
+    val alt = if (publicMode) privateDirectory else publicDirectory
     val inCurrent = current?.let { File(it, localName) }
-    if (inCurrent != null && inCurrent.exists()) return inCurrent
+    if (inCurrent != null && inCurrent.isFile) return inCurrent
     val inAlt = alt?.let { File(it, localName) }
-    if (inAlt != null && inAlt.exists()) return inAlt
+    if (inAlt != null && inAlt.isFile) return inAlt
     return inCurrent ?: inAlt
 }
 
@@ -149,60 +144,19 @@ fun ContextWrapper.resolveAttachmentFile(subfolder: String, localName: String): 
 fun ContextWrapper.migrateAllAttachments(toPrivate: Boolean): Pair<Int, Int> {
     var moved = 0
     var failed = 0
-    val sources = listOf(SUBFOLDER_IMAGES, SUBFOLDER_FILES, SUBFOLDER_AUDIOS)
-    sources.forEach { sub ->
-        val (srcRoot, dstRoot) =
-            if (toPrivate) {
-                val src =
-                    when (sub) {
-                        SUBFOLDER_IMAGES -> getExternalImagesDirectory()
-                        SUBFOLDER_FILES -> getExternalFilesDirectory()
-                        SUBFOLDER_AUDIOS -> getExternalAudioDirectory()
-                        else -> null
-                    }
-                val dst =
-                    when (sub) {
-                        SUBFOLDER_IMAGES -> getPrivateImagesDirectory()
-                        SUBFOLDER_FILES -> getPrivateFilesDirectory()
-                        SUBFOLDER_AUDIOS -> getPrivateAudioDirectory()
-                        else -> null
-                    }
-                Pair(src, dst)
-            } else {
-                val src =
-                    when (sub) {
-                        SUBFOLDER_IMAGES -> getPrivateImagesDirectory()
-                        SUBFOLDER_FILES -> getPrivateFilesDirectory()
-                        SUBFOLDER_AUDIOS -> getPrivateAudioDirectory()
-                        else -> null
-                    }
-                val dst =
-                    when (sub) {
-                        SUBFOLDER_IMAGES -> getExternalImagesDirectory()
-                        SUBFOLDER_FILES -> getExternalFilesDirectory()
-                        SUBFOLDER_AUDIOS -> getExternalAudioDirectory()
-                        else -> null
-                    }
-                Pair(src, dst)
-            }
-        if (srcRoot == null || dstRoot == null) return@forEach
-        srcRoot.listFiles()?.forEach { file ->
+    ATTACHMENT_FOLDERS.forEach { subfolder ->
+        val external = externalAttachmentDirectory(subfolder) ?: return@forEach
+        val internal = File(getPrivateAttachmentsRoot(), subfolder)
+        val source = if (toPrivate) external else internal
+        val destination = if (toPrivate) internal else external
+        source.listFiles()?.forEach { file ->
             try {
-                val target = File(dstRoot, file.name)
-                file.copyTo(target, overwrite = true)
-                if (file.delete()) {
-                    moved++
-                } else {
-                    // try overwrite move on legacy devices
-                    //                    if (file.renameTo(target)) moved++ else failed++
-                    failed++
+                if (file.isFile) {
+                    if (AttachmentStorage.move(this, file, File(destination, file.name))) moved++
+                    else failed++
                 }
-            } catch (t: Throwable) {
-                Log.e(
-                    TAG,
-                    "Failed to move '${file.absolutePath}' to ${if(toPrivate) "private" else "public"} folder '${dstRoot.absolutePath}'",
-                    t,
-                )
+            } catch (e: Exception) {
+                Log.e(TAG, "Failed to move attachment", e)
                 failed++
             }
         }
@@ -211,7 +165,7 @@ fun ContextWrapper.migrateAllAttachments(toPrivate: Boolean): Pair<Int, Int> {
 }
 
 fun Context.getTempAudioFile(): File {
-    return File(externalCacheDir, "Temp.m4a")
+    return File(cacheDir, "Temp.m4a")
 }
 
 fun Context.openExternalMediaFolder(folderFile: File) {
@@ -364,21 +318,19 @@ fun ContextWrapper.deleteAttachments(
     if (attachments.isNotEmpty()) {
         (progress as? MutableStateFlow<Progress?>)?.value =
             DeleteAttachmentProgress(0, attachments.size)
-        val imageRoot = getExternalImagesDirectory()
-        val audioRoot = getExternalAudioDirectory()
-        val fileRoot = getExternalFilesDirectory()
         attachments.forEachIndexed { index, attachment ->
-            val file =
+            val (folder, name) =
                 when (attachment) {
-                    is Audio -> if (audioRoot != null) File(audioRoot, attachment.name) else null
-
-                    is FileAttachment -> {
-                        val root = if (attachment.isImage) imageRoot else fileRoot
-                        if (root != null) File(root, attachment.localName) else null
-                    }
+                    is Audio -> SUBFOLDER_AUDIOS to attachment.name
+                    is FileAttachment ->
+                        (if (attachment.isImage) SUBFOLDER_IMAGES else SUBFOLDER_FILES) to
+                            attachment.localName
                 }
-            if (file != null && file.exists()) {
-                file.delete()
+            synchronized(AttachmentStorage.mutationLock) {
+                val file = resolveAttachmentFile(folder, name)
+                if (file?.delete() == true) {
+                    resolveAttachmentFile(folder, name)?.delete()
+                }
             }
             (progress as? MutableStateFlow<Progress?>)?.value =
                 DeleteAttachmentProgress(index + 1, attachments.size)

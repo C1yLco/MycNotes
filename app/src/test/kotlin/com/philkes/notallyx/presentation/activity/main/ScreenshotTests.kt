@@ -23,6 +23,7 @@ import androidx.test.espresso.action.ViewActions.typeText
 import androidx.test.espresso.assertion.ViewAssertions.matches
 import androidx.test.espresso.matcher.RootMatchers.isDialog
 import androidx.test.espresso.matcher.ViewMatchers.isRoot
+import androidx.test.espresso.matcher.ViewMatchers.hasDescendant
 import androidx.test.espresso.matcher.ViewMatchers.withId
 import androidx.test.espresso.matcher.ViewMatchers.withText
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -179,6 +180,8 @@ class ScreenshotTests {
                 putExtra(EXTRA_FRAGMENT_TO_OPEN, R.id.Settings)
             }
         ActivityScenario.launch<MainActivity>(intent).use { scenario ->
+            onView(withId(R.id.AttachmentEncryption))
+                .check(matches(hasDescendant(withText(R.string.attachment_encryption))))
             onView(isRoot())
                 .captureRoboImage(
                     "${ScreenshotTests::class.java.simpleName}/settings/00_initial.png"

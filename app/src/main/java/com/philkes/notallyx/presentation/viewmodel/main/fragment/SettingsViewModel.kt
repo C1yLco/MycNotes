@@ -37,7 +37,6 @@ import com.philkes.notallyx.utils.backup.importZip
 import com.philkes.notallyx.utils.backup.readAsBackup
 import com.philkes.notallyx.utils.cancelPinAndReminders
 import com.philkes.notallyx.utils.deleteAttachments
-import com.philkes.notallyx.utils.getBackupDir
 import com.philkes.notallyx.utils.log
 import com.philkes.notallyx.utils.toMessage
 import kotlinx.coroutines.CoroutineExceptionHandler
@@ -186,9 +185,8 @@ class SettingsViewModel(
             app.showToast("${app.getString(R.string.invalid_backup)}: ${throwable.message}")
         }
 
-        val backupDir = app.getBackupDir()
         viewModelScope.launch(exceptionHandler) {
-            app.importZip(uri, backupDir, password, checkDuplicates, importProgress)
+            app.importZip(uri, password, checkDuplicates, importProgress)
         }
     }
 

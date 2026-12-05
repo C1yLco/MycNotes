@@ -25,6 +25,7 @@ import androidx.core.net.toUri
 import androidx.core.view.isVisible
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.lifecycleScope
+import androidx.work.ExistingWorkPolicy
 import androidx.work.WorkManager
 import com.google.android.material.checkbox.MaterialCheckBox
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
@@ -75,14 +76,20 @@ import com.philkes.notallyx.utils.getLogFile
 import com.philkes.notallyx.utils.getUriForFile
 import com.philkes.notallyx.utils.openExternalMediaFolder
 import com.philkes.notallyx.utils.reportBug
+import com.philkes.notallyx.utils.security.ATTACHMENT_MIGRATION
+import com.philkes.notallyx.utils.security.AttachmentStorage
 import com.philkes.notallyx.utils.security.AuthenticatorProvider
+import com.philkes.notallyx.utils.security.scheduleAttachmentMigration
 import com.philkes.notallyx.utils.viewLogs
 import com.philkes.notallyx.utils.wrapWithChooser
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.koin.androidx.viewmodel.ext.android.viewModel
 
 class SettingsFragment : Fragment() {
@@ -856,6 +863,7 @@ class SettingsFragment : Fragment() {
     }
 
     private fun NotallyXPreferences.setupSettings(binding: FragmentSettingsBinding) {
+        setupAttachmentEncryption(binding)
         binding.apply {
             ImportSettings.setOnClickListener {
                 showDialog(
@@ -911,7 +919,7 @@ class SettingsFragment : Fragment() {
                         value,
                         requireContext(),
                         layoutInflater,
-                        R.string.data_in_public_message,
+                        R.string.attachment_public_folder_message,
                         showSwitch = false,
                     ) { enabled ->
                         if (enabled) {
@@ -945,6 +953,82 @@ class SettingsFragment : Fragment() {
                     .setCancelButton()
                     .show()
             }
+        }
+    }
+
+    private fun setupAttachmentEncryption(binding: FragmentSettingsBinding) {
+        val context = requireContext().applicationContext
+        val row = binding.AttachmentEncryption
+        row.Title.setText(R.string.attachment_encryption)
+        row.Value.setText(R.string.attachment_encryption_description)
+        row.Chevron.isVisible = false
+        row.Toggle.isVisible = true
+        row.Toggle.contentDescription = row.Title.text
+        var rendering = false
+
+        fun renderToggle() {
+            rendering = true
+            row.Toggle.isChecked = AttachmentStorage.isEnabled(context)
+            rendering = false
+        }
+
+        fun confirmChange(enable: Boolean) {
+            renderToggle()
+            MaterialAlertDialogBuilder(requireContext())
+                .setTitle(R.string.attachment_encryption)
+                .setMessage(
+                    if (enable) R.string.attachment_encryption_enable
+                    else R.string.attachment_encryption_disable
+                )
+                .setPositiveButton(R.string.save) { _, _ ->
+                    row.Toggle.isEnabled = false
+                    row.root.isEnabled = false
+                    viewLifecycleOwner.lifecycleScope.launch {
+                        try {
+                            withContext(Dispatchers.IO) {
+                                AttachmentStorage.setEnabled(context, enable)
+                                scheduleAttachmentMigration(context, ExistingWorkPolicy.REPLACE)
+                            }
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (e: Exception) {
+                            Log.w("AttachmentEncryption", "Could not change attachment encryption", e)
+                            showToast(R.string.attachment_encryption_change_failed)
+                        } finally {
+                            renderToggle()
+                            row.Toggle.isEnabled = true
+                            row.root.isEnabled = true
+                        }
+                    }
+                }
+                .setCancelButton()
+                .show()
+        }
+
+        renderToggle()
+        row.Toggle.setOnCheckedChangeListener { _, checked ->
+            if (!rendering) confirmChange(checked)
+        }
+        row.root.setOnClickListener { confirmChange(!row.Toggle.isChecked) }
+        viewLifecycleOwner.repeatOnLifecycleScope {
+            val workManager = try {
+                WorkManager.getInstance(context)
+            } catch (e: IllegalStateException) {
+                Log.w("AttachmentEncryption", "Attachment migration status is unavailable", e)
+                return@repeatOnLifecycleScope
+            }
+            workManager.getWorkInfosForUniqueWorkFlow(ATTACHMENT_MIGRATION)
+                .collect { work ->
+                    val active = work.filter { !it.state.isFinished }
+                    val status = when {
+                        active.any { it.runAttemptCount > 0 } -> R.string.attachment_encryption_retry
+                        active.isNotEmpty() -> R.string.attachment_encryption_running
+                        else -> null
+                    }
+                    val description = getString(R.string.attachment_encryption_description)
+                    row.Value.text = if (status == null) description
+                    else "$description\n${getString(status)}"
+                }
         }
     }
 
