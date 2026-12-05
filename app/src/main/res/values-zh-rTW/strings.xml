@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="app_name">Myc笔记</string>
     <string name="about">關於</string>
     <string name="add_images">添加圖片</string>
     <string name="add_item">新增項目</string>
@@ -26,14 +27,14 @@
     <string name="audio_recordings">錄音</string>
     <string name="auto_backup">自動備份</string>
     <string name="auto_backup_error_message">自動備份期間發生錯誤: \'%1$s\' 請檢查您的設定或報告錯誤</string>
-    <string name="auto_backup_failed">NotallyX自動備份失敗</string>
+    <string name="auto_backup_failed">Myc笔记自動備份失敗</string>
     <string name="auto_backup_last">最近的備份</string>
     <string name="auto_backup_on_save">筆記上的備份會自動儲存</string>
     <string name="auto_backup_on_save_hint">透過啟用此功能，每當儲存筆記時，都會在選擇的\"備份資料夾\"中自動建立備份(\"NotallyX_AutoBackup.zip\")。\n請注意這可能會影響效能</string>
     <string name="auto_backup_skipped_files">已跳過　缺少%1$d附件／圖片</string>
     <string name="auto_backups_folder">備份資料夾</string>
     <string name="auto_backups_folder_hint">所有自動備份都儲存於其中的資料夾。</string>
-    <string name="auto_backups_folder_rechoose">您需要重新選擇備份資料夾，以便 NotallyX 有權限寫入該資料夾。\n您也可以按取消跳過匯入備份資料夾</string>
+    <string name="auto_backups_folder_rechoose">您需要重新選擇備份資料夾，以便 Myc笔记 有權限寫入該資料夾。\n您也可以按取消跳過匯入備份資料夾</string>
     <string name="auto_backups_folder_set">首先設定上面的備份資料夾</string>
     <string name="auto_remove_deleted_notes">在以下情況後自動永久刪除已刪除的「備忘錄」</string>
     <string name="auto_remove_deleted_notes_hint">啟用此功能後，已刪除的筆記將在 X 天後被永久移除</string>
@@ -317,10 +318,10 @@
     <string name="plain_text_files">Markdown/純文字檔案</string>
     <string name="plain_text_files_help">若要從 Markdown／純文字檔案（單一檔案或資料夾）匯入您的筆記，請點擊「匯入」。每個檔案都會被匯入為一則獨立的筆記，且檔案名稱將成為該筆記的標題。 若文字內容以清單語法開頭（例如：Markdown 的「- [x]」、NotallyX 語法的「[✓]」，或「*」、「-」），則會轉換為清單筆記。</string>
     <string name="play">播放</string>
-    <string name="please_grant_notally_alarm">請授權 NotallyX 來傳送提醒</string>
-    <string name="please_grant_notally_audio">請授予 NotallyX 錄製音訊的權限。錄音永遠不會離開你的設備</string>
-    <string name="please_grant_notally_notification">請授予 NotallyX 傳送通知的權限</string>
-    <string name="please_grant_notally_notification_auto_backup">如果自動備份失敗，您將收到通知（如果您授予 NotallyX 發送通知的權限）</string>
+    <string name="please_grant_notally_alarm">請授權 Myc笔记 來傳送提醒</string>
+    <string name="please_grant_notally_audio">請授予 Myc笔记 錄製音訊的權限。錄音永遠不會離開你的設備</string>
+    <string name="please_grant_notally_notification">請授予 Myc笔记 傳送通知的權限</string>
+    <string name="please_grant_notally_notification_auto_backup">如果自動備份失敗，您將收到通知（如果您授予 Myc笔记 發送通知的權限）</string>
     <string name="previous">先前的</string>
     <string name="quillpad_help">若要從 Quillpad 匯入您的筆記，您必須將 Quillpad 筆記匯出為 .ZIP 備份檔案。操作方法如下：開啟 Quillpad，前往「設定」&gt;「備份」&gt;「建立備份」，並將 .ZIP 檔案儲存至您的手機中。 \n\n如果您已經有 Quillpad 的 .ZIP 備份檔案，請點擊「匯入」並選擇該檔案。</string>
     <string name="rate">評價此應用</string>
@@ -355,7 +356,7 @@
     <string name="save_recording">保存錄音\?</string>
     <string name="save_to_device">保存到設備</string>
     <string name="saved_to_device">已保存到設備</string>
-    <string name="saved_to_notally">已保存到NotallyX</string>
+    <string name="saved_to_notally">已保存到Myc笔记</string>
     <string name="search">搜尋</string>
     <string name="security">安全性</string>
     <string name="select_all">全選</string>
@@ -399,8 +400,8 @@
     <string name="time_format_note_view">時間格式 註解 檢視</string>
     <string name="time_format_overview">時間格式 概覽</string>
     <string name="title">標題</string>
-    <string name="to_pin_note_status_bar">若要將備忘錄釘選至狀態列，請允許 NotallyX 傳送通知。點選「設定」&gt;「權限」，並啟用「通知」</string>
-    <string name="to_record_audio">要開始錄音，請允許 NotallyX存取您的麥克風。點擊“設定”&gt;“權限”，然後開啟“麥克風”</string>
+    <string name="to_pin_note_status_bar">若要將備忘錄釘選至狀態列，請允許 Myc笔记 傳送通知。點選「設定」&gt;「權限」，並啟用「通知」</string>
+    <string name="to_record_audio">要開始錄音，請允許 Myc笔记存取您的麥克風。點擊“設定”&gt;“權限”，然後開啟“麥克風”</string>
     <string name="unarchive">取消封存</string>
     <plurals name="unarchived_selected_notes">
         <item quantity="one">還原了 %1$d 條已封存的筆記</item>
@@ -428,4 +429,9 @@
     <string name="yearly">每年</string>
     <string name="years">年數</string>
     <string name="your_notes_associated">不會刪除與此標籤相關的筆記</string>
+    <string name="feedback_email_subject">%1$s [意見回饋]</string>
+    <string name="image_save_title">%1$s 圖片</string>
+    <string name="auto_backup_bug_report_log_prompt">請在此處貼上 %1$s 的日誌內容（錯誤通知 →「檢視日誌」）</string>
+    <string name="backup_version_unsupported">目前的應用程式不支援此備份格式版本。請嘗試使用較新版本的 Myc笔记。</string>
+    <string name="database_recovery_message">Myc笔记 無法開啟您的筆記。資料庫檔案會保留以供復原。您可以重試開啟、還原最新的自動備份，或將原始檔案匯出為 ZIP 以便手動復原。請妥善保管該 ZIP 檔案。</string>
 </resources>

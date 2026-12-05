@@ -212,7 +212,10 @@ class ViewImageActivity : LockedActivity<ActivityViewImageBinding>() {
                     .apply {
                         type = image.mimeType
                         addCategory(Intent.CATEGORY_OPENABLE)
-                        putExtra(Intent.EXTRA_TITLE, "NotallyX Image")
+                        putExtra(
+                            Intent.EXTRA_TITLE,
+                            getString(R.string.image_save_title, getString(R.string.app_name)),
+                        )
                     }
                     .wrapWithChooser(this)
             currentImage = image
