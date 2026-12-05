@@ -24,4 +24,6 @@
     <color name="design_switch_off">#8E8E93</color>
     <color name="design_navigation">#000000</color>
     <bool name="design_light_bars">true</bool>
+    <color name="design_drawer_gradient_top">#FCFFFFFF</color>
+    <color name="design_drawer_gradient_bottom">#F5F2F2F7</color>
 </resources>

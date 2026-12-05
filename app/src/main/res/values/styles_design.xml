@@ -10,6 +10,14 @@
         <item name="dividerInsetEnd">@dimen/design_inset</item>
     </style>
 
+    <style name="Design.DrawerIconButton" parent="Widget.AppCompat.ImageButton">
+        <item name="android:layout_width">48dp</item>
+        <item name="android:layout_height">48dp</item>
+        <item name="android:background">?attr/selectableItemBackgroundBorderless</item>
+        <item name="android:scaleType">center</item>
+        <item name="tint">@color/design_text</item>
+    </style>
+
     <style name="FileChip" parent="Design.Chip">
         <item name="ensureMinTouchTargetSize">false</item>
         <item name="android:stateListAnimator">@null</item>

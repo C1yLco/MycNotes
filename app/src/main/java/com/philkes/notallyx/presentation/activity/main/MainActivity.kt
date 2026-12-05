@@ -3,22 +3,22 @@ package com.philkes.notallyx.presentation.activity.main
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Bundle
+import android.text.SpannableString
+import android.text.Spanned
+import android.text.style.TextAppearanceSpan
 import android.transition.TransitionManager
 import android.view.Menu
 import android.view.Menu.CATEGORY_CONTAINER
-import android.view.Menu.CATEGORY_SYSTEM
 import android.view.MenuItem
 import android.view.View
 import android.view.ViewGroup
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.core.view.GravityCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.children
-import androidx.drawerlayout.widget.DrawerLayout
 import androidx.lifecycle.lifecycleScope
 import androidx.navigation.NavController
 import androidx.navigation.fragment.NavHostFragment
@@ -32,6 +32,7 @@ import com.philkes.notallyx.R
 import com.philkes.notallyx.data.NotallyDatabase
 import com.philkes.notallyx.data.model.BaseNote
 import com.philkes.notallyx.data.model.ConverterErrorReporter
+import com.philkes.notallyx.data.model.Folder
 import com.philkes.notallyx.data.model.Label
 import com.philkes.notallyx.databinding.ActivityMainBinding
 import com.philkes.notallyx.presentation.activity.DatabaseTransitionActivity
@@ -161,9 +162,25 @@ class MainActivity : LockedActivity<ActivityMainBinding>() {
             },
         )
         onBackPressedDispatcher.addCallback(this, actionModeCancelCallback)
+        val drawerBackCallback =
+            object : OnBackPressedCallback(binding.DrawerLayout.isOpen()) {
+                override fun handleOnBackPressed() {
+                    binding.DrawerLayout.close()
+                }
+            }
+        onBackPressedDispatcher.addCallback(this, drawerBackCallback)
+        binding.DrawerLayout.onOverlayVisibilityChanged = { drawerBackCallback.isEnabled = it }
+        if (savedInstanceState?.getBoolean(STATE_DRAWER_OPEN) == true) {
+            binding.DrawerLayout.openDrawer(animate = false)
+        }
 
         mainActivityViewModel.progress.setupProgressDialog(this)
         notallyFragmentModel.progress.setupProgressDialog(this)
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        outState.putBoolean(STATE_DRAWER_OPEN, binding.DrawerLayout.shouldRestoreOpen)
+        super.onSaveInstanceState(outState)
     }
 
     override fun initViewModel() {
@@ -251,6 +268,21 @@ class MainActivity : LockedActivity<ActivityMainBinding>() {
     private fun configureEdgeToEdgeInsets() {
         WindowCompat.setDecorFitsSystemWindows(window, false)
         val navHostFragment = binding.NavHostFragment
+        ViewCompat.setOnApplyWindowInsetsListener(binding.DrawerPanel) { view, insets ->
+            val safeInsets =
+                insets.getInsets(
+                    WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
+                )
+            val bottom = insets.getInsets(WindowInsetsCompat.Type.ime()).bottom
+            val rtl = view.layoutDirection == View.LAYOUT_DIRECTION_RTL
+            view.setPadding(
+                if (rtl) 0 else safeInsets.left,
+                safeInsets.top + 16.dp,
+                if (rtl) safeInsets.right else 0,
+                maxOf(safeInsets.bottom, bottom),
+            )
+            insets
+        }
         ViewCompat.setOnApplyWindowInsetsListener(binding.RelativeLayout) { view, insets ->
             val systemBarsInsets = insets.getInsets(WindowInsetsCompat.Type.systemBars())
             val imeInsets = insets.getInsets(WindowInsetsCompat.Type.ime())
@@ -263,12 +295,6 @@ class MainActivity : LockedActivity<ActivityMainBinding>() {
             }
 
             binding.ActionMode.apply {
-                (layoutParams as ViewGroup.MarginLayoutParams).topMargin = systemBarsInsets.top
-                requestLayout()
-            }
-
-            // Apply padding to the navigationview top header
-            binding.NavigationView.getHeaderView(0).apply {
                 (layoutParams as ViewGroup.MarginLayoutParams).topMargin = systemBarsInsets.top
                 requestLayout()
             }
@@ -318,13 +344,16 @@ class MainActivity : LockedActivity<ActivityMainBinding>() {
 
     private fun setupFAB() {
         binding.TakeNote.setOnClickListener {
-            val intent = Intent(this, EditNoteActivity::class.java)
-            startActivity(prepareNewNoteIntent(intent))
+            createNote()
         }
         binding.MakeList.setOnClickListener {
             val intent = Intent(this, EditListActivity::class.java)
             startActivity(prepareNewNoteIntent(intent))
         }
+    }
+
+    private fun createNote() {
+        startActivity(prepareNewNoteIntent(Intent(this, EditNoteActivity::class.java)))
     }
 
     private fun prepareNewNoteIntent(intent: Intent): Intent {
@@ -346,22 +375,11 @@ class MainActivity : LockedActivity<ActivityMainBinding>() {
 
     private fun setupMenu() {
         binding.NavigationView.menu.apply {
-            add(0, R.id.Notes, 0, R.string.notes).setCheckable(true).setIcon(R.drawable.home)
-
+            addPrimaryDestination(R.id.Notes, 0, R.string.notes, R.drawable.home)
+            addPrimaryDestination(R.id.Archived, 1, R.string.archived, R.drawable.archive)
+            addPrimaryDestination(R.id.Reminders, 2, R.string.reminders, R.drawable.notifications)
+            addPrimaryDestination(R.id.Deleted, 3, R.string.deleted, R.drawable.delete)
             addStaticLabelsMenuItems()
-
-            add(2, R.id.Deleted, CATEGORY_SYSTEM + 1, R.string.deleted)
-                .setCheckable(true)
-                .setIcon(R.drawable.delete)
-            add(2, R.id.Archived, CATEGORY_SYSTEM + 2, R.string.archived)
-                .setCheckable(true)
-                .setIcon(R.drawable.archive)
-            add(3, R.id.Reminders, CATEGORY_SYSTEM + 3, R.string.reminders)
-                .setCheckable(true)
-                .setIcon(R.drawable.notifications)
-            add(3, R.id.Settings, CATEGORY_SYSTEM + 4, R.string.settings)
-                .setCheckable(true)
-                .setIcon(R.drawable.settings)
         }
         repeatOnLifecycleScope {
             launch {
@@ -389,6 +407,17 @@ class MainActivity : LockedActivity<ActivityMainBinding>() {
         }
     }
 
+    private fun Menu.addPrimaryDestination(id: Int, order: Int, titleId: Int, iconId: Int) {
+        val title = SpannableString(getText(titleId))
+        title.setSpan(
+            TextAppearanceSpan(this@MainActivity, R.style.DesignText_Title),
+            0,
+            title.length,
+            Spanned.SPAN_EXCLUSIVE_EXCLUSIVE,
+        )
+        add(0, id, order, title).setCheckable(true).setIcon(iconId)
+    }
+
     private fun Menu.addStaticLabelsMenuItems() {
         add(1, R.id.Unlabeled, CATEGORY_CONTAINER + 1, R.string.unlabeled)
             .setCheckable(true)
@@ -411,8 +440,9 @@ class MainActivity : LockedActivity<ActivityMainBinding>() {
                         .setVisible(index < maxLabelsToDisplay)
                         .setIcon(R.drawable.label)
                         .setOnMenuItemClickListener {
+                            binding.DrawerLayout.close()
                             navigateToLabel(label.value)
-                            false
+                            true
                         }
                 }
                 .toList()
@@ -428,8 +458,6 @@ class MainActivity : LockedActivity<ActivityMainBinding>() {
                     .setCheckable(true)
                     .setIcon(R.drawable.label)
             } else null
-        configuration = AppBarConfiguration(binding.NavigationView.menu, binding.DrawerLayout)
-        setupActionBarWithNavController(navController, configuration)
         hideLabelsInNavigation(
             mainActivityViewModel.preferences.labelsHidden.value,
             maxLabelsToDisplay,
@@ -474,11 +502,11 @@ class MainActivity : LockedActivity<ActivityMainBinding>() {
             if (enabled) {
                 binding.Toolbar.visibility = View.GONE
                 binding.ActionMode.visibility = View.VISIBLE
-                binding.DrawerLayout.setDrawerLockMode(DrawerLayout.LOCK_MODE_LOCKED_CLOSED)
+                binding.DrawerLayout.lockedClosed = true
             } else {
                 binding.Toolbar.visibility = View.VISIBLE
                 binding.ActionMode.visibility = View.GONE
-                binding.DrawerLayout.setDrawerLockMode(DrawerLayout.LOCK_MODE_UNDEFINED)
+                binding.DrawerLayout.lockedClosed = false
             }
             actionModeCancelCallback.isEnabled = enabled
         }
@@ -509,35 +537,43 @@ class MainActivity : LockedActivity<ActivityMainBinding>() {
         val navHostFragment =
             supportFragmentManager.findFragmentById(R.id.NavHostFragment) as NavHostFragment
         navController = navHostFragment.navController
-        configuration = AppBarConfiguration(binding.NavigationView.menu, binding.DrawerLayout)
+        configuration =
+            AppBarConfiguration.Builder(
+                    R.id.Notes,
+                    R.id.Archived,
+                    R.id.Reminders,
+                    R.id.Deleted,
+                    R.id.Unlabeled,
+                    R.id.Labels,
+                    R.id.DisplayLabel,
+                    R.id.Settings,
+                )
+                .setOpenableLayout(binding.DrawerLayout)
+                .build()
         setupActionBarWithNavController(navController, configuration)
 
-        var fragmentIdToLoad: Int? = null
-        binding.NavigationView.setNavigationItemSelectedListener { item ->
-            fragmentIdToLoad = item.itemId
-            binding.DrawerLayout.closeDrawer(GravityCompat.START)
-            return@setNavigationItemSelectedListener true
+        fun selectDestination(id: Int) {
+            binding.DrawerLayout.close()
+            if (navController.currentDestination?.id != id) navigateWithAnimation(id)
         }
 
-        binding.DrawerLayout.addDrawerListener(
-            object : DrawerLayout.SimpleDrawerListener() {
-
-                override fun onDrawerClosed(drawerView: View) {
-                    if (
-                        fragmentIdToLoad != null &&
-                            navController.currentDestination?.id != fragmentIdToLoad
-                    ) {
-                        navigateWithAnimation(
-                            requireNotNull(fragmentIdToLoad, { "fragmentIdToLoad is null" })
-                        )
-                    }
-                }
-            }
-        )
+        binding.NavigationView.setNavigationItemSelectedListener { item ->
+            selectDestination(item.itemId)
+            true
+        }
+        binding.DrawerSettings.setOnClickListener { selectDestination(R.id.Settings) }
+        binding.DrawerSearch.setOnClickListener {
+            binding.DrawerLayout.close()
+            if (navController.currentDestination?.id != R.id.Search) openSearch()
+        }
+        binding.DrawerNew.setOnClickListener {
+            binding.DrawerLayout.close()
+            createNote()
+        }
 
         navController.addOnDestinationChangedListener { _, destination, bundle ->
-            fragmentIdToLoad = destination.id
-            when (fragmentIdToLoad) {
+            binding.DrawerLayout.allowContentSwipe = destination.id in CONTENT_SWIPE_DESTINATIONS
+            when (destination.id) {
                 R.id.DisplayLabel ->
                     bundle?.getString(EXTRA_DISPLAYED_LABEL)?.let {
                         notallyFragmentModel.currentLabel = it
@@ -551,7 +587,9 @@ class MainActivity : LockedActivity<ActivityMainBinding>() {
                 }
                 else -> {
                     notallyFragmentModel.currentLabel = CURRENT_LABEL_EMPTY
-                    binding.NavigationView.setCheckedItem(destination.id)
+                    val menu = binding.NavigationView.menu
+                    menu.findItem(destination.id)?.let { binding.NavigationView.setCheckedItem(it) }
+                        ?: menu.children.forEach { it.isChecked = false }
                 }
             }
             when (destination.id) {
@@ -644,29 +682,7 @@ class MainActivity : LockedActivity<ActivityMainBinding>() {
                     notallyFragmentModel.keyword = ""
                     navController.popBackStack()
                 } else {
-                    // Navigate to search fragment
-                    val currentFragment =
-                        supportFragmentManager
-                            .findFragmentById(R.id.NavHostFragment)
-                            ?.childFragmentManager
-                            ?.fragments
-                            ?.firstOrNull()
-
-                    if (currentFragment is NotesFragment) {
-                        navController.navigate(
-                            R.id.Search,
-                            Bundle().apply {
-                                putSerializable(
-                                    SearchFragment.EXTRA_INITIAL_FOLDER,
-                                    notallyFragmentModel.folder.value,
-                                )
-                                putSerializable(
-                                    SearchFragment.EXTRA_INITIAL_LABEL,
-                                    notallyFragmentModel.currentLabel,
-                                )
-                            },
-                        )
-                    }
+                    openSearch()
                 }
                 true
             }
@@ -674,10 +690,31 @@ class MainActivity : LockedActivity<ActivityMainBinding>() {
         }
     }
 
+    private fun openSearch() {
+        val notesDestination = navController.currentDestination?.id in CONTENT_SWIPE_DESTINATIONS
+        navController.navigate(
+            R.id.Search,
+            Bundle().apply {
+                putSerializable(
+                    SearchFragment.EXTRA_INITIAL_FOLDER,
+                    if (notesDestination) notallyFragmentModel.folder.value else Folder.NOTES,
+                )
+                putString(
+                    SearchFragment.EXTRA_INITIAL_LABEL,
+                    if (notesDestination) notallyFragmentModel.currentLabel
+                    else CURRENT_LABEL_EMPTY,
+                )
+            },
+        )
+    }
+
     companion object {
         const val EXTRA_FRAGMENT_TO_OPEN = "notallyx.intent.extra.FRAGMENT_TO_OPEN"
         const val EXTRA_SKIP_START_VIEW_ON_BACK = "notallyx.intent.extra.SKIP_START_VIEW_ON_BACK"
         private const val ACTION_SEARCH = 1001
+        private const val STATE_DRAWER_OPEN = "drawerOpen"
+        private val CONTENT_SWIPE_DESTINATIONS =
+            setOf(R.id.Notes, R.id.DisplayLabel, R.id.Unlabeled, R.id.Archived, R.id.Deleted)
         val ACTIVITES_WITHOUT_SEARCH = setOf(R.id.Settings, R.id.Reminders, R.id.Labels)
     }
 }

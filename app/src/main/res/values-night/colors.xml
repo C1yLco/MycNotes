@@ -12,4 +12,6 @@
     <color name="design_on_error">#300603</color>
     <color name="design_switch_off">#68686D</color>
     <bool name="design_light_bars">false</bool>
+    <color name="design_drawer_gradient_top">#F218181A</color>
+    <color name="design_drawer_gradient_bottom">#F5101011</color>
 </resources>
