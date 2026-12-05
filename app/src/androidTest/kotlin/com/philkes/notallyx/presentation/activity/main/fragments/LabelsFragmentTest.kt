@@ -8,7 +8,6 @@ import androidx.test.espresso.action.ViewActions.replaceText
 import androidx.test.espresso.action.ViewActions.scrollTo
 import androidx.test.espresso.assertion.ViewAssertions.doesNotExist
 import androidx.test.espresso.assertion.ViewAssertions.matches
-import androidx.test.espresso.contrib.DrawerActions
 import androidx.test.espresso.matcher.ViewMatchers.isDescendantOfA
 import androidx.test.espresso.matcher.ViewMatchers.isDisplayed
 import androidx.test.espresso.matcher.ViewMatchers.withId
@@ -29,6 +28,7 @@ import com.philkes.notallyx.test.navigateTo
 import com.philkes.notallyx.test.onDisplayView
 import com.philkes.notallyx.test.onLabelItem
 import com.philkes.notallyx.test.onPositionView
+import com.philkes.notallyx.test.openNavigationDrawer
 import com.philkes.notallyx.test.waitUntilSucceeds
 import kotlinx.coroutines.runBlocking
 import org.hamcrest.Matchers.allOf
@@ -163,7 +163,7 @@ class LabelsFragmentTest : UiTestBase() {
         val scenario = ActivityScenario.launch(MainActivity::class.java)
 
         // Open drawer and check if each label is displayed in navigation view
-        onView(withId(R.id.DrawerLayout)).perform(DrawerActions.open())
+        openNavigationDrawer()
 
         onDisplayView(allOf(withText("Work"), isDescendantOfA(withId(R.id.NavigationView))))
             .check(matches(isDisplayed()))
@@ -180,7 +180,7 @@ class LabelsFragmentTest : UiTestBase() {
         onView(withText("Personal Note 1")).check(doesNotExist())
 
         // Open drawer again and click on "Personal" label
-        onView(withId(R.id.DrawerLayout)).perform(DrawerActions.open())
+        openNavigationDrawer()
 
         onDisplayView(allOf(withText("Personal"), isDescendantOfA(withId(R.id.NavigationView))))
             .perform(click())
