@@ -42,6 +42,8 @@
 
         </provider>
 
+        <activity android:name=".presentation.activity.DatabaseRecoveryActivity" android:exported="false" />
+
         <activity
             android:name=".presentation.activity.main.MainActivity"
             android:exported="true">

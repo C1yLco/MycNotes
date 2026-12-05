@@ -29,6 +29,7 @@ import androidx.navigation.ui.setupActionBarWithNavController
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.transition.platform.MaterialFade
 import com.philkes.notallyx.R
+import com.philkes.notallyx.data.NotallyDatabase
 import com.philkes.notallyx.data.model.BaseNote
 import com.philkes.notallyx.data.model.ConverterErrorReporter
 import com.philkes.notallyx.data.model.Label
@@ -61,7 +62,9 @@ import com.philkes.notallyx.utils.log
 import com.philkes.notallyx.utils.runMigrations
 import com.philkes.notallyx.utils.security.AuthenticatorProvider
 import com.philkes.notallyx.utils.showErrorDialog
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.koin.androidx.viewmodel.ext.android.viewModel
 
 class MainActivity : LockedActivity<ActivityMainBinding>() {
@@ -107,7 +110,15 @@ class MainActivity : LockedActivity<ActivityMainBinding>() {
             launch { preferences.alwaysShowSearchBar.flow.collect { invalidateOptionsMenu() } }
         }
 
-        checkForMigrations(savedInstanceState)
+        if (NotallyDatabase.instance.value != null) {
+            checkForMigrations(savedInstanceState)
+        } else {
+            lifecycleScope.launch {
+                if (withContext(Dispatchers.IO) { NotallyDatabase.openDatabase(application) }) {
+                    checkForMigrations(savedInstanceState)
+                }
+            }
+        }
 
         ConverterErrorReporter.errors.collectIn(this@MainActivity) { throwable ->
             if (throwable == null) {

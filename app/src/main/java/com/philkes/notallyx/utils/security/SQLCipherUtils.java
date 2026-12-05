@@ -283,34 +283,32 @@ public class SQLCipherUtils {
     public static void decrypt(Context ctxt, File originalFile, File decryptedFile, byte[] passphrase) throws IOException {
         System.loadLibrary("sqlcipher");
 
-        if (originalFile.exists()) {
-            SQLiteDatabase db =
-                    SQLiteDatabase.openDatabase(originalFile.getAbsolutePath(),
-                            passphrase, null, SQLiteDatabase.OPEN_READWRITE, null, null);
-
-            final SQLiteStatement st = db.compileStatement("ATTACH DATABASE ? AS plaintext KEY ''");
-
-            if(decryptedFile.exists()){
-                decryptedFile.delete();
-            }
-            decryptedFile.createNewFile();
-            st.bindString(1, decryptedFile.getAbsolutePath());
-            st.execute();
-
-            db.rawExecSQL("SELECT sqlcipher_export('plaintext')");
-            db.rawExecSQL("DETACH DATABASE plaintext");
-
-            int version = db.getVersion();
-
-            st.close();
-            db.close();
-
-            db = SQLiteDatabase.openDatabase(decryptedFile.getAbsolutePath(), "", 
-                    null, SQLiteDatabase.OPEN_READWRITE, null, null);
-            db.setVersion(version);
-            db.close();
-        } else {
+        if (!originalFile.isFile()) {
             throw new FileNotFoundException(originalFile.getAbsolutePath() + " not found");
+        }
+        if (decryptedFile.exists() && !decryptedFile.delete()) {
+            throw new IOException("Cannot replace " + decryptedFile);
+        }
+        if (!decryptedFile.createNewFile()) {
+            throw new IOException("Cannot create " + decryptedFile);
+        }
+
+        // This entry point is also used by the live backup path. Never use the
+        // library's default corruption handler on the source database.
+        try (SQLiteDatabase db = SQLiteDatabase.openDatabase(
+                originalFile.getAbsolutePath(), passphrase, null,
+                SQLiteDatabase.OPEN_READWRITE | SQLiteDatabase.NO_LOCALIZED_COLLATORS,
+                (database, failure) -> { throw failure; }, null)) {
+            try (SQLiteStatement attach = db.compileStatement("ATTACH DATABASE ? AS plaintext KEY ''")) {
+                attach.bindString(1, decryptedFile.getAbsolutePath());
+                attach.execute();
+            }
+            db.rawExecSQL("SELECT sqlcipher_export('plaintext')");
+            db.rawExecSQL("PRAGMA plaintext.user_version = " + db.getVersion());
+            db.rawExecSQL("DETACH DATABASE plaintext");
+        } catch (RuntimeException failure) {
+            decryptedFile.delete();
+            throw failure;
         }
     }
 

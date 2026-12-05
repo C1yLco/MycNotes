@@ -193,16 +193,20 @@ suspend fun ContextWrapper.importZip(
                     val fallbackEncryptionKey =
                         NotallyXPreferences.getInstance(this@importZip)
                             .fallbackDatabaseEncryptionKey
-                            .value
+                            .getFreshValue()
                     if (fallbackEncryptionKey != null) {
                         val dbFileDecrypted =
                             File(databaseFolder, "${NotallyDatabase.DATABASE_NAME}-decrypted")
-                        decryptDatabase(
-                            this@importZip,
-                            fallbackEncryptionKey,
-                            dbFile,
-                            dbFileDecrypted,
-                        )
+                        try {
+                            decryptDatabase(
+                                this@importZip,
+                                fallbackEncryptionKey,
+                                dbFile,
+                                dbFileDecrypted,
+                            )
+                        } finally {
+                            fallbackEncryptionKey.fill(0)
+                        }
                         dbFile = dbFileDecrypted
                     } else {
                         throw IllegalArgumentException(

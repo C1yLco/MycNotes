@@ -67,7 +67,9 @@ open class NoteModel(
 ) : AndroidViewModel(app) {
 
     protected val database = NotallyDatabase.getDatabase(app)
-    protected var baseNoteDao: BaseNoteDao? = null
+    protected val baseNoteDao: BaseNoteDao?
+        get() = database.value?.getBaseNoteDao()
+
     private val attachmentMutex = Mutex()
     val textSize: TextSizeSp = preferences.textSizeNoteEditor.value
 
@@ -129,12 +131,6 @@ open class NoteModel(
     var filesRoot = app.getCurrentFilesDirectory()
 
     var originalNote: BaseNote? = null
-
-    init {
-        viewModelScope.launch {
-            database.collect { db -> db?.let { baseNoteDao = it.getBaseNoteDao() } }
-        }
-    }
 
     fun addAudio() {
         viewModelScope.launch(Dispatchers.IO) {

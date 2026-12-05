@@ -2,7 +2,7 @@ package com.philkes.notallyx.data
 
 import android.content.Context
 import android.content.ContextWrapper
-import android.util.Log
+import android.os.Looper
 import androidx.annotation.VisibleForTesting
 import androidx.room.Database
 import androidx.room.Room
@@ -26,11 +26,14 @@ import com.philkes.notallyx.presentation.viewmodel.preference.NotallyXPreference
 import com.philkes.notallyx.utils.getExternalMediaDirectory
 import com.philkes.notallyx.utils.log
 import com.philkes.notallyx.utils.security.getInitializedCipherForDecryption
-import com.philkes.notallyx.utils.security.isEncryptedDatabase
+import com.philkes.notallyx.utils.security.isUnencryptedDatabase
 import java.io.File
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import net.zetetic.database.sqlcipher.SupportOpenHelperFactory
+import kotlinx.coroutines.launch
 
 @TypeConverters(Converters::class)
 @Database(entities = [BaseNote::class, Label::class], version = 11)
@@ -44,6 +47,14 @@ abstract class NotallyDatabase : RoomDatabase() {
 
     fun checkpoint() {
         getBaseNoteDao().query(SimpleSQLiteQuery("pragma wal_checkpoint(FULL)"))
+    }
+
+    internal fun checkpointForReplacement() {
+        openHelper.writableDatabase.query("PRAGMA wal_checkpoint(FULL)").use {
+            check(it.moveToFirst() && it.getInt(0) == 0 && it.getInt(1) == it.getInt(2)) {
+                "Database WAL checkpoint did not complete"
+            }
+        }
     }
 
     fun ping() = getBaseNoteDao().query(SimpleSQLiteQuery("SELECT 1")) == 1
@@ -112,21 +123,92 @@ abstract class NotallyDatabase : RoomDatabase() {
             }
         }
 
+        private val openScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        private val startupLock = Any()
+        @Volatile private var openFailed = false
+        @Volatile
+        internal var recoveryCopy: File? = null
+            private set
+
         fun getDatabase(context: ContextWrapper): StateFlow<NotallyDatabase?> {
-            if (instance.value == null && !replacementInProgress) {
-                synchronized(this) {
-                    if (instance.value == null) {
-                        if (isTestRunner()) {
-                            instance.value = getTestDatabase(context)
-                        } else {
-                            val preferences = NotallyXPreferences.getInstance(context)
-                            instance.value = createInstance(context, preferences)
-                        }
-                    }
+            if (instance.value == null && !replacementInProgress && !openFailed) {
+                if (isTestRunner()) {
+                    instance.value = getTestDatabase(context)
+                } else if (Looper.myLooper() == Looper.getMainLooper()) {
+                    val app = context.applicationContext as ContextWrapper
+                    openScope.launch { openDatabase(app) }
+                } else {
+                    openDatabase(context)
                 }
             }
             return instance
         }
+
+        internal fun openDatabase(context: ContextWrapper, retry: Boolean = false): Boolean =
+            synchronized(startupLock) {
+                if (instance.value != null) return@synchronized true
+                if (replacementInProgress || (openFailed && !retry)) return@synchronized false
+                if (isTestRunner()) {
+                    instance.value = getTestDatabase(context)
+                    return@synchronized true
+                }
+                var database: NotallyDatabase? = null
+                var files: DatabaseReplacementFiles? = null
+                try {
+                    val preferences = NotallyXPreferences.getInstance(context)
+                    files = DatabaseReplacementFiles(context, getCurrentDatabaseFile(context))
+                    val replacement = files.prepareStartup(preferences)
+                    val encrypted = files.live.isFile && !files.live.isUnencryptedDatabase(context)
+                    val formatMatches =
+                        when (replacement) {
+                            DatabaseReplacement.ENCRYPT -> encrypted
+                            null -> !preferences.biometricLockEncryptsDb.value || encrypted
+                            else -> !encrypted
+                        }
+                    check(formatMatches) {
+                        "Database format differs from the saved encryption setting"
+                    }
+                    database = createInstance(context, preferences)
+                    database.openHelper.writableDatabase.query("PRAGMA quick_check(1)").use {
+                        check(it.moveToFirst() && it.getString(0) == "ok") {
+                            "Database quick check failed"
+                        }
+                    }
+                    if (replacement != null) {
+                        files.applySettings(replacement, preferences)
+                    } else if (
+                        encrypted &&
+                            (!preferences.isLockEnabled ||
+                                !preferences.biometricLockEncryptsDb.value)
+                    ) {
+                        files.applySettings(DatabaseReplacement.ENCRYPT, preferences)
+                    }
+                    files.clearMarker()
+                    files.finishStartup()
+                    openFailed = false
+                    recoveryCopy = null
+                    instance.value = database
+                    true
+                } catch (e: Exception) {
+                    openFailed = true
+                    context.log(DATABASE_NAME, "Could not open database", throwable = e)
+                    runCatching { database?.close() }
+                    recoveryCopy =
+                        recoveryCopy
+                            ?: runCatching { files?.preserve() }
+                                .getOrElse {
+                                    context.log(
+                                        DATABASE_NAME,
+                                        "Could not preserve database",
+                                        throwable = it,
+                                    )
+                                    files?.latestSnapshot()
+                                }
+                    false
+                }
+            }
+
+        internal fun <T> withStartupBlocked(block: () -> T): T = synchronized(startupLock, block)
 
         fun clearInstance() {
             synchronized(this) {
@@ -185,27 +267,26 @@ abstract class NotallyDatabase : RoomDatabase() {
             dataInPublic: Boolean = preferences.dataInPublicFolder.value,
             biometricLock: BiometricLock = preferences.biometricLock.value,
         ): NotallyDatabase {
-            Log.d(
-                DATABASE_NAME,
-                "Creating database instance with dataInPublic: '$dataInPublic' and biometric lock: '$biometricLock' (experimental encryption: ${preferences.biometricLockEncryptsDb.value})",
-            )
-            clearInstance()
-            val instanceBuilder =
-                builder(context, dataInPublic)
-                    .openHelperFactory(BackupOpenHelperFactory(context))
-                    .setupEncryption(context, preferences, biometricLock)
-            return instanceBuilder.build()
+            val file =
+                if (dataInPublic) getExternalDatabaseFile(context)
+                else getInternalDatabaseFile(context)
+            return builder(context, dataInPublic)
+                .openHelperFactory(BackupOpenHelperFactory(context))
+                .setupEncryption(context, preferences, biometricLock, file)
+                .build()
         }
 
         internal fun builder(
             context: ContextWrapper,
             dataInPublic: Boolean,
         ): Builder<NotallyDatabase> =
-            Room.databaseBuilder(
-                    context,
-                    NotallyDatabase::class.java,
-                    getCurrentDatabaseName(context, dataInPublic),
-                )
+            builderForPath(context, getCurrentDatabaseName(context, dataInPublic))
+
+        internal fun builderForPath(
+            context: ContextWrapper,
+            path: String,
+        ): Builder<NotallyDatabase> =
+            Room.databaseBuilder(context, NotallyDatabase::class.java, path)
                 .addMigrations(
                     Migration2,
                     Migration3,
@@ -220,47 +301,23 @@ abstract class NotallyDatabase : RoomDatabase() {
                 )
 
         @VisibleForTesting
+        @Suppress("UNUSED_PARAMETER")
         internal fun Builder<NotallyDatabase>.setupEncryption(
             context: ContextWrapper,
             preferences: NotallyXPreferences,
             biometricLock: BiometricLock = preferences.biometricLock.value,
-        ): Builder<NotallyDatabase> {
-            return this.apply {
-                val dbFile = getCurrentDatabaseFile(context)
-                if (
-                    preferences.biometricLockEncryptsDb.value ||
-                        (biometricLock == BiometricLock.ENABLED &&
-                            dbFile.isEncryptedDatabase(context))
-                ) {
-                    if (dbFile.isEncryptedDatabase(context)) {
-                        initializeDecryption(context, preferences, this)
-                    } else {
-                        context.log(
-                            DATABASE_NAME,
-                            "Database is not encrypted even though biometric lock is enabled, disabling biometric lock",
-                        )
-
-                        preferences.biometricLock.save(BiometricLock.DISABLED)
-                    }
-                }
+            file: File = getCurrentDatabaseFile(context),
+        ): Builder<NotallyDatabase> = apply {
+            // Existing file format wins. An interrupted replacement can leave the settings
+            // one step behind. A missing encrypted database is handled before building Room.
+            if (file.exists() && !file.isUnencryptedDatabase(context)) {
+                System.loadLibrary("sqlcipher")
+                val iv = requireNotNull(preferences.iv.value) { "Missing database key IV" }
+                val cipher = getInitializedCipherForDecryption(iv = iv)
+                openHelperFactory(
+                    CipherOpenHelperFactory(cipher.doFinal(preferences.databaseEncryptionKey.value))
+                )
             }
-        }
-
-        private fun initializeDecryption(
-            context: ContextWrapper,
-            preferences: NotallyXPreferences,
-            instanceBuilder: Builder<NotallyDatabase>,
-        ) {
-            System.loadLibrary("sqlcipher")
-            val initializationVector =
-                requireNotNull(preferences.iv.value) {
-                    "IV cannot be null when initializing database decryption"
-                }
-            val cipher = getInitializedCipherForDecryption(iv = initializationVector)
-            val encryptedPassphrase = preferences.databaseEncryptionKey.value
-            val passphrase = cipher.doFinal(encryptedPassphrase)
-            val factory = BackupOpenHelperFactory(context, SupportOpenHelperFactory(passphrase))
-            instanceBuilder.openHelperFactory(factory)
         }
 
         fun postNewInstance(
