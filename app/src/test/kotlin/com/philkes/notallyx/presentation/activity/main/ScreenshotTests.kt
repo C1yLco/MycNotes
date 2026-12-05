@@ -302,6 +302,10 @@ class ScreenshotTests {
                 putExtra(EXTRA_FRAGMENT_TO_OPEN, R.id.Settings)
             }
         ActivityScenario.launch<MainActivity>(intent).use { scenario ->
+            onView(withId(R.id.BackupNetwork))
+                .check(matches(hasDescendant(withText(R.string.network_backup_access))))
+            onView(withId(R.id.NetworkActivity))
+                .check(matches(hasDescendant(withText(R.string.network_activity))))
             onView(withId(R.id.RemoteDestination))
                 .check(matches(hasDescendant(withText(R.string.remote_destination))))
             onView(withId(R.id.AttachmentEncryption))

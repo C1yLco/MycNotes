@@ -93,12 +93,13 @@ To restore your notes from a backup file:
 
 ### Where Your Data is Stored
 
-NotallyX stores all your notes locally on your device. Your data is not uploaded to any cloud service unless you explicitly use a cloud storage service or WebDAV mount to back up your notes.
+MycNotes stores notes and attachments on your device. If you use remote backup, your encrypted backups are sent to the S3 or WebDAV destination you configure. A document provider you select for storing, importing, or exporting files may use its own network connection. The same applies to other apps that you open links in. Android manages system backup separately.
 
 ### Permissions
 
 NotallyX requires minimal permissions to function:
 
+- **Internet**: Used for S3 or WebDAV only after you allow remote backup network access
 - **Storage**: Required for saving notes and attachments (or exporting/importing backups)
 - **Biometric**: Optional, used only if you enable biometric authentication
 - **Microphone**: Optional, used only when recording audio notes
@@ -109,8 +110,16 @@ You can review and manage these permissions in your Android device's settings.
 
 ### Privacy Considerations
 
-NotallyX does not collect any personal data, analytics, or usage statistics. Your notes remain entirely private on your device.
-For the up-to-date privacy policy, see [Privacy Policy](https://github.com/Crustack/NotallyX/blob/main/Privacy-Policy.md).
+### Network access and recent activity
+
+Network access is off by default, including for previously configured remote backups. To enable it, open **Settings → Privacy and network** and turn on **Allow network for remote backups**. This allows HTTPS requests during S3 and WebDAV backups, connection tests, and when you browse or restore remote backups. An enabled backup schedule can resume after you grant access. MycNotes does not fetch remote images, create online link previews, or check for updates itself.
+
+You can turn network access off at any time. MycNotes blocks new requests and cancels active connections. A request the server has already received may still complete there.
+
+Open **Recent network activity** in the same section to see the time, destination host, and purpose of up to 50 authorized request attempts, including attempts that fail. MycNotes keeps this log on your device and omits paths, credentials, and note contents.
+
+MycNotes does not collect analytics or usage statistics.
+For the original NotallyX policy, see [Upstream Privacy Policy](https://github.com/Crustack/NotallyX/blob/main/Privacy-Policy.md).
 
 ## Related Features
 

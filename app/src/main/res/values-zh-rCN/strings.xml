@@ -477,4 +477,14 @@
     <string name="remote_restore_failed">无法恢复这份备份，请检查备份密码后重试。</string>
     <string name="remote_schedule_on">%1$s · 每日上传已开启</string>
     <string name="remote_schedule_off">%1$s · 上传已关闭</string>
+    <string name="network_privacy">隐私与联网</string>
+    <string name="network_backup_access">允许远程备份联网</string>
+    <string name="network_backup_explanation">默认关闭。仅在执行 S3 或 WebDAV 备份、恢复和连接测试时允许联网。开启后，已有的备份计划可能恢复运行。</string>
+    <string name="network_activity">最近联网记录</string>
+    <string name="network_activity_summary">在本机保留最近 50 次连接尝试。</string>
+    <string name="network_activity_empty">暂无远程备份联网记录。</string>
+    <string name="network_activity_entry">%1$s %2$s\n%3$s · %4$s</string>
+    <string name="network_purpose_upload">上传和管理远程备份</string>
+    <string name="network_purpose_restore">浏览或恢复远程备份</string>
+    <string name="network_enable_first">请先在「隐私与联网」中允许远程备份联网。</string>
 </resources>

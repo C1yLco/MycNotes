@@ -25,6 +25,9 @@ import com.philkes.notallyx.utils.backup.remote.RemoteBackupDestination
 import com.philkes.notallyx.utils.backup.remote.RemoteBackupSettings
 import com.philkes.notallyx.utils.backup.remote.RemoteBackupWork
 import com.philkes.notallyx.utils.backup.remote.RemoteProtocol
+import com.philkes.notallyx.utils.network.BackupNetworkAccess
+import com.philkes.notallyx.utils.network.BackupNetworkPurpose
+import java.util.Date
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -36,6 +39,8 @@ internal fun Fragment.setupRemoteBackup(
     restore: (RemoteBackupConfig, RemoteBackup) -> Unit,
 ) {
     val context = requireContext()
+    val network = BackupNetworkAccess.get(context)
+    setupNetworkPrivacy(binding, network)
     val destination = binding.RemoteDestination
     val backupNow = binding.RemoteBackupNow
     val restoreRow = binding.RemoteRestore
@@ -98,6 +103,7 @@ internal fun Fragment.setupRemoteBackup(
         runRemoteAction {
             val config = withContext(Dispatchers.IO) { RemoteBackupSettings.load(context) }
             when {
+                !network.enabled -> showToast(R.string.network_enable_first)
                 config?.enabled != true -> showToast(R.string.remote_enable_first)
                 !isBackupPasswordSet(preferences.backupPassword.value) ->
                     showToast(R.string.remote_password_needed)
@@ -111,6 +117,10 @@ internal fun Fragment.setupRemoteBackup(
     restoreRow.root.setOnClickListener {
         runRemoteAction {
             val config = withContext(Dispatchers.IO) { RemoteBackupSettings.load(context) }
+            if (!network.enabled) {
+                showToast(R.string.network_enable_first)
+                return@runRemoteAction
+            }
             if (config == null) {
                 showToast(R.string.remote_configure_first)
                 return@runRemoteAction
@@ -118,7 +128,7 @@ internal fun Fragment.setupRemoteBackup(
             restoreRow.root.isEnabled = false
             try {
                 showToast(R.string.remote_loading)
-                val backups = RemoteBackupDestination(config).list()
+                val backups = RemoteBackupDestination(context, config, BackupNetworkPurpose.RESTORE).list()
                 if (backups.isEmpty()) {
                     showToast(R.string.remote_empty)
                 } else {
@@ -135,6 +145,75 @@ internal fun Fragment.setupRemoteBackup(
             } finally {
                 restoreRow.root.isEnabled = true
             }
+        }
+    }
+}
+
+private fun Fragment.setupNetworkPrivacy(
+    binding: FragmentSettingsBinding,
+    network: BackupNetworkAccess,
+) {
+    val context = requireContext()
+    val access = binding.BackupNetwork
+    access.Title.setText(R.string.network_backup_access)
+    access.Value.setText(R.string.network_backup_explanation)
+    access.Chevron.isVisible = false
+    access.Toggle.isVisible = true
+    access.Toggle.contentDescription = getString(R.string.network_backup_access)
+    access.Toggle.isSaveEnabled = false
+    access.Toggle.isChecked = network.enabled
+
+    fun changeAccess() {
+        access.root.isEnabled = false
+        access.Toggle.isEnabled = false
+        runRemoteAction {
+            try {
+                RemoteBackupWork.setNetworkEnabled(context, !network.enabled)
+            } finally {
+                access.Toggle.isChecked = network.enabled
+                access.Toggle.isEnabled = true
+                access.root.isEnabled = true
+            }
+        }
+    }
+
+    access.root.setOnClickListener { changeAccess() }
+    access.Toggle.setOnClickListener {
+        access.Toggle.isChecked = network.enabled
+        changeAccess()
+    }
+
+    val activity = binding.NetworkActivity
+    activity.Title.setText(R.string.network_activity)
+    activity.Value.setText(R.string.network_activity_summary)
+    activity.root.setOnClickListener {
+        runRemoteAction {
+            val uses = withContext(Dispatchers.IO) { network.recentUses() }
+            val dateFormat = android.text.format.DateFormat.getMediumDateFormat(context)
+            val timeFormat = android.text.format.DateFormat.getTimeFormat(context)
+            val dialog = MaterialAlertDialogBuilder(context)
+                .setTitle(R.string.network_activity)
+                .setPositiveButton(android.R.string.ok, null)
+            if (uses.isEmpty()) {
+                dialog.setMessage(R.string.network_activity_empty)
+            } else {
+                dialog.setItems(uses.map { use ->
+                    val purpose = when (use.purpose) {
+                        BackupNetworkPurpose.UPLOAD -> R.string.network_purpose_upload
+                        BackupNetworkPurpose.RESTORE -> R.string.network_purpose_restore
+                        BackupNetworkPurpose.CONNECTION_TEST -> R.string.remote_test
+                    }
+                    val date = Date(use.time)
+                    getString(
+                        R.string.network_activity_entry,
+                        dateFormat.format(date),
+                        timeFormat.format(date),
+                        use.host,
+                        getString(purpose),
+                    )
+                }.toTypedArray(), null)
+            }
+            showForView(dialog.create())
         }
     }
 }
@@ -219,11 +298,16 @@ private fun Fragment.showRemoteConfiguration(
         }
     }
     test.setOnClickListener {
+        if (!BackupNetworkAccess.get(context).enabled) {
+            showToast(R.string.network_enable_first)
+            return@setOnClickListener
+        }
         val config = readConfig() ?: return@setOnClickListener
         runRemoteAction {
             test.isEnabled = false
             try {
-                RemoteBackupDestination(config).testConnection()
+                RemoteBackupDestination(context, config, BackupNetworkPurpose.CONNECTION_TEST)
+                    .testConnection()
                 if (dialog.isShowing) showToast(R.string.remote_test_success)
             } finally {
                 test.isEnabled = true
