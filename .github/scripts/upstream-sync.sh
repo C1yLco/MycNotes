@@ -1,6 +1,22 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+run_sync_write() {
+    local operation=$1 output status
+    shift
+    if output=$("$@" 2>&1); then
+        printf '%s\n' "$output"
+    else
+        status=$?
+        printf '%s\n' "$output" >&2
+        if [[ "$output" =~ (not\ permitted\ to\ create\ or\ approve\ pull\ requests|Resource\ not\ accessible\ by\ integration|HTTP\ 403|write\ access\ to\ repository\ not\ granted|requested\ URL\ returned\ error:\ 403|GH006:|GH013:|refusing\ to\ allow\ a\ GitHub\ App\ to\ create\ or\ update\ workflow) ]]; then
+            echo "::notice::$operation was blocked by GitHub permissions or repository policy. Sync branch: $branch. See docs/upstream-sync.md for manual recovery." >&2
+            exit 0
+        fi
+        return "$status"
+    fi
+}
+
 git fetch --no-tags https://github.com/Crustack/NotallyX.git refs/heads/main
 upstream=$(git rev-parse FETCH_HEAD)
 base=$(git rev-parse origin/main)
@@ -17,7 +33,7 @@ if [[ -n "$pr" ]]; then
     number=$(jq -r '.number' <<< "$pr")
     branch=$(jq -r '.headRefName' <<< "$pr")
 else
-    branch="upstream-sync/$(date -u +%F)-${GITHUB_RUN_ID}"
+    branch="upstream-sync/$upstream"
 fi
 git check-ref-format "refs/heads/$branch"
 [[ "$branch" == upstream-sync/* ]]
@@ -82,7 +98,8 @@ fi
 if [[ -n "$reason" ]]; then
     git switch --detach "$start"
     if [[ -n "$number" && $(jq -r '.isDraft' <<< "$pr") == false ]]; then
-        gh pr ready "$number" --repo "$GITHUB_REPOSITORY" --undo
+        run_sync_write 'Converting the pull request to a draft' \
+            gh pr ready "$number" --repo "$GITHUB_REPOSITORY" --undo
     fi
     if git merge-base --is-ancestor "$start" "$base"; then
         cp "$body" "$report"
@@ -94,19 +111,23 @@ elif git ls-files --error-unmatch -- "$report" >/dev/null 2>&1; then
     git commit -m 'Remove upstream sync review report'
 fi
 
-git push origin "HEAD:refs/heads/$branch"
-gh label create upstream-sync --repo "$GITHUB_REPOSITORY" --force \
-    --color 0366d6 --description 'Upstream synchronization'
+run_sync_write 'Pushing the sync branch' git push origin "HEAD:refs/heads/$branch"
 
 if [[ -n "$number" ]]; then
-    gh api --method PATCH "repos/$GITHUB_REPOSITORY/pulls/$number" -F "body=@$body" >/dev/null
-    gh api --method POST "repos/$GITHUB_REPOSITORY/issues/$number/labels" \
-        -f "labels[]=upstream-sync" >/dev/null
+    run_sync_write 'Updating the pull request' \
+        gh api --method PATCH "repos/$GITHUB_REPOSITORY/pulls/$number" -F "body=@$body" >/dev/null
 else
     draft=()
     if [[ -n "$reason" ]]; then
         draft+=(--draft)
     fi
-    gh pr create --repo "$GITHUB_REPOSITORY" --base main --head "$branch" \
-        --title '同步 NotallyX 上游更新' --body-file "$body" --label upstream-sync "${draft[@]}"
+    run_sync_write 'Creating the pull request' \
+        gh pr create --repo "$GITHUB_REPOSITORY" --base main --head "$branch" \
+            --title '同步 NotallyX 上游更新' --body-file "$body" "${draft[@]}"
 fi
+
+run_sync_write 'Creating the sync label' \
+    gh label create upstream-sync --repo "$GITHUB_REPOSITORY" --force \
+        --color 0366d6 --description 'Upstream synchronization'
+run_sync_write 'Labeling the pull request' \
+    gh pr edit "${number:-$branch}" --repo "$GITHUB_REPOSITORY" --add-label upstream-sync

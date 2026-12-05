@@ -4,8 +4,8 @@ MycNotes 每周一北京时间 10:23 检查 [Crustack/NotallyX 的 main 分支](
 
 ## 同步和审查
 
-1. 如果本仓库的 `main` 已包含当前上游提交，本轮直接结束。否则，工作流更新已有的同仓库同步 PR，或建立 `upstream-sync/<UTC 日期>-<运行编号>` 分支并向 `main` 创建带 `upstream-sync` 标签的 PR。更新分支使用 Git 合并和普通推送。工作流只推送同步分支，最终合并由维护者执行。
-2. 在 **Settings → Actions → General → Workflow permissions** 启用 **Allow GitHub Actions to create and approve pull requests**，让内置的 `GITHUB_TOKEN` 能创建 PR。同步流程仅使用该选项的创建能力。若 PR 页面显示 **Approve workflows to run**，在查看上游改动后，由具有写权限的维护者批准运行。Android CI 会执行 `assembleDebug testDebugUnitTest`。合并前在 Checks 中查看构建、单元测试和依赖审查结果。
+1. 如果本仓库的 `main` 已包含当前上游提交，本轮直接结束。否则，工作流更新已有的同仓库同步 PR，或使用 `upstream-sync/<上游提交 SHA>` 分支向 `main` 创建 PR，并尝试添加 `upstream-sync` 标签。同一上游提交重试时会复用分支。工作流只推送同步分支，最终合并由维护者执行。
+2. 自动创建 PR 需要仓库允许 Actions 创建 PR。若权限或分支规则阻止操作，运行日志会显示受阻的操作和同步分支名。若分支已推送，维护者可以从该分支手动创建 PR。若推送受阻，维护者可在本地合并上游并用自己的权限推送同步分支。若只有添加标签受阻，可在 PR 页面手动添加。若 PR 页面显示 **Approve workflows to run**，在查看上游改动后，由具有写权限的维护者批准运行。Android CI 会执行 `assembleDebug testDebugUnitTest`。合并前在 Checks 中查看构建、单元测试和依赖审查结果。
 3. 按 PR 正文清单审查界面、GPL-3.0 原文、原作者署名及数据兼容性。最终合入 `main` 时使用 **Create a merge commit**，保留上游提交历史。若使用压缩合并或变基合并，后续同步可能再次提议已经处理过的提交。
 
 ## 处理草稿
@@ -18,4 +18,4 @@ MycNotes 每周一北京时间 10:23 检查 [Crustack/NotallyX 的 main 分支](
 
 Dependabot 每周检查 Gradle 和 GitHub Actions 的版本更新。维护者可在仓库的 **Settings → Advanced Security** 确认已启用 Dependency graph、Dependabot alerts 和 Dependabot security updates。安全更新由 GitHub 根据漏洞告警触发，与每周版本更新分开。
 
-公开仓库可使用免费的 GitHub Dependency Review。它在 PR 上检查 GitHub 依赖图能识别的新增依赖和已知漏洞。Gradle 的解析结果和传递依赖覆盖取决于依赖图已有的数据，此配置没有额外提交 Gradle 依赖图，检查通过仍需人工核对重要依赖变化。
+GitHub Dependency Review 会尝试检查依赖图识别的新增依赖和已知漏洞。结果仅供参考，发现问题或遇到 API 拒绝访问时均不会阻止 PR。依赖图关闭时，请在审查时手动核对依赖变更。
