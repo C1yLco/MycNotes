@@ -26,10 +26,14 @@ fun List<ListItem>.sortChecklist(sort: ChecklistSort): List<ListItem> {
 /** Change one row's indentation within the two-level checklist. */
 fun List<ListItem>.setSubtask(position: Int, indent: Boolean): Boolean {
     val item = getOrNull(position) ?: return false
-    if (item.isChild == indent || item.children.isNotEmpty()) return false
+    if (item.isChild == indent) return false
     val parent = take(position).lastOrNull { !it.isChild } ?: return false
     if (indent) {
-        parent.children.add(item)
+        val nextChild = parent.children.indexOfFirst { compareValues(it.order, item.order) > 0 }
+        val childIndex = if (nextChild >= 0) nextChild else parent.children.size
+        parent.children.add(childIndex, item)
+        parent.children.addAll(childIndex + 1, item.children)
+        item.children.clear()
     } else {
         val index = parent.children.indexOfFirst { it.id == item.id }
         if (index < 0) return false

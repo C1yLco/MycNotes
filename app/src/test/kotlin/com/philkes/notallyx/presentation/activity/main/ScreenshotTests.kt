@@ -23,9 +23,10 @@ import androidx.test.espresso.action.ViewActions.typeText
 import androidx.test.espresso.assertion.ViewAssertions.doesNotExist
 import androidx.test.espresso.assertion.ViewAssertions.matches
 import androidx.test.espresso.matcher.RootMatchers.isDialog
+import androidx.test.espresso.matcher.ViewMatchers.hasDescendant
 import androidx.test.espresso.matcher.ViewMatchers.isDisplayed
 import androidx.test.espresso.matcher.ViewMatchers.isRoot
-import androidx.test.espresso.matcher.ViewMatchers.hasDescendant
+import androidx.test.espresso.matcher.ViewMatchers.withContentDescription
 import androidx.test.espresso.matcher.ViewMatchers.withId
 import androidx.test.espresso.matcher.ViewMatchers.withText
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -184,12 +185,15 @@ class ScreenshotTests {
             val subtask = onView(allOf(withText("Vegetables"), isDisplayed()))
 
             subtask.check(matches(isDisplayed()))
+            collapse.check(matches(withContentDescription(R.string.todo_collapse)))
             collapse.perform(click())
+            collapse.check(matches(withContentDescription(R.string.todo_expand)))
             subtask.check(doesNotExist())
             onView(isRoot()).captureRoboImage(
                 "${ScreenshotTests::class.java.simpleName}/checklist/collapsed.png"
             )
             collapse.perform(click())
+            collapse.check(matches(withContentDescription(R.string.todo_collapse)))
             subtask.check(matches(isDisplayed()))
             onView(isRoot()).captureRoboImage(
                 "${ScreenshotTests::class.java.simpleName}/checklist/expanded.png"

@@ -21,7 +21,11 @@ class ChecklistOperationsTest {
         assertFalse(second.isChild)
         assertTrue(first.children.isEmpty())
         assertEquals(listOf(third), second.children)
-        assertFalse(rows.setSubtask(1, true))
+        assertTrue(rows.setSubtask(1, true))
+        assertTrue(second.isChild)
+        assertTrue(third.isChild)
+        assertTrue(second.children.isEmpty())
+        assertEquals(listOf(second, third), first.children)
     }
 
     @Test

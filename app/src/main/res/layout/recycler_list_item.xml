@@ -82,9 +82,8 @@
                     android:layout_height="48dp"
                     android:background="?attr/selectableItemBackgroundBorderless"
                     android:contentDescription="@string/todo_collapse"
-                    android:rotation="90"
                     android:visibility="gone"
-                    app:srcCompat="@drawable/design_chevron" />
+                    app:srcCompat="@drawable/design_chevron_down" />
 
                 <ImageButton
                     android:id="@+id/Indent"

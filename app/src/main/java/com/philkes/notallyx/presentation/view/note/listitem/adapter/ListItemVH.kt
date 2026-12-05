@@ -155,7 +155,9 @@ class ListItemVH(
             contentDescription = context.getString(
                 if (item.collapsed) R.string.todo_expand else R.string.todo_collapse
             )
-            rotation = if (item.collapsed) 0f else 90f
+            setImageResource(
+                if (item.collapsed) R.drawable.design_chevron else R.drawable.design_chevron_down
+            )
             setOnClickListener { listManager.toggleCollapsed(absoluteAdapterPosition, inCheckedList) }
         }
         binding.Indent.apply {
