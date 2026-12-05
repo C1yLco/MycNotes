@@ -2,6 +2,7 @@ package android.print
 
 import android.content.ContentResolver
 import android.content.Context
+import android.os.Build
 import android.util.Log
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
@@ -23,13 +24,24 @@ fun Context.printPdf(
     loadImage: (WebResourceRequest) -> WebResourceResponse?,
 ) {
     val webView = WebView(this)
+    webView.settings.apply {
+        blockNetworkLoads = true
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) safeBrowsingEnabled = false
+    }
     webView.webViewClient =
         object : WebViewClient() {
 
             override fun shouldInterceptRequest(
                 view: WebView,
                 request: WebResourceRequest,
-            ): WebResourceResponse? = loadImage(request)
+            ): WebResourceResponse? {
+                val scheme = request.url.scheme
+                if (scheme != "http" && scheme != "https") return null
+                return loadImage(request)
+                    ?: WebResourceResponse("text/plain", "UTF-8", ByteArray(0).inputStream())
+            }
+
+            override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest) = true
 
             private var printing = false
 

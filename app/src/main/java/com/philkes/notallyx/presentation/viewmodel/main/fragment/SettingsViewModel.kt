@@ -43,6 +43,7 @@ import com.philkes.notallyx.utils.cancelPinAndReminders
 import com.philkes.notallyx.utils.deleteAttachments
 import com.philkes.notallyx.utils.log
 import com.philkes.notallyx.utils.toMessage
+import com.philkes.notallyx.utils.network.BackupNetworkPurpose
 import java.io.File
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineExceptionHandler
@@ -214,7 +215,8 @@ class SettingsViewModel(
                 withContext(Dispatchers.IO) {
                     val download = File.createTempFile("remote-restore-", ".zip", app.cacheDir)
                     file = download
-                    RemoteBackupDestination(config).download(backup, download)
+                    RemoteBackupDestination(app, config, BackupNetworkPurpose.RESTORE)
+                        .download(backup, download)
                     app.importZip(
                         Uri.fromFile(download),
                         password,

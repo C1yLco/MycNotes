@@ -15,6 +15,9 @@ import androidx.work.WorkerParameters
 import com.philkes.notallyx.presentation.viewmodel.preference.NotallyXPreferences
 import com.philkes.notallyx.utils.backup.createVerifiedRemoteArchive
 import com.philkes.notallyx.utils.backup.isBackupPasswordSet
+import com.philkes.notallyx.utils.network.BackupNetworkAccess
+import com.philkes.notallyx.utils.network.BackupNetworkPurpose
+import com.philkes.notallyx.utils.network.NetworkDeniedException
 import java.io.File
 import java.io.IOException
 import java.util.concurrent.TimeUnit
@@ -40,14 +43,21 @@ internal object RemoteBackupWork {
                 require(isBackupPasswordSet(password))
             }
             RemoteBackupSettings.save(context, config)
-            updateSchedule(context, config.enabled)
+            updateSchedule(context, config.enabled && BackupNetworkAccess.get(context).enabled)
         }
     }
 
     suspend fun reconcile(context: Context) = withContext(Dispatchers.IO) {
         scheduling.withLock {
-            val config = RemoteBackupSettings.load(context) ?: return@withLock
-            updateSchedule(context, config.enabled)
+            val enabled = BackupNetworkAccess.get(context).enabled
+            updateSchedule(context, enabled && RemoteBackupSettings.load(context)?.enabled == true)
+        }
+    }
+
+    suspend fun setNetworkEnabled(context: Context, enabled: Boolean) = withContext(Dispatchers.IO) {
+        scheduling.withLock {
+            BackupNetworkAccess.get(context).setEnabled(enabled)
+            updateSchedule(context, enabled && RemoteBackupSettings.load(context)?.enabled == true)
         }
     }
 
@@ -88,9 +98,14 @@ class RemoteBackupWorker(context: Context, params: WorkerParameters) : Coroutine
                 runBackup()
             } catch (e: CancellationException) {
                 throw e
+            } catch (_: NetworkDeniedException) {
+                Result.failure()
             } catch (e: IOException) {
                 currentCoroutineContext().ensureActive()
-                if (runAttemptCount < 4 && (e !is RemoteHttpException || e.retryable)) {
+                if (
+                    BackupNetworkAccess.get(applicationContext).enabled &&
+                        runAttemptCount < 4 && (e !is RemoteHttpException || e.retryable)
+                ) {
                     Result.retry()
                 } else {
                     Result.failure()
@@ -104,6 +119,7 @@ class RemoteBackupWorker(context: Context, params: WorkerParameters) : Coroutine
 
     private suspend fun runBackup(): Result {
         val app = applicationContext as ContextWrapper
+        if (!BackupNetworkAccess.get(app).enabled) return Result.failure()
         val config = RemoteBackupSettings.load(app) ?: return Result.failure()
         val preferences = NotallyXPreferences.getInstance(app)
         val password = preferences.backupPassword.getFreshValue()
@@ -115,10 +131,11 @@ class RemoteBackupWorker(context: Context, params: WorkerParameters) : Coroutine
         try {
             val archive = File(work, "backup.zip")
             if (!app.createVerifiedRemoteArchive(archive, password)) return Result.failure()
-            val published = RemoteBackupDestination(config).publish(archive, owner, config.keep) {
-                RemoteBackupSettings.load(app) == config &&
-                    preferences.backupPassword.getFreshValue() == password
-            }
+            val published = RemoteBackupDestination(app, config, BackupNetworkPurpose.UPLOAD)
+                .publish(archive, owner, config.keep) {
+                    RemoteBackupSettings.load(app) == config &&
+                        preferences.backupPassword.getFreshValue() == password
+                }
             return if (published) Result.success() else Result.failure()
         } finally {
             work.deleteRecursively()

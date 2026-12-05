@@ -239,6 +239,31 @@
             style="@style/PreferenceHeader"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:text="@string/network_privacy" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:background="@drawable/design_group"
+            android:clipToOutline="true"
+            android:divider="@drawable/design_hairline"
+            android:showDividers="middle">
+
+            <include
+                android:id="@+id/BackupNetwork"
+                layout="@layout/preference" />
+
+            <include
+                android:id="@+id/NetworkActivity"
+                layout="@layout/preference" />
+
+        </LinearLayout>
+
+        <TextView
+            style="@style/PreferenceHeader"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
             android:text="@string/remote_backup" />
 
         <LinearLayout

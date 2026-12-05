@@ -482,4 +482,14 @@
     <string name="remote_restore_failed">Could not restore this backup. Check the backup password and try again.</string>
     <string name="remote_schedule_on">%1$s · Daily uploads on</string>
     <string name="remote_schedule_off">%1$s · Uploads off</string>
+    <string name="network_privacy">Privacy and network</string>
+    <string name="network_backup_access">Allow network for remote backups</string>
+    <string name="network_backup_explanation">Off by default. Allows only S3 and WebDAV backup, restore, and connection tests while those operations run. Enabling this can resume an existing backup schedule.</string>
+    <string name="network_activity">Recent network activity</string>
+    <string name="network_activity_summary">Up to 50 connection attempts, stored on this device.</string>
+    <string name="network_activity_empty">No backup network activity recorded.</string>
+    <string name="network_activity_entry">%1$s %2$s\n%3$s · %4$s</string>
+    <string name="network_purpose_upload">Remote backup upload and maintenance</string>
+    <string name="network_purpose_restore">Browse or restore remote backups</string>
+    <string name="network_enable_first">Allow remote backup network access under Privacy and network first.</string>
 </resources>

@@ -1,25 +1,19 @@
 ## Privacy Policy
 
-This privacy policy applies to the NotallyX app (hereby referred to as "Application") for mobile devices that was created as an Open Source service. This service is intended for use "AS IS".
+MycNotes is an open-source fork of NotallyX. No registration is required. The app does not collect analytics, usage statistics, or precise location. Notes and attachments are stored on your device.
 
-### What information does the Application obtain and how is it used?
+### Network access
 
-The Application does not obtain any information when you download and use it. Registration is not required to use the Application.
+MycNotes starts with app network access off. In **Settings → Privacy and network**, you can allow network access for remote backups. Only HTTPS operations for your S3 or WebDAV destination are allowed, including connection tests, encrypted backup uploads, backup maintenance, and browsing or downloading backups for restore. Scheduled uploads also require an enabled remote backup schedule. Turning network access off blocks new requests and cancels active backup connections. A request the server has already received may still complete there.
 
-### Does the Application collect precise real time location information of the device?
+MycNotes retains Android's `INTERNET` permission to support these optional backup operations. It does not fetch remote images, generate network link previews, or check for updates itself.
 
-This Application does not collect precise information about the location of your mobile device.
+### Backup and sharing
 
-### Do third parties see and/or have access to information obtained by the Application?
+When you use remote backup, your chosen storage provider receives your connection details and encrypted backup files. The provider can see metadata such as your IP address, backup size, and time of access. If you open a link in another app or choose a document provider to import, export, or store files, that app or provider may use its own network connection and privacy policy. Android's system backup is managed separately by Android.
 
-Since the Application does not collect any information, no data is shared with third parties.
-
-### Your Consent
-
-By using the Application, you are consenting to this Privacy Policy now and as amended by the developer.
+The recent network activity log keeps the last 50 authorized request attempts on this device. Each entry includes the time, destination host, and purpose. The log omits paths, credentials, and note contents. Entries record attempts and can include failed connections.
 
 ### Contact Us
 
-If you have any questions regarding privacy while using the Application, or have questions about the practices, please contact us via email at philkeyplaystore@gmail.com.
-
-This privacy policy is effective as of 2024-10-30
+The upstream NotallyX privacy policy, effective 2024-10-30, lists philkeyplaystore@gmail.com as the contact for NotallyX privacy questions.

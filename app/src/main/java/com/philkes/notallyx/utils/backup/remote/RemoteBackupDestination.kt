@@ -1,6 +1,10 @@
 package com.philkes.notallyx.utils.backup.remote
 
+import android.content.Context
 import com.philkes.notallyx.utils.backup.BackupCrypto
+import com.philkes.notallyx.utils.network.BackupNetworkAccess
+import com.philkes.notallyx.utils.network.BackupNetworkPurpose
+import com.philkes.notallyx.utils.network.BackupNetworkRequest
 import java.io.File
 import java.io.IOException
 import java.io.InputStream
@@ -11,7 +15,6 @@ import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
 import java.util.UUID
-import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
@@ -23,7 +26,6 @@ import kotlinx.coroutines.withTimeoutOrNull
 import okhttp3.Credentials
 import okhttp3.HttpUrl
 import okhttp3.MediaType.Companion.toMediaType
-import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody
 import okhttp3.RequestBody.Companion.asRequestBody
@@ -72,7 +74,12 @@ internal class RemoteHttpException(val status: Int) : IOException("Remote storag
     val retryable: Boolean get() = status in listOf(408, 409, 423, 425, 429) || status >= 500
 }
 
-internal class RemoteBackupDestination(private val config: RemoteBackupConfig) {
+internal class RemoteBackupDestination(
+    context: Context,
+    private val config: RemoteBackupConfig,
+    private val purpose: BackupNetworkPurpose,
+) {
+    private val client = BackupNetworkAccess.get(context).client
     private val s3 = config.protocol == RemoteProtocol.S3
     private val folder = config.url().let { endpoint ->
         val builder = endpoint.newBuilder()
@@ -273,6 +280,7 @@ internal class RemoteBackupDestination(private val config: RemoteBackupConfig) {
         read: (Response) -> T,
     ): T = withContext(Dispatchers.IO) {
         val request = Request.Builder().url(url).method(method, body)
+            .tag(BackupNetworkRequest::class.java, BackupNetworkRequest(purpose, folder))
             .header("Accept-Encoding", "identity")
         headers.forEach { (name, value) -> request.header(name, value) }
         if (s3) {
@@ -318,15 +326,6 @@ internal class RemoteBackupDestination(private val config: RemoteBackupConfig) {
         val source = body.source()
         if (source.request(8L * 1024 * 1024 + 1)) throw IOException("Remote XML response is too large")
         return XmlElement.parse(source.inputStream())
-    }
-
-    private companion object {
-        val client = OkHttpClient.Builder()
-            .followRedirects(false)
-            .followSslRedirects(false)
-            .retryOnConnectionFailure(false)
-            .callTimeout(3, TimeUnit.MINUTES)
-            .build()
     }
 }
 
