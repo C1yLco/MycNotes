@@ -20,10 +20,8 @@ import com.philkes.notallyx.R
 import com.philkes.notallyx.R.string.auto_backup_failed
 import com.philkes.notallyx.R.string.crash_export_backup_failed
 import com.philkes.notallyx.R.string.report_bug
-import com.philkes.notallyx.data.NotallyDatabase
 import com.philkes.notallyx.databinding.ActivityErrorBinding
 import com.philkes.notallyx.presentation.exportedText
-import com.philkes.notallyx.presentation.restartApplication
 import com.philkes.notallyx.presentation.setCancelButton
 import com.philkes.notallyx.presentation.setupProgressDialog
 import com.philkes.notallyx.presentation.showToast
@@ -32,10 +30,8 @@ import com.philkes.notallyx.presentation.viewmodel.ExportMimeType
 import com.philkes.notallyx.presentation.viewmodel.preference.NotallyXPreferences
 import com.philkes.notallyx.utils.backup.FILE_TIMESTAMP_FORMAT
 import com.philkes.notallyx.utils.backup.backupDatabaseFiles
-import com.philkes.notallyx.utils.backup.copyDatabase
 import com.philkes.notallyx.utils.backup.exportAsZip
 import com.philkes.notallyx.utils.backup.exportRawDatabase
-import com.philkes.notallyx.utils.backup.importRawDatabase
 import java.io.File
 import java.util.Date
 import kotlinx.coroutines.CoroutineExceptionHandler
@@ -275,62 +271,6 @@ class ErrorActivity : AppCompatActivity() {
                             application.showToast(
                                 "${getString(R.string.exported)} ${getString(R.string.database)}"
                             )
-                            MaterialAlertDialogBuilder(this@ErrorActivity)
-                                .apply {
-                                    setTitle(R.string.database)
-                                    setMessage(R.string.reimport_database_message)
-                                    setPositiveButton(R.string.reimport_database) { dialog, _ ->
-                                        dialog.cancel()
-                                        val exceptionHandler =
-                                            CoroutineExceptionHandler { _, throwable ->
-                                                showErrorDialog(
-                                                    throwable,
-                                                    R.string.reimport_database_failed,
-                                                    getString(
-                                                        crash_export_backup_failed,
-                                                        getString(report_bug),
-                                                    ),
-                                                    originalStacktrace =
-                                                        throwable.stackTraceToString(),
-                                                )
-                                            }
-                                        lifecycleScope.launch(exceptionHandler) {
-                                            val importResult =
-                                                withContext(Dispatchers.IO) {
-                                                    val (_, databaseCopy) =
-                                                        copyDatabase(
-                                                            suffix = "_BACKUP_BEFORE_REIMPORT"
-                                                        )
-                                                    databaseCopy.copyToLarge(
-                                                        File(
-                                                            getLogsDir(),
-                                                            "${NotallyDatabase.DATABASE_NAME}_BACKUP_BEFORE_REIMPORT.sqlite",
-                                                        ),
-                                                        overwrite = true,
-                                                        deleteSourceFile = true,
-                                                    )
-                                                    deleteDatabase(NotallyDatabase.DATABASE_NAME)
-                                                    NotallyDatabase.clearInstance()
-                                                    application.importRawDatabase(
-                                                        uri,
-                                                        false,
-                                                        backupProgress,
-                                                    )
-                                                }
-                                            MaterialAlertDialogBuilder(this@ErrorActivity)
-                                                .setMessage(
-                                                    this@ErrorActivity.toMessage(importResult)
-                                                )
-                                                .setPositiveButton(R.string.restart_app) { _, _ ->
-                                                    restartApplication()
-                                                }
-                                                .setCancelButton()
-                                                .show()
-                                        }
-                                    }
-                                    setCancelButton()
-                                }
-                                .show()
                         }
                     }
                 }

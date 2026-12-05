@@ -433,4 +433,14 @@
     <string name="yearly">Yearly</string>
     <string name="years">Years</string>
     <string name="your_notes_associated">Your notes attached to this label will not be deleted</string>
+    <string name="database_recovery_title">Database recovery</string>
+    <string name="database_recovery_message">MycNotes could not open your notes. The database files are kept for recovery. Retry opening them, restore the latest automatic backup, or export the raw files as a ZIP for manual recovery. Keep this ZIP private.</string>
+    <string name="database_recovery_retry">Retry</string>
+    <string name="database_recovery_restore">Restore backup</string>
+    <string name="database_recovery_export">Export raw files</string>
+    <string name="database_recovery_restore_confirm">Restore the latest automatic backup? The current database files will be kept separately. The restored notes will reflect the backup date, and database encryption and app lock will be turned off.</string>
+    <string name="database_recovery_no_backup">No automatic backup is available in the configured backup folder.</string>
+    <string name="database_recovery_exported">Raw database files exported</string>
+    <string name="database_recovery_failed">The recovery action could not be completed. Check access to storage and any backup password, or try another recovery option.</string>
+    <string name="database_recovery_working">Working with the database files…</string>
 </resources>

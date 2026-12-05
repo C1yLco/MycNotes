@@ -8,29 +8,25 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.lifecycleScope
 import com.philkes.notallyx.NotallyXApplication
 import com.philkes.notallyx.R
+import com.philkes.notallyx.data.DatabaseReplacement
+import com.philkes.notallyx.data.DatabaseReplacementFiles
 import com.philkes.notallyx.data.NotallyDatabase
-import com.philkes.notallyx.data.NotallyDatabase.Companion.DATABASE_NAME
 import com.philkes.notallyx.databinding.ActivityDatabaseTransitionBinding
 import com.philkes.notallyx.presentation.activity.main.MainActivity
 import com.philkes.notallyx.presentation.showToast
 import com.philkes.notallyx.presentation.viewmodel.preference.BiometricLock
 import com.philkes.notallyx.presentation.viewmodel.preference.NotallyXPreferences
 import com.philkes.notallyx.presentation.viewmodel.preference.Theme
-import com.philkes.notallyx.utils.backup.FILE_TIMESTAMP_FORMAT
-import com.philkes.notallyx.utils.backup.copyDatabase
 import com.philkes.notallyx.utils.copyToLarge
-import com.philkes.notallyx.utils.getExternalBackupsDirectory
 import com.philkes.notallyx.utils.log
 import com.philkes.notallyx.utils.migrateAllAttachments
 import com.philkes.notallyx.utils.security.DecryptionException
 import com.philkes.notallyx.utils.security.EncryptionException
-import com.philkes.notallyx.utils.security.decryptDatabase
-import com.philkes.notallyx.utils.security.encryptDatabase
-import com.philkes.notallyx.utils.security.isEncryptedDatabase
+import com.philkes.notallyx.utils.security.convertDatabaseFile
+import com.philkes.notallyx.utils.security.getInitializedCipherForDecryption
 import com.philkes.notallyx.utils.security.isUnencryptedDatabase
 import com.philkes.notallyx.utils.showErrorDialog
 import java.io.File
-import java.util.Date
 import javax.crypto.Cipher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -50,7 +46,6 @@ class DatabaseTransitionActivity : AppCompatActivity() {
 
         val binding = ActivityDatabaseTransitionBinding.inflate(layoutInflater)
         setContentView(binding.root)
-        if (savedInstanceState != null) return
 
         val actionName = intent.getStringExtra(EXTRA_ACTION)
         val action =
@@ -138,6 +133,7 @@ class DatabaseTransitionActivity : AppCompatActivity() {
                                 ),
                             )
                         dialog?.setOnDismissListener { launchMainActivity() }
+                            ?: launchMainActivity()
                     }
                     is DecryptionException -> {
                         val dialog =
@@ -150,6 +146,7 @@ class DatabaseTransitionActivity : AppCompatActivity() {
                                 ),
                             )
                         dialog?.setOnDismissListener { launchMainActivity() }
+                            ?: launchMainActivity()
                     }
                     else -> {
                         val dialog =
@@ -159,6 +156,7 @@ class DatabaseTransitionActivity : AppCompatActivity() {
                                 e.message ?: "Database migration failed",
                             )
                         dialog?.setOnDismissListener { launchMainActivity() }
+                            ?: launchMainActivity()
                     }
                 }
             }
@@ -224,11 +222,11 @@ class DatabaseTransitionActivity : AppCompatActivity() {
             preferences: NotallyXPreferences,
             callback: (() -> Unit)? = null,
         ) {
-            val database = NotallyDatabase.getDatabase(app)
             withContext(Dispatchers.IO) {
+                val database = checkNotNull(NotallyDatabase.getDatabase(app).value)
                 NotallyDatabase.startReplacement()
                 try {
-                    database.value!!.checkpoint()
+                    database.checkpointForReplacement()
                     NotallyDatabase.clearInstance()
                     val targetDirectory = NotallyDatabase.getExternalDatabaseFile(app).parentFile
                     NotallyDatabase.getExternalDatabaseFiles(app).forEach { it.delete() }
@@ -250,6 +248,8 @@ class DatabaseTransitionActivity : AppCompatActivity() {
                                 "Moving internal '${internalDatabaseFiles.map { it.name }}' to public '$targetDirectory' folder failed",
                                 e,
                             )
+                        } finally {
+                            notallyDatabase.close()
                         }
                     if (!ping) {
                         throw RuntimeException(
@@ -272,11 +272,11 @@ class DatabaseTransitionActivity : AppCompatActivity() {
             preferences: NotallyXPreferences,
             callback: (() -> Unit)? = null,
         ) {
-            val database = NotallyDatabase.getDatabase(app)
             withContext(Dispatchers.IO) {
+                val database = checkNotNull(NotallyDatabase.getDatabase(app).value)
                 NotallyDatabase.startReplacement()
                 try {
-                    database.value!!.checkpoint()
+                    database.checkpointForReplacement()
                     NotallyDatabase.clearInstance()
                     val targetDirectory = NotallyDatabase.getInternalDatabaseFile(app).parentFile
                     NotallyDatabase.getInternalDatabaseFiles(app).forEach { it.delete() }
@@ -298,6 +298,8 @@ class DatabaseTransitionActivity : AppCompatActivity() {
                                 "Moving public '${externalDatabaseFiles.map { it.name }}' to internal '$targetDirectory' folder failed",
                                 e,
                             )
+                        } finally {
+                            notallyDatabase.close()
                         }
                     if (!ping) {
                         throw RuntimeException(
@@ -320,50 +322,14 @@ class DatabaseTransitionActivity : AppCompatActivity() {
             preferences: NotallyXPreferences,
             cipher: Cipher,
         ) {
-            val passphrase = preferences.databaseEncryptionKey.init(cipher)
-            withContext(Dispatchers.IO) {
-                preferences.iv.save(cipher.iv)
-                NotallyDatabase.startReplacement()
-                try {
-                    val (_, dbFileCopy) = app.copyDatabase(suffix = "-encrypt")
-                    val (_, dbFileBackup) = app.copyDatabase(suffix = "-encrypt-backup")
-                    NotallyDatabase.clearInstance()
-                    encryptDatabase(app, dbFileCopy, passphrase)
-                    val originalDbFiles = NotallyDatabase.getCurrentDatabaseFiles(app)
-                    originalDbFiles.forEach { it.delete() }
-                    val originalDbFile = NotallyDatabase.getCurrentDatabaseFile(app)
-                    dbFileCopy.copyToLarge(
-                        originalDbFile,
-                        overwrite = true,
-                        deleteSourceFile = true,
-                    )
-                    if (originalDbFile.isUnencryptedDatabase(app)) {
-                        dbFileBackup.copyToLarge(originalDbFile, overwrite = true)
-                        val externalBackupFile =
-                            File(
-                                app.getExternalBackupsDirectory(),
-                                "${DATABASE_NAME}_Backup_before_encryption_${FILE_TIMESTAMP_FORMAT.format(
-                                    Date()
-                                )}",
-                            )
-                        dbFileBackup.copyToLarge(
-                            externalBackupFile,
-                            overwrite = true,
-                            deleteSourceFile = true,
-                        )
-                        throw EncryptionException(
-                            "Encrypt succeeded but overwritten database is not encrypted, restored unencrypted database and created additional backup at ${externalBackupFile.absolutePath}"
-                        )
-                    }
-                } catch (e: Exception) {
-                    NotallyDatabase.postNewInstance(app, biometricLock = BiometricLock.DISABLED)
-                    throw e
+            try {
+                replaceEncryption(app, DatabaseReplacement.ENCRYPT) {
+                    preferences.iv.saveChecked(cipher.iv)
+                    preferences.databaseEncryptionKey.init(cipher)
                 }
+            } catch (e: Exception) {
+                throw EncryptionException("Database encryption failed", e)
             }
-            NotallyDatabase.postNewInstance(app, biometricLock = BiometricLock.ENABLED)
-            preferences.fallbackDatabaseEncryptionKey.save(passphrase)
-            preferences.biometricLock.save(BiometricLock.ENABLED)
-            preferences.biometricLockEncryptsDb.save(true)
         }
 
         suspend fun disableBiometricsEncryption(
@@ -373,63 +339,69 @@ class DatabaseTransitionActivity : AppCompatActivity() {
             keepBiometricLockEnabled: Boolean = false,
             callback: (() -> Unit)? = null,
         ) {
-            val targetLockState =
-                if (keepBiometricLockEnabled) BiometricLock.ENABLED else BiometricLock.DISABLED
-            if (!preferences.biometricLockEncryptsDb.value) {
-                NotallyDatabase.postNewInstance(app, biometricLock = targetLockState)
-                preferences.biometricLock.save(targetLockState)
-                preferences.biometricLockEncryptsDb.save(false)
-                callback?.invoke()
-                return
-            }
-            val encryptedPassphrase = preferences.databaseEncryptionKey.value
-            val passphrase =
-                cipher?.doFinal(encryptedPassphrase)
-                    ?: preferences.fallbackDatabaseEncryptionKey.value!!
-            withContext(Dispatchers.IO) {
-                NotallyDatabase.startReplacement()
-                try {
-                    val (_, dbFileCopy) = app.copyDatabase(decrypt = false, suffix = "-decrypt")
-                    val (_, dbFileBackup) =
-                        app.copyDatabase(decrypt = false, suffix = "-decrypt-backup")
-                    NotallyDatabase.clearInstance()
-                    decryptDatabase(app, dbFileCopy, passphrase)
-                    val originalDbFiles = NotallyDatabase.getCurrentDatabaseFiles(app)
-                    originalDbFiles.forEach { it.delete() }
-                    val originalDbFile = NotallyDatabase.getCurrentDatabaseFile(app)
-                    dbFileCopy.copyToLarge(
-                        originalDbFile,
-                        overwrite = true,
-                        deleteSourceFile = true,
-                    )
-                    if (originalDbFile.isEncryptedDatabase(app)) {
-                        dbFileBackup.copyToLarge(originalDbFile, overwrite = true)
-                        val externalBackupFile =
-                            File(
-                                app.getExternalBackupsDirectory(),
-                                "${DATABASE_NAME}_Backup_before_decryption_${FILE_TIMESTAMP_FORMAT.format(
-                                    Date()
-                                )}",
-                            )
-                        dbFileBackup.copyToLarge(
-                            externalBackupFile,
-                            overwrite = true,
-                            deleteSourceFile = true,
-                        )
-                        throw DecryptionException(
-                            "Decrypt succeeded but overwritten database is still encrypted, restored encrypted database and created additional backup at ${externalBackupFile.absolutePath}"
+            val replacement =
+                if (keepBiometricLockEnabled) DatabaseReplacement.DECRYPT_KEEP_LOCK
+                else DatabaseReplacement.DECRYPT
+            try {
+                if (preferences.biometricLockEncryptsDb.value) {
+                    replaceEncryption(app, replacement) {
+                        val decryptor =
+                            cipher
+                                ?: getInitializedCipherForDecryption(
+                                    iv = requireNotNull(preferences.iv.value)
+                                )
+                        decryptor.doFinal(preferences.databaseEncryptionKey.value)
+                    }
+                } else {
+                    withContext(Dispatchers.IO) {
+                        preferences.biometricLock.saveChecked(
+                            if (keepBiometricLockEnabled) BiometricLock.ENABLED
+                            else BiometricLock.DISABLED
                         )
                     }
-                } catch (e: Exception) {
-                    NotallyDatabase.postNewInstance(app, biometricLock = BiometricLock.ENABLED)
-                    throw e
                 }
+            } catch (e: Exception) {
+                throw DecryptionException("Database decryption failed", e)
             }
-            NotallyDatabase.postNewInstance(app, biometricLock = targetLockState)
-            preferences.biometricLock.save(targetLockState)
-            preferences.biometricLockEncryptsDb.save(false)
             callback?.invoke()
         }
+
+        private suspend fun replaceEncryption(
+            app: Application,
+            replacement: DatabaseReplacement,
+            getKey: () -> ByteArray,
+        ) =
+            withContext(Dispatchers.IO) {
+                NotallyDatabase.withStartupBlocked {
+                    check(NotallyDatabase.openDatabase(app)) { "Database is unavailable" }
+                    val database = checkNotNull(NotallyDatabase.instance.value)
+                    val files =
+                        DatabaseReplacementFiles(app, NotallyDatabase.getCurrentDatabaseFile(app))
+                    val encrypt = replacement == DatabaseReplacement.ENCRYPT
+                    check(files.live.isUnencryptedDatabase(app) == encrypt) {
+                        "Database format changed before conversion"
+                    }
+                    NotallyDatabase.startReplacement()
+                    try {
+                        database.checkpointForReplacement()
+                        NotallyDatabase.clearInstance()
+                        val key = getKey()
+                        try {
+                            convertDatabaseFile(files.live, files.staged, key, encrypt)
+                            files.replaceConverted(replacement)
+                        } finally {
+                            key.fill(0)
+                        }
+                    } finally {
+                        NotallyDatabase.endReplacement()
+                        // Startup resolves both a completed swap and any failure before the swap.
+                        NotallyDatabase.openDatabase(app, retry = true)
+                    }
+                    check(NotallyDatabase.instance.value != null) {
+                        "Could not reopen database after replacement"
+                    }
+                }
+            }
     }
 }
 

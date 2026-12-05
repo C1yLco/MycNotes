@@ -88,6 +88,25 @@ class EncryptionUtilsTest {
         assertValidDatabase(dbFile, "foo")
     }
 
+    @Test
+    fun verifiedConversionPreservesSourceAndRoundTripsNotes() {
+        val original = loadDatabaseResource("database/unencrypted/NotallyDatabase")
+        val encrypted = File(original.parentFile, "encrypted")
+        val decrypted = File(original.parentFile, "decrypted")
+        val key = byteArrayOf(1, 23, -65, 42)
+        try {
+            convertDatabaseFile(original, encrypted, key, encrypt = true)
+            assertValidDatabase(original, null)
+            Assert.assertTrue(encrypted.isEncryptedDatabase(context))
+
+            convertDatabaseFile(encrypted, decrypted, key, encrypt = false)
+            assertValidDatabase(decrypted, null)
+            Assert.assertTrue(encrypted.isEncryptedDatabase(context))
+        } finally {
+            key.fill(0)
+        }
+    }
+
     private fun assertValidDatabase(dbFile: File, passphrase: String?) {
         if (passphrase != null) Assert.assertTrue(dbFile.isEncryptedDatabase(context))
         else Assert.assertTrue(dbFile.isUnencryptedDatabase(context))

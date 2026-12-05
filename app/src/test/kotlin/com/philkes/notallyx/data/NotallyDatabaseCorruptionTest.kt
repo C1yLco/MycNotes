@@ -1,7 +1,6 @@
 package com.philkes.notallyx.data
 
 import android.app.Application
-import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteException
 import android.os.Environment
 import androidx.sqlite.db.SupportSQLiteOpenHelper
@@ -25,10 +24,7 @@ import java.io.File
 import kotlinx.coroutines.runBlocking
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.After
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertThrows
-import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -38,22 +34,7 @@ import org.robolectric.annotation.SQLiteMode
 import org.robolectric.shadows.ShadowEnvironment
 import org.robolectric.shadows.ShadowLog
 
-/**
- * Validates culprit #1 of `diagnose-database-wipe`: `NotallyDatabase` installs no corruption
- * handler, so Room inherits [SupportSQLiteOpenHelper.Callback.onCorruption], whose default
- * implementation **deletes** `NotallyDatabase`, `NotallyDatabase-wal` and `NotallyDatabase-shm`. A
- * single transient `SQLITE_CORRUPT` therefore destroys every note, while the attachments in the
- * media directories survive - exactly the shape of the user reports.
- *
- * [SQLiteMode.Mode.NATIVE] is asserted explicitly (it is Robolectric's default since 4.9): only in
- * native mode does the real AOSP `android.database.sqlite` code run, so `SQLiteQuery.fillWindow` ->
- * `onCorruption` -> `SQLiteDatabase.deleteDatabase` is executed for real instead of being emulated.
- *
- * Deliberately **not** covered: the SQLCipher configuration of `createInstance`, because
- * `System.loadLibrary("sqlcipher")` cannot load the `net.zetetic` native library on the JVM. Note
- * that path does not delete anyway, as `net.zetetic.database.DefaultDatabaseErrorHandler` returns
- * early when a codec is in use.
- */
+/** Compares AndroidX's default corruption behavior with the application's safe callback. */
 @RunWith(RobolectricTestRunner::class)
 @Config(manifest = Config.NONE, sdk = [35], shadows = [ShadowContextImplMedia::class])
 @SQLiteMode(SQLiteMode.Mode.NATIVE)
@@ -98,16 +79,28 @@ class NotallyDatabaseCorruptionTest {
         assertCorruptionWasReportedByAndroidX()
     }
 
-    /**
-     * TC3: the counter-proof. The exact same corruption as TC1, but Room is built with an open
-     * helper whose `onCorruption` does not delete - the query still fails, yet the database file
-     * (and therefore every note in it) survives. So the deletion comes from the default callback,
-     * and overriding it is by itself enough to prevent the data loss.
-     */
     @Test
-    fun corruptPageWithNonDestructiveHandler_backupsDatabase() {
+    fun corruptPageWithNonDestructiveHandler_preservesInternalDatabase() {
+        assertCorruptDatabaseSurvives()
+    }
+
+    @Test
+    fun corruptPageWithNonDestructiveHandler_preservesPublicDatabase() {
+        val preference = NotallyXPreferences.getInstance(application).dataInPublicFolder
+        preference.save(true)
+        try {
+            assertCorruptDatabaseSurvives()
+        } finally {
+            database?.close()
+            database = null
+            preference.save(false)
+        }
+    }
+
+    private fun assertCorruptDatabaseSurvives() {
         val rootPage = seedAndClose()
         databaseFile.corruptPage(rootPage)
+        val corruptBytes = databaseFile.readBytes()
         val factory = TestBackupOpenHelperFactory(application)
         val database = openDatabase(factory)
 
@@ -116,49 +109,7 @@ class NotallyDatabaseCorruptionTest {
         }
 
         assertThat(factory.corruptionReported).isTrue()
-        val crashesFolder = File(application.externalMediaDirs.first(), "Crashes")
-        val crashesSubfolders = crashesFolder.listFiles { file -> file.isDirectory }
-        assertEquals("Crashes should contain exactly 1 subfolder", 1, crashesSubfolders!!.size)
-        assertValidDb(File(crashesSubfolders[0], "internal/NotallyDatabase"))
-        assertThat(databaseFile).doesNotExist()
-    }
-
-    @Test
-    fun corruptPageWithNonDestructiveHandler_backupsDatabase_publicDataEnabled() {
-        NotallyXPreferences.getInstance(application).dataInPublicFolder.save(true)
-        org.robolectric.shadows.ShadowLooper.runUiThreadTasksIncludingDelayedTasks()
-        Thread.sleep(1000)
-        val rootPage = seedAndClose()
-        databaseFile.corruptPage(rootPage)
-        val factory = TestBackupOpenHelperFactory(application)
-        val database = openDatabase(factory)
-
-        assertThrows(IllegalStateException::class.java) {
-            runBlocking { database.getBaseNoteDao().getAllPinnedToStatusNotes() }
-        }
-
-        assertThat(factory.corruptionReported).isTrue()
-        val crashesFolder = File(application.externalMediaDirs.first(), "Crashes")
-        val crashesSubfolders = crashesFolder.listFiles { file -> file.isDirectory }
-        assertEquals("Crashes should contain exactly 1 subfolder", 1, crashesSubfolders!!.size)
-        assertThat(File(crashesSubfolders[0], "internal/NotallyDatabase")).doesNotExist()
-        assertValidDb(File(crashesSubfolders[0], "external/NotallyDatabase"))
-        assertThat(databaseFile).doesNotExist()
-        NotallyXPreferences.getInstance(application).dataInPublicFolder.save(false)
-        org.robolectric.shadows.ShadowLooper.runUiThreadTasksIncludingDelayedTasks()
-        Thread.sleep(1000)
-    }
-
-    private fun assertValidDb(dbFile: File) {
-        assertTrue(
-            "Expected valid database file at ${dbFile.absolutePath}",
-            dbFile.isFile && dbFile.exists(),
-        )
-        val sqliteDb =
-            SQLiteDatabase.openDatabase(dbFile.absolutePath, null, SQLiteDatabase.OPEN_READONLY)
-        assertTrue("SQLiteDatabase should be open", sqliteDb.isOpen)
-        assertNotNull("SQLiteDatabase is usable", sqliteDb.version)
-        sqliteDb.close()
+        assertThat(databaseFile.readBytes()).isEqualTo(corruptBytes)
     }
 
     /** TC4: the notes are gone, every attachment is untouched - as the users described it. */
