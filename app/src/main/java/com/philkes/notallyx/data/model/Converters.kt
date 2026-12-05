@@ -276,15 +276,19 @@ object Converters {
         return jsonArray.iterable<JSONObject>().map(::jsonToReminder)
     }
 
-    private fun jsonToReminder(jsonObject: JSONObject) =
-        Reminder(
+    private fun jsonToReminder(jsonObject: JSONObject): Reminder {
+        val repetition =
+            jsonObject.optJSONObject("repetition")?.toString()
+                ?: jsonObject.getSafeString("repetition")
+        return Reminder(
             jsonObject.getLong("id"),
             Date(jsonObject.getLong("dateTime")),
-            jsonObject.getSafeString("repetition")?.let(::jsonToRepetition),
+            repetition?.let(::jsonToRepetition),
             jsonObject.getSafeBoolean("isNotificationVisible"),
             jsonObject.getSafeLong("nextDue")?.let(::Date),
             jsonObject.getSafeBoolean("isTaskReminder"),
         )
+    }
 
     @TypeConverter
     fun repetitionToJson(repetition: Repetition): String {

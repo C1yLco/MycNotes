@@ -76,6 +76,14 @@ class ChecklistOperationsTest {
         assertEquals(reminders, Converters.jsonToReminders(Converters.remindersToJson(reminders)))
     }
 
+    @Test
+    fun `reminders still load when the repetition is stored as a string`() {
+        val json = """[{"id":1,"dateTime":1000,"repetition":"{\"value\":2,\"unit\":\"DAYS\"}"}]"""
+        val reminder = Converters.jsonToReminders(json).single()
+
+        assertEquals(Repetition(2, RepetitionTimeUnit.DAYS), reminder.repetition)
+    }
+
     private fun task(body: String, position: Int) =
         ListItem(body, false, false, position, mutableListOf(), position, createdOrder = position.toLong())
 }

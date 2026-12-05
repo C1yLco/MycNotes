@@ -28,9 +28,10 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.mockito.Mockito.`when`
-import org.mockito.Mockito.any
 import org.mockito.Mockito.anyInt
 import org.mockito.Mockito.mock
+import org.mockito.kotlin.any
+import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.doAnswer
 
 open class ListManagerTestBase {
@@ -98,11 +99,11 @@ open class ListManagerTestBase {
             .`when`(adapter)
             .submitList(any())
         doAnswer { invocation ->
-                val listArgument = invocation.getArgument<MutableList<ListItem>>(0)
-                itemsInternal = listArgument
+                itemsInternal = invocation.getArgument<MutableList<ListItem>>(0)
+                invocation.getArgument<Runnable?>(1)?.run()
             }
             .`when`(adapter)
-            .submitList(any(), any())
+            .submitList(any(), anyOrNull())
 
         listManager.init(adapter, itemsChecked, adapterChecked)
         adapter.submitList(items)

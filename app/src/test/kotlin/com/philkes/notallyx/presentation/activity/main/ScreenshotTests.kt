@@ -20,6 +20,7 @@ import androidx.test.espresso.action.ViewActions.closeSoftKeyboard
 import androidx.test.espresso.action.ViewActions.replaceText
 import androidx.test.espresso.action.ViewActions.scrollTo
 import androidx.test.espresso.action.ViewActions.typeText
+import androidx.test.espresso.assertion.ViewAssertions.doesNotExist
 import androidx.test.espresso.assertion.ViewAssertions.matches
 import androidx.test.espresso.matcher.RootMatchers.isDialog
 import androidx.test.espresso.matcher.ViewMatchers.isDisplayed
@@ -167,11 +168,17 @@ class ScreenshotTests {
         val intent = Intent(context, EditListActivity::class.java)
             .putExtra(EXTRA_SELECTED_BASE_NOTE, noteId)
         ActivityScenario.launch<EditListActivity>(intent).use {
-            onView(allOf(withId(R.id.Collapse), isDisplayed())).perform(click())
+            val collapse = onView(allOf(withId(R.id.Collapse), isDisplayed()))
+            val subtask = onView(allOf(withText("Vegetables"), isDisplayed()))
+
+            subtask.check(matches(isDisplayed()))
+            collapse.perform(click())
+            subtask.check(doesNotExist())
             onView(isRoot()).captureRoboImage(
                 "${ScreenshotTests::class.java.simpleName}/checklist/collapsed.png"
             )
-            onView(allOf(withId(R.id.Collapse), isDisplayed())).perform(click())
+            collapse.perform(click())
+            subtask.check(matches(isDisplayed()))
             onView(isRoot()).captureRoboImage(
                 "${ScreenshotTests::class.java.simpleName}/checklist/expanded.png"
             )
