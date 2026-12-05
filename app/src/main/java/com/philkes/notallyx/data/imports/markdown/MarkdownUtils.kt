@@ -201,13 +201,19 @@ private fun appendStyledInline(parent: Node, text: String, actives: List<SpanRep
     val strike = actives.any { it.strikethrough }
     val code = actives.any { it.monospace }
 
-    fun appendTextNode(container: Node) {
-        container.appendChild(Text(text))
+    val tags = buildList {
+        if (actives.any { it.underline }) add("u")
+        if (actives.any { it.highlight }) add("mark")
+    }
+    tags.forEach { parent.appendChild(HtmlInline().apply { literal = "<$it>" }) }
+    fun closeTags() {
+        tags.asReversed().forEach { parent.appendChild(HtmlInline().apply { literal = "</$it>" }) }
     }
 
     if (code) {
         // Inline code has no children
         parent.appendChild(Code(text))
+        closeTags()
         return
     }
 
@@ -233,5 +239,6 @@ private fun appendStyledInline(parent: Node, text: String, actives: List<SpanRep
         container = n
     }
 
-    appendTextNode(container)
+    container.appendChild(Text(text))
+    closeTags()
 }

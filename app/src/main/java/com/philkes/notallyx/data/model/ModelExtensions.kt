@@ -7,13 +7,10 @@ import android.net.Uri
 import android.text.Html
 import android.util.Base64
 import androidx.core.content.IntentCompat
-import androidx.core.text.toHtml
 import com.philkes.notallyx.R
 import com.philkes.notallyx.data.dao.BaseNoteDao.Companion.MAX_BODY_CHAR_LENGTH
 import com.philkes.notallyx.data.dao.NoteIdReminder
-import com.philkes.notallyx.data.imports.markdown.createMarkdownFromBodyAndSpans
 import com.philkes.notallyx.data.model.BaseNote.Companion.COLOR_DEFAULT
-import com.philkes.notallyx.presentation.applySpans
 import com.philkes.notallyx.presentation.getQuantityStringPlain
 import com.philkes.notallyx.presentation.showToast
 import com.philkes.notallyx.presentation.viewmodel.edit.NoteModel
@@ -229,7 +226,7 @@ fun BaseNote.toHtml(showDateCreated: Boolean, imagesRootFolder: File?) = buildSt
             .trimIndent()
     )
     append("</head><body>")
-    append("<h2>$title</h2>")
+    append("<h2>${Html.escapeHtml(title)}</h2>")
 
     if (showDateCreated) {
         append("<p>$date</p>")
@@ -237,8 +234,7 @@ fun BaseNote.toHtml(showDateCreated: Boolean, imagesRootFolder: File?) = buildSt
 
     when (type) {
         Type.NOTE -> {
-            val body = body.applySpans(spans).toHtml()
-            append(body)
+            append(editorBodyToHtml(body, spans))
         }
 
         Type.LIST -> {
@@ -276,7 +272,7 @@ fun List<BaseNote>.toNoteIdReminders() = map { NoteIdReminder(it.id, it.reminder
 fun BaseNote.toMarkdown(): String = buildString {
     when (type) {
         Type.NOTE -> {
-            append(createMarkdownFromBodyAndSpans(body, spans))
+            append(editorBodyToMarkdown(body, spans))
         }
         Type.LIST -> {
             append(items.toMarkdownChecklist())
