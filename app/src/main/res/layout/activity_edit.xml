@@ -58,7 +58,8 @@
         <me.zhanghai.android.fastscroll.FastScrollNestedScrollView
             android:id="@+id/ScrollView"
             android:layout_width="match_parent"
-            android:layout_height="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1"
             android:fillViewport="true"
             android:visibility="gone"
             android:clipToPadding="false"
@@ -261,6 +262,24 @@
             </LinearLayout>
 
         </me.zhanghai.android.fastscroll.FastScrollNestedScrollView>
+
+        <HorizontalScrollView
+            android:id="@+id/EditorFormatBar"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:background="@color/design_card"
+            android:clipToPadding="false"
+            android:paddingHorizontal="@dimen/design_gap"
+            android:scrollbars="none"
+            android:visibility="gone">
+
+            <LinearLayout
+                android:id="@+id/EditorFormatButtons"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal" />
+
+        </HorizontalScrollView>
 
     </LinearLayout>
 

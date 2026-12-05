@@ -1,6 +1,7 @@
 package com.philkes.notallyx.data.model
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class MarkdownExportTest {
@@ -27,6 +28,19 @@ class MarkdownExportTest {
             viewMode = NoteViewMode.EDIT,
             isPinnedToStatus = false,
         )
+    }
+
+    @Test
+    fun exportEditorStylesAndPipeTable() {
+        val table = NoteTable(listOf(listOf("A | B"), listOf("中文")))
+        val body = "## Heading\n- [x] Task\n\n${table.encode()}"
+        val markdown = note(
+            body,
+            listOf(SpanRepresentation(3, 10, underline = true, highlight = true)),
+        ).toMarkdown()
+
+        assertTrue(markdown.startsWith("## <u><mark>Heading</mark></u>\n- [x] Task"))
+        assertEquals(table, NoteTable.findAll(markdown).single().table)
     }
 
     @Test

@@ -1,136 +1,84 @@
 package com.philkes.notallyx.utils.changehistory
 
-import android.graphics.Typeface
 import android.text.Editable
-import android.text.SpannableStringBuilder
-import android.text.style.CharacterStyle
-import android.text.style.StrikethroughSpan
-import android.text.style.StyleSpan
-import android.text.style.TypefaceSpan
-import android.text.style.URLSpan
+import android.view.inputmethod.BaseInputConnection
 import androidx.core.text.getSpans
-import com.philkes.notallyx.data.model.SpanRepresentation
 import com.philkes.notallyx.presentation.applySpans
 import com.philkes.notallyx.presentation.clone
+import com.philkes.notallyx.presentation.extractNoteSpans
 import com.philkes.notallyx.presentation.view.misc.StylableEditTextWithHistory
 import com.philkes.notallyx.presentation.view.misc.highlightableview.HighlightSpan
 import com.philkes.notallyx.utils.CompressUtility
+import java.lang.ref.WeakReference
 
-class EditTextWithHistoryChange(
-    private val editText: StylableEditTextWithHistory,
-    before: EditTextState,
-    after: EditTextState,
-    private val updateModel: (newValue: Editable) -> Unit,
-) : ValueChange<EditTextState>(before, after) {
+/** History entries share a target that can be rebound when the editor views are recreated. */
+class EditTextHistoryTarget {
+    private var view: WeakReference<StylableEditTextWithHistory>? = null
 
-    override fun update(value: EditTextState, isUndo: Boolean) {
-        editText.applyWithoutTextWatcher {
-            val text = value.getEditableText().withoutSpans<HighlightSpan>()
-            setText(text)
-            updateModel.invoke(text)
-            requestFocus()
-            setSelection(value.cursorPos)
+    fun bind(editText: StylableEditTextWithHistory) {
+        view = WeakReference(editText)
+    }
+
+    fun restore(state: EditTextState) {
+        checkNotNull(view?.get()).restoreHistoryState(state)
+    }
+}
+
+data class TypingEdit(
+    val start: Int,
+    val removed: Int,
+    val added: Int,
+    val time: Long,
+    val composingStart: Int? = null,
+) {
+    fun follows(previous: TypingEdit): Boolean {
+        if (composingStart != null && composingStart == previous.composingStart) return true
+        if (time - previous.time !in 0L..750L) return false
+        return when {
+            removed == 0 && previous.removed == 0 -> start == previous.start + previous.added
+            added == 0 && previous.added == 0 -> start + removed == previous.start
+            else -> false
         }
     }
 }
 
-/**
- * Represents the state of an EditText, storing either the full text or a compressed version for
- * large text to reduce memory usage.
- */
-class EditTextState(text: Editable, val cursorPos: Int) {
-    companion object {}
+class EditTextWithHistoryChange(
+    private val target: EditTextHistoryTarget,
+    before: EditTextState,
+    after: EditTextState,
+    private val typing: TypingEdit? = null,
+) : ValueChange<EditTextState>(before, after) {
 
-    // Either Editable (for small text) or ByteArray (compressed, for large text and spans)
-    private val textContent: Any
+    override fun update(value: EditTextState, isUndo: Boolean) = target.restore(value)
 
-    init {
-        // Extract spans from the Editable
-        // Compress text and spans together
-        this.textContent =
-            if (text.length > CompressUtility.COMPRESSION_THRESHOLD) {
-                // Extract spans from the Editable
-                val spans = extractSpansFromEditable(text)
-                // Compress text and spans together
-                CompressUtility.compressTextAndSpans(
-                    text.toString(),
-                    spans as List<SpanRepresentation>,
-                )
-            } else {
-                text
-            }
+    internal fun mergeWith(next: EditTextWithHistoryChange): EditTextWithHistoryChange? {
+        val previousEdit = typing ?: return null
+        val nextEdit = next.typing ?: return null
+        if (target !== next.target || !nextEdit.follows(previousEdit)) return null
+        return EditTextWithHistoryChange(target, oldValue, next.newValue, nextEdit)
     }
+}
 
-    /** Extracts spans from an Editable and converts them to SpanRepresentation objects. */
-    private fun extractSpansFromEditable(text: Editable): List<SpanRepresentation> {
-        val representations = mutableListOf<SpanRepresentation>()
-
-        text.getSpans(0, text.length, CharacterStyle::class.java).forEach { span ->
-            val end = text.getSpanEnd(span)
-            val start = text.getSpanStart(span)
-
-            // Skip invalid spans
-            if (start < 0 || end < 0 || start >= text.length || end > text.length) {
-                return@forEach
-            }
-
-            val representation =
-                SpanRepresentation(
-                    start = start,
-                    end = end,
-                    bold = false,
-                    link = false,
-                    linkData = null,
-                    italic = false,
-                    monospace = false,
-                    strikethrough = false,
-                )
-
-            when (span) {
-                is StyleSpan ->
-                    when (span.style) {
-                        Typeface.BOLD -> representation.bold = true
-                        Typeface.ITALIC -> representation.italic = true
-                        Typeface.BOLD_ITALIC -> {
-                            representation.bold = true
-                            representation.italic = true
-                        }
-                    }
-
-                is URLSpan -> {
-                    representation.link = true
-                    representation.linkData = span.url
-                }
-                is TypefaceSpan -> {
-                    if (span.family == "monospace") {
-                        representation.monospace = true
-                    }
-                }
-                is StrikethroughSpan -> {
-                    representation.strikethrough = true
-                }
-            }
-
-            if (representation.isNotUseless()) {
-                representations.add(representation)
+/** Large text and its formatting are compressed to reduce history memory usage. */
+class EditTextState(text: Editable, val cursorPos: Int, val selectionEnd: Int = cursorPos) {
+    private val textContent =
+        if (text.length > CompressUtility.COMPRESSION_THRESHOLD) {
+            CompressUtility.compressTextAndSpans(text.toString(), text.extractNoteSpans())
+        } else {
+            text.withoutSpans<HighlightSpan>().apply {
+                BaseInputConnection.removeComposingSpans(this)
             }
         }
 
-        return representations
-    }
-
-    /** Returns the Editable text, decompressing it if necessary and applying spans. */
-    fun getEditableText(): Editable {
-        return when (textContent) {
-            is Editable -> textContent
+    fun getEditableText(): Editable =
+        when (val data = textContent) {
             is ByteArray -> {
-                val (text, spans) = CompressUtility.decompressTextAndSpans(textContent)
+                val (text, spans) = CompressUtility.decompressTextAndSpans(data)
                 text.applySpans(spans)
             }
-            else -> SpannableStringBuilder()
+            else -> (data as Editable).clone()
         }
-    }
 }
 
 inline fun <reified T : Any> Editable.withoutSpans(): Editable =
-    clone().apply { this.getSpans<T>().forEach { removeSpan(it) } }
+    clone().apply { getSpans<T>().forEach { removeSpan(it) } }

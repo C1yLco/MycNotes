@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<com.google.android.material.button.MaterialButton
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    style="@style/Design.ButtonText"
+    android:layout_width="48dp"
+    android:layout_height="48dp"
+    android:insetLeft="0dp"
+    android:insetRight="0dp"
+    android:insetTop="4dp"
+    android:insetBottom="4dp"
+    android:minWidth="0dp"
+    android:padding="0dp"
+    app:backgroundTint="@color/editor_format_background"
+    app:iconGravity="textStart"
+    app:iconPadding="0dp"
+    app:iconSize="24dp"
+    app:iconTint="@color/editor_format_icon" />

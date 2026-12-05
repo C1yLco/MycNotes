@@ -33,18 +33,7 @@ object NoteSplitUtils {
             val newStart = maxOf(s.start, rangeStart) + shift
             val newEnd = minOf(s.end, rangeEnd) + shift
             if (newEnd <= newStart) continue
-            result.add(
-                SpanRepresentation(
-                    start = newStart,
-                    end = newEnd,
-                    bold = s.bold,
-                    link = s.link,
-                    linkData = s.linkData,
-                    italic = s.italic,
-                    monospace = s.monospace,
-                    strikethrough = s.strikethrough,
-                )
-            )
+            result.add(s.copy(start = newStart, end = newEnd))
         }
         return result
     }
