@@ -35,7 +35,6 @@ import com.philkes.notallyx.utils.security.runAttachmentAction
 import com.philkes.notallyx.utils.security.saveAttachment
 import com.philkes.notallyx.utils.wrapWithChooser
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 class ViewImageActivity : LockedActivity<ActivityViewImageBinding>() {
