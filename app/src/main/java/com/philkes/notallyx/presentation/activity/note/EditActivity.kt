@@ -32,6 +32,7 @@ import androidx.recyclerview.widget.PagerSnapHelper
 import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.philkes.notallyx.R
+import com.philkes.notallyx.data.NotallyDatabase
 import com.philkes.notallyx.data.model.NoteViewMode
 import com.philkes.notallyx.data.model.Type
 import com.philkes.notallyx.data.model.generateBaseNote
@@ -95,6 +96,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
 import org.koin.androidx.viewmodel.ext.android.viewModel
 
 abstract class EditActivity(private val type: Type) : LockedActivity<ActivityEditBinding>() {
@@ -188,6 +190,11 @@ abstract class EditActivity(private val type: Type) : LockedActivity<ActivityEdi
 
         initChangeHistory()
         lifecycleScope.launch {
+            if (
+                NotallyDatabase.instance.value == null &&
+                    !withContext(Dispatchers.IO) { NotallyDatabase.openDatabase(application) }
+            )
+                return@launch
             val persistedId = savedInstanceState?.getLong("id")
             val selectedId = intent.getLongExtra(EXTRA_SELECTED_BASE_NOTE, 0L)
             val id = persistedId ?: selectedId
