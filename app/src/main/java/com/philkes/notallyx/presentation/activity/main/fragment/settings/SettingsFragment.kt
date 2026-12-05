@@ -412,7 +412,7 @@ class SettingsFragment : Fragment() {
                         value,
                         requireContext(),
                         layoutInflater,
-                        R.string.always_show_search_bar_hint,
+                        message = getText(R.string.always_show_search_bar_hint),
                     ) { enabled ->
                         model.savePreference(alwaysShowSearchBar, enabled)
                     }
@@ -532,7 +532,7 @@ class SettingsFragment : Fragment() {
                             value,
                             requireContext(),
                             layoutInflater,
-                            R.string.labels_hidden_in_overview,
+                            message = getText(R.string.labels_hidden_in_overview),
                         ) { enabled ->
                             model.savePreference(labelTagsHiddenInOverview, enabled)
                         }
@@ -545,7 +545,7 @@ class SettingsFragment : Fragment() {
                             value,
                             requireContext(),
                             layoutInflater,
-                            R.string.images_hidden_in_overview,
+                            message = getText(R.string.images_hidden_in_overview),
                         ) { enabled ->
                             model.savePreference(imagesHiddenInOverview, enabled)
                         }
