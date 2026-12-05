@@ -51,17 +51,17 @@ internal fun ContextWrapper.restoreRecoveryBackup(uri: Uri, password: String?) {
         val work = File(cacheDir, "database-recovery-" + UUID.randomUUID()).apply { check(mkdir()) }
         try {
             val archive = File(work, "backup.zip")
-            requireNotNull(contentResolver.openInputStream(uri)).use { input ->
-                archive.outputStream().use { input.copyTo(it) }
-            }
+            val savedPassword =
+                password
+                    ?: runCatching { NotallyXPreferences.getInstance(this).backupPassword.value }
+                        .getOrNull()
+            stageBackupZip(
+                requireNotNull(contentResolver.openInputStream(uri)),
+                archive,
+                savedPassword.orEmpty(),
+            )
             val zip = ZipFile(archive)
             if (zip.isEncrypted) {
-                val savedPassword =
-                    password
-                        ?: runCatching {
-                            NotallyXPreferences.getInstance(this).backupPassword.value
-                        }
-                            .getOrNull()
                 if (savedPassword.isNullOrEmpty()) {
                     throw ZipException("Backup password required", ZipException.Type.WRONG_PASSWORD)
                 }

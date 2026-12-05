@@ -44,7 +44,7 @@ You can set a password to encrypt your exported backup files:
 1. Open Settings > **Security**
 2. Tap **Backup password**
 3. Enter and confirm your desired encryption password
-4. Future exported backups will be encrypted with AES using this password
+4. New backups use AES-256-GCM authenticated encryption with a key derived from this password using Argon2id
 5. When restoring from a password-protected backup, you will be prompted to enter the password
 
 ## Secure Flag (Hide Screen Content)

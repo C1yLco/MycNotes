@@ -44,7 +44,7 @@
     <string name="back">Back</string>
     <string name="backup">Backup</string>
     <string name="backup_password">Backup Password</string>
-    <string name="backup_password_hint">By setting this, all future backup ZIPs will be encrypted and password-protected</string>
+    <string name="backup_password_hint">New backups will be encrypted with this password. Keep it to restore those backups.</string>
     <string name="backup_period_days">Auto backup period in days</string>
     <string name="backup_periodic">Periodic Backups</string>
     <string name="backup_periodic_hint">By enabling this, backups are automatically created in the configured Backups Folder.\nThis may not work if you have power saving mode enabled</string>
@@ -430,6 +430,8 @@
     <string name="weekly">Weekly</string>
     <string name="weeks">Weeks</string>
     <string name="wrong_password">Wrong password provided</string>
+    <string name="backup_authentication_failed">Could not verify the backup. The password may be incorrect, or the file may be damaged.</string>
+    <string name="backup_version_unsupported">This backup format version is unsupported. Try a newer MycNotes version.</string>
     <string name="yearly">Yearly</string>
     <string name="years">Years</string>
     <string name="your_notes_associated">Your notes attached to this label will not be deleted</string>

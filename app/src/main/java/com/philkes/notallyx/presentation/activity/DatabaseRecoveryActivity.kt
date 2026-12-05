@@ -17,6 +17,9 @@ import com.philkes.notallyx.presentation.activity.main.MainActivity
 import com.philkes.notallyx.presentation.showToast
 import com.philkes.notallyx.presentation.viewmodel.preference.NotallyXPreferences
 import com.philkes.notallyx.presentation.viewmodel.preference.Theme
+import com.philkes.notallyx.utils.backup.BackupAuthenticationException
+import com.philkes.notallyx.utils.backup.BackupCryptoException
+import com.philkes.notallyx.utils.backup.UnsupportedBackupVersionException
 import com.philkes.notallyx.utils.backup.latestRecoveryBackup
 import com.philkes.notallyx.utils.backup.restoreRecoveryBackup
 import com.philkes.notallyx.utils.log
@@ -121,9 +124,19 @@ class DatabaseRecoveryActivity : AppCompatActivity() {
     private fun restore(uri: Uri, password: String?) = runRecovery {
         try {
             withContext(Dispatchers.IO) { application.restoreRecoveryBackup(uri, password) }
+        } catch (e: BackupAuthenticationException) {
+            promptForPassword(uri, R.string.backup_authentication_failed)
+            return@runRecovery
+        } catch (e: BackupCryptoException) {
+            application.log("DatabaseRecovery", throwable = e)
+            showMessage(
+                if (e is UnsupportedBackupVersionException) R.string.backup_version_unsupported
+                else R.string.backup_authentication_failed
+            )
+            return@runRecovery
         } catch (e: net.lingala.zip4j.exception.ZipException) {
             if (e.type != net.lingala.zip4j.exception.ZipException.Type.WRONG_PASSWORD) throw e
-            promptForPassword(uri)
+            promptForPassword(uri, if (password != null) R.string.wrong_password else null)
             return@runRecovery
         }
         check(
@@ -132,10 +145,11 @@ class DatabaseRecoveryActivity : AppCompatActivity() {
         openMain()
     }
 
-    private fun promptForPassword(uri: Uri) {
+    private fun promptForPassword(uri: Uri, message: Int?) {
         val binding = DialogDatabaseRecoveryPasswordBinding.inflate(layoutInflater)
         MaterialAlertDialogBuilder(this)
             .setTitle(R.string.backup_password)
+            .apply { message?.let { setMessage(it) } }
             .setView(binding.root)
             .setPositiveButton(android.R.string.ok) { _, _ ->
                 restore(uri, binding.Password.text.toString())

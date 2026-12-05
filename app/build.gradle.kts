@@ -398,6 +398,7 @@ dependencies {
     implementation(libs.jsr305)
     implementation(libs.fastscroll)
     implementation(libs.zip4j)
+    implementation(libs.bcprov)
     implementation(libs.sqlcipher)
     implementation(libs.kotlinx.serialization)
     implementation(libs.jsoup)
