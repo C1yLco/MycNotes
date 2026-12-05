@@ -11,14 +11,12 @@ data class SpanRepresentation(
     var italic: Boolean = false,
     var monospace: Boolean = false,
     var strikethrough: Boolean = false,
+    var underline: Boolean = false,
+    var highlight: Boolean = false,
 ) {
 
     fun isNotUseless(): Boolean {
-        return bold || link || italic || monospace || strikethrough
-    }
-
-    fun isEqualInSize(representation: SpanRepresentation): Boolean {
-        return start == representation.start && end == representation.end
+        return bold || link || italic || monospace || strikethrough || underline || highlight
     }
 
     fun isInsideBounds(): Boolean = start < MAX_BODY_CHAR_LENGTH && end <= MAX_BODY_CHAR_LENGTH

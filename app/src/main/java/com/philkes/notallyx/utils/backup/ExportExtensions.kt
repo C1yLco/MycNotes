@@ -12,10 +12,15 @@ import android.content.pm.PackageManager
 import android.database.sqlite.SQLiteDatabase
 import android.net.Uri
 import android.os.Build
+import android.os.ParcelFileDescriptor
 import android.print.PdfPrintListener
 import android.print.printPdf
 import android.provider.OpenableColumns
+import android.text.TextUtils
+import android.util.Base64
+import android.util.Base64OutputStream
 import android.util.Log
+import android.webkit.WebResourceResponse
 import androidx.activity.result.ActivityResultLauncher
 import androidx.core.app.NotificationCompat
 import androidx.core.content.getSystemService
@@ -34,10 +39,10 @@ import com.philkes.notallyx.data.NotallyDatabase.Companion.DATABASE_NAME
 import com.philkes.notallyx.data.model.BaseNote
 import com.philkes.notallyx.data.model.Converters
 import com.philkes.notallyx.data.model.FileAttachment
-import com.philkes.notallyx.data.model.toHtml
 import com.philkes.notallyx.data.model.toJson
 import com.philkes.notallyx.data.model.toMarkdown
 import com.philkes.notallyx.data.model.toTxt
+import com.philkes.notallyx.data.model.writeHtml
 import com.philkes.notallyx.presentation.activity.main.MainActivity
 import com.philkes.notallyx.presentation.activity.main.fragment.settings.SettingsFragment
 import com.philkes.notallyx.presentation.getQuantityString
@@ -57,18 +62,15 @@ import com.philkes.notallyx.utils.copyToLarge
 import com.philkes.notallyx.utils.createChannelIfNotExists
 import com.philkes.notallyx.utils.createFileSafe
 import com.philkes.notallyx.utils.createReportBugIntent
-import com.philkes.notallyx.utils.getCurrentAudioDirectory
-import com.philkes.notallyx.utils.getCurrentFilesDirectory
-import com.philkes.notallyx.utils.getCurrentImagesDirectory
 import com.philkes.notallyx.utils.getCurrentMediaRoot
 import com.philkes.notallyx.utils.getDocumentFolder
-import com.philkes.notallyx.utils.getExportedPath
 import com.philkes.notallyx.utils.getExternalCrashesDirectory
 import com.philkes.notallyx.utils.getLogFileUri
 import com.philkes.notallyx.utils.keepOnlyNewest
 import com.philkes.notallyx.utils.listZipFiles
 import com.philkes.notallyx.utils.log
 import com.philkes.notallyx.utils.resolveAttachmentFile
+import com.philkes.notallyx.utils.security.AttachmentStorage
 import com.philkes.notallyx.utils.security.decryptDatabase
 import com.philkes.notallyx.utils.security.getInitializedCipherForDecryption
 import com.philkes.notallyx.utils.sha256Hash
@@ -79,17 +81,21 @@ import java.io.File.createTempFile
 import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.io.IOException
-import java.io.OutputStreamWriter
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import java.util.UUID
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicReference
+import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -272,12 +278,12 @@ suspend fun ContextWrapper.autoBackupOnSave(
                 val (_, databaseFile) = copyDatabase()
                 try {
                     toBackupFiles(savedNote, databaseFile).forEach { backupFile ->
-                        if (backupFile.file.exists()) {
-                            backupFile.file.copyToLarge(
-                                File(newDir, backupFile.targetPath),
-                                overwrite = true,
-                            )
-                        }
+                        val target = File(newDir, backupFile.targetPath)
+                        target.parentFile?.mkdirs()
+                        val input =
+                            if (backupFile.file == databaseFile) databaseFile.inputStream()
+                            else AttachmentStorage.open(backupFile.file)
+                        input.use { source -> target.outputStream().use { source.copyTo(it) } }
                     }
                 } finally {
                     try {
@@ -323,23 +329,17 @@ suspend fun ContextWrapper.autoBackupOnSave(
 private fun isBackupPasswordSet(password: String?): Boolean =
     !password.isNullOrBlank() && password != PASSWORD_EMPTY
 
-private fun ContextWrapper.toBackupFiles(note: BaseNote, databaseFile: File): List<BackupFile> =
-    note.images.map {
-        BackupFile(
-            "$SUBFOLDER_IMAGES/${it.localName}",
-            File(getCurrentImagesDirectory(), it.localName),
-        )
-    } +
-        note.files.map {
-            BackupFile(
-                "$SUBFOLDER_FILES/${it.localName}",
-                File(getCurrentFilesDirectory(), it.localName),
-            )
-        } +
-        note.audios.map {
-            BackupFile("$SUBFOLDER_AUDIOS/${it.name}", File(getCurrentAudioDirectory(), it.name))
-        } +
+private fun ContextWrapper.toBackupFiles(note: BaseNote, databaseFile: File): List<BackupFile> {
+    fun resolve(folder: String, names: List<String>) = names.mapNotNull { name ->
+        resolveAttachmentFile(folder, name)?.takeIf { it.isFile }?.let {
+            BackupFile("$folder/$name", it)
+        }
+    }
+    return resolve(SUBFOLDER_IMAGES, note.images.map { it.localName }) +
+        resolve(SUBFOLDER_FILES, note.files.map { it.localName }) +
+        resolve(SUBFOLDER_AUDIOS, note.audios.map { it.name }) +
         BackupFile(DATABASE_NAME, databaseFile)
+}
 
 private fun ContextWrapper.extractBackupWithAnyPassword(
     uri: Uri,
@@ -602,6 +602,7 @@ suspend fun ContextWrapper.exportAsZip(
 ): NotesAndAttachments {
     backupProgress?.value = BackupProgress(indeterminate = true)
     val tempFile = createTempFile("export", "tmp", cacheDir)
+    var databaseTemp: File? = null
     try {
         val isEncrypted = isBackupPasswordSet(password)
         val zipFile = ZipFile(tempFile, if (isEncrypted) password.toCharArray() else null)
@@ -617,6 +618,7 @@ suspend fun ContextWrapper.exportAsZip(
             }
 
         val (databaseOriginal, databaseCopy) = copyDatabase()
+        databaseTemp = databaseCopy
         zipFile.addFile(databaseCopy, zipParameters.copy(DATABASE_NAME))
 
         val totalNotes = databaseOriginal.getBaseNoteDao().count()
@@ -669,8 +671,6 @@ suspend fun ContextWrapper.exportAsZip(
                     ) {
                         missingAttachments.add("Audio: ${audio.name}")
                     }
-                } catch (exception: Exception) {
-                    log(TAG, throwable = exception)
                 } finally {
                     backupProgress?.value =
                         BackupProgress(
@@ -728,23 +728,14 @@ suspend fun ContextWrapper.exportAsZip(
                 )
             }
         }
-        zipFile.file.delete()
-        try {
-            databaseCopy.delete()
-        } catch (e: Exception) {
-            log(
-                TAG,
-                msg = "Failed to delete db copy file: '${databaseCopy.absolutePath}'",
-                throwable = e,
-            )
-        }
-        backupProgress?.value = BackupProgress(inProgress = false)
         // Post skipped attachments notification if any were missing
         if (missingAttachments.isNotEmpty()) {
             postSkippedAttachmentsNotification(missingAttachments)
         }
         return Pair(totalNotes, totalAttachments)
     } finally {
+        databaseTemp?.delete()
+        backupProgress?.value = BackupProgress(inProgress = false)
         tempFile.delete()
     }
 }
@@ -817,8 +808,6 @@ private fun Sequence<FileAttachment>.export(
                 val display = file.originalName.ifBlank { file.localName }
                 missingDisplayNames.add("$typePrefix: $display")
             }
-        } catch (exception: Exception) {
-            context.log(TAG, throwable = exception)
         } finally {
             backupProgress?.value =
                 BackupProgress(
@@ -878,12 +867,19 @@ private fun backupAttachmentFile(
     name: String,
 ): Boolean {
     val file = context.resolveAttachmentFile(folder, name)
-    return if (file != null && file.exists()) {
-        zipFile.addFile(file, zipParameters.copy("$folder/$name"))
-        true
+    if (file?.isFile != true) return false
+    val parameters = zipParameters.copy("$folder/$name")
+    if (file.length() < 2L * 1024 * 1024 * 1024) {
+        AttachmentStorage.open(file).use { zipFile.addStream(it, parameters) }
     } else {
-        false
+        // Zip4j needs a known size before it can write a ZIP64 local entry header.
+        AttachmentStorage.open(file).use { source ->
+            AttachmentStorage.withCleartextFile(context, source) { temporary ->
+                zipFile.addFile(temporary, parameters)
+            }
+        }
     }
+    return true
 }
 
 private fun ContextWrapper.postSkippedAttachmentsNotification(missingAttachments: List<String>) {
@@ -943,7 +939,7 @@ private fun ZipParameters.copy(fileNameInZip: String? = this.fileNameInZip): Zip
     return ZipParameters(this).apply { this@apply.fileNameInZip = fileNameInZip }
 }
 
-fun exportPdfFileFolder(
+suspend fun exportPdfFileFolder(
     app: ContextWrapper,
     note: BaseNote,
     folder: DocumentFile,
@@ -980,7 +976,7 @@ fun exportPdfFileFolder(
         .let { exportPdfFile(app, note, it, progress, counter, total, pdfPrintListener) }
 }
 
-fun exportPdfFile(
+suspend fun exportPdfFile(
     app: ContextWrapper,
     note: BaseNote,
     outputFile: DocumentFile,
@@ -989,37 +985,79 @@ fun exportPdfFile(
     total: Int? = null,
     pdfPrintListener: PdfPrintListener? = null,
 ) {
-    val tempFile = DocumentFile.fromFile(File(app.getExportedPath(), "temp.pdf"))
-    val html =
-        note.toHtml(
-            NotallyXPreferences.getInstance(app).showDateCreated(),
-            app.getCurrentImagesDirectory(),
-        )
-    app.printPdf(
-        tempFile,
-        html,
-        object : PdfPrintListener {
-            override fun onSuccess(file: DocumentFile) {
-                app.contentResolver.openOutputStream(outputFile.uri)?.use { outStream ->
-                    app.contentResolver.openInputStream(file.uri)?.copyTo(outStream)
-                }
-                if (progress != null) {
-                    progress.value =
-                        BackupProgress(current = counter!!.incrementAndGet(), total = total!!)
-                    if (counter.get() == total) {
-                        pdfPrintListener?.onSuccess(file)
+    val temporary = withContext(Dispatchers.IO) {
+        File.createTempFile("note-pdf-", ".pdf", app.cacheDir)
+    }
+    val imageHost = "mycnotes-attachments.invalid"
+    val imageFailure = AtomicReference<Exception>()
+    try {
+        val html = buildString {
+            note.writeHtml(NotallyXPreferences.getInstance(app).showDateCreated(), this) { index, image ->
+                val alt = TextUtils.htmlEncode(image.originalName)
+                append("<img src=\"https://$imageHost/$index\" alt=\"$alt\" />")
+            }
+        }
+        suspendCancellableCoroutine<Unit> { continuation ->
+            app.printPdf(
+                DocumentFile.fromFile(temporary),
+                html,
+                object : PdfPrintListener {
+                    override fun onSuccess(file: DocumentFile) {
+                        continuation.resume(Unit)
                     }
-                } else {
-                    pdfPrintListener?.onSuccess(file)
+
+                    override fun onFailure(message: CharSequence?) {
+                        continuation.resumeWithException(IOException(message?.toString()))
+                    }
+                },
+            ) { request ->
+                val url = request.url
+                val index = url.lastPathSegment?.toIntOrNull()
+                val image = if (url.scheme == "https" && url.host == imageHost && index != null) {
+                    note.images.getOrNull(index)
+                } else null
+                image?.let {
+                    try {
+                        val file = app.resolveAttachmentFile(SUBFOLDER_IMAGES, image.localName)
+                        if (file?.isFile == true) {
+                            val descriptor = AttachmentStorage.openDescriptor(app, file)
+                            WebResourceResponse(
+                                image.mimeType,
+                                null,
+                                ParcelFileDescriptor.AutoCloseInputStream(descriptor),
+                            )
+                        } else emptyPdfImageResponse()
+                    } catch (e: Exception) {
+                        imageFailure.compareAndSet(null, e)
+                        emptyPdfImageResponse()
+                    }
                 }
             }
-
-            override fun onFailure(message: CharSequence?) {
-                pdfPrintListener?.onFailure(message)
+        }
+        imageFailure.get()?.let { throw it }
+        withContext(Dispatchers.IO) {
+            requireNotNull(app.contentResolver.openOutputStream(outputFile.uri, "wt")).use { output ->
+                temporary.inputStream().use { source -> source.copyTo(output) }
             }
-        },
-    )
+        }
+        if (progress != null) {
+            val completed = counter!!.incrementAndGet()
+            progress.value = BackupProgress(current = completed, total = total!!)
+            if (completed == total) pdfPrintListener?.onSuccess(outputFile)
+        } else {
+            pdfPrintListener?.onSuccess(outputFile)
+        }
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        pdfPrintListener?.onFailure(e.message)
+    } finally {
+        temporary.delete()
+    }
 }
+
+private fun emptyPdfImageResponse() =
+    WebResourceResponse("text/plain", "UTF-8", ByteArray(0).inputStream())
 
 suspend fun exportPlainTextFileFolder(
     app: ContextWrapper,
@@ -1061,30 +1099,35 @@ suspend fun exportPlainTextFileFolder(
     }
 }
 
-fun exportPlainTextFile(
+suspend fun exportPlainTextFile(
     app: ContextWrapper,
     note: BaseNote,
     outputFile: DocumentFile,
     exportType: ExportMimeType,
-) {
-    app.contentResolver.openOutputStream(outputFile.uri)?.use { stream ->
-        OutputStreamWriter(stream).use { writer ->
-            writer.write(
-                when (exportType) {
-                    ExportMimeType.TXT ->
-                        note.toTxt(includeTitle = false, includeCreationDate = false)
-
-                    ExportMimeType.JSON -> note.toJson()
-                    ExportMimeType.HTML ->
-                        note.toHtml(
-                            NotallyXPreferences.getInstance(app).showDateCreated(),
-                            app.getCurrentImagesDirectory(),
-                        )
-
-                    ExportMimeType.MD -> note.toMarkdown()
-                    else -> TODO("Unsupported MimeType for Export: $exportType")
+) = withContext(Dispatchers.IO) {
+    val stream = requireNotNull(app.contentResolver.openOutputStream(outputFile.uri, "wt"))
+    stream.writer(Charsets.UTF_8).use { writer ->
+        when (exportType) {
+            ExportMimeType.TXT ->
+                writer.write(note.toTxt(includeTitle = false, includeCreationDate = false))
+            ExportMimeType.JSON -> writer.write(note.toJson())
+            ExportMimeType.HTML -> {
+                note.writeHtml(NotallyXPreferences.getInstance(app).showDateCreated(), writer) { _, image ->
+                    val file = app.resolveAttachmentFile(SUBFOLDER_IMAGES, image.localName)
+                    if (file?.isFile == true) {
+                        writer.append("<img src=\"data:${TextUtils.htmlEncode(image.mimeType)};base64,")
+                        writer.flush()
+                        AttachmentStorage.open(file).use { input ->
+                            Base64OutputStream(stream, Base64.NO_WRAP or Base64.NO_CLOSE).use { base64 ->
+                                input.copyTo(base64)
+                            }
+                        }
+                        writer.append("\" alt=\"${TextUtils.htmlEncode(image.originalName)}\" />")
+                    }
                 }
-            )
+            }
+            ExportMimeType.MD -> writer.write(note.toMarkdown())
+            else -> TODO("Unsupported MimeType for Export: $exportType")
         }
     }
 }

@@ -26,6 +26,8 @@ jobs:
         with:
           packages: 'platforms;android-36 build-tools;36.0.0 ndk;29.0.13113456'
       - name: Assemble debug APK and run unit tests
+        env:
+          JAVA_TOOL_OPTIONS: -Drobolectric.dependency.repo.url=https://repo.maven.apache.org/maven2
         # Exercise the UI flows without checking screenshots against the old design.
         run: >-
           ./gradlew assembleDebug testDebugUnitTest

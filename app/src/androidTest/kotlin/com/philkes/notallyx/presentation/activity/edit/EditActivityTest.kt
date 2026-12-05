@@ -163,36 +163,32 @@ class EditActivityTest : UiTestBase() {
         val word4 = "sit"
         val word5 = "amet"
 
-        R.id.EnterBody.byId().perform(replaceText(text), closeSoftKeyboard())
+        R.id.EnterBody.byId().perform(typeText(text), closeSoftKeyboard())
 
         // 1. Bold on "Lorem" (0..5)
         R.id.EnterBody.byId().perform(setSelection(0, word1.length))
-        R.id.MainListView.byId().perform(scrollToPosition<ViewHolder>(1))
-        R.string.bold.byContentDescription().perform(click())
+        R.string.bold.byContentDescription(checkDisplayed = false).perform(scrollTo(), click())
         R.id.EnterBody.byId().check(matches(hasBoldSpan(0, word1.length)))
 
         // 2. Italic on "ipsum" (6..11)
         val start2 = text.indexOf(word2)
         val end2 = start2 + word2.length
         R.id.EnterBody.byId().perform(setSelection(start2, end2))
-        R.id.MainListView.byId().perform(scrollToPosition<ViewHolder>(2))
-        R.string.italic.byContentDescription().perform(click())
+        R.string.italic.byContentDescription(checkDisplayed = false).perform(scrollTo(), click())
         R.id.EnterBody.byId().check(matches(hasItalicSpan(start2, end2)))
 
         // 3. Strikethrough on "dolor" (12..17)
         val start3 = text.indexOf(word3)
         val end3 = start3 + word3.length
         R.id.EnterBody.byId().perform(setSelection(start3, end3))
-        R.id.MainListView.byId().perform(scrollToPosition<ViewHolder>(3))
-        R.string.strikethrough.byContentDescription().perform(click())
+        R.string.strikethrough.byContentDescription(checkDisplayed = false).perform(scrollTo(), click())
         R.id.EnterBody.byId().check(matches(hasStrikethroughSpan(start3, end3)))
 
         // 4. Monospace on "sit" (18..21)
         val start4 = text.indexOf(word4)
         val end4 = start4 + word4.length
         R.id.EnterBody.byId().perform(setSelection(start4, end4))
-        R.id.MainListView.byId().perform(scrollToPosition<ViewHolder>(4))
-        R.string.monospace.byContentDescription().perform(click())
+        R.string.monospace.byContentDescription(checkDisplayed = false).perform(scrollTo(), click())
         R.id.EnterBody.byId().check(matches(hasMonospaceSpan(start4, end4)))
 
         // 5. Link on "amet" (22..26)
@@ -200,8 +196,7 @@ class EditActivityTest : UiTestBase() {
         val end5 = start5 + word5.length
         val url = "https://example.com"
         R.id.EnterBody.byId().perform(setSelection(start5, end5))
-        R.id.MainListView.byId().perform(scrollToPosition<ViewHolder>(0))
-        R.string.link.byContentDescription().perform(click())
+        R.string.link.byContentDescription(checkDisplayed = false).perform(scrollTo(), click())
         R.id.InputText2.byId().perform(replaceText(url))
         R.string.save.byText(withId(android.R.id.button1)).perform(click())
         R.id.EnterBody.byId().check(matches(hasUrlSpan(start5, end5, url)))
@@ -211,8 +206,7 @@ class EditActivityTest : UiTestBase() {
 
         // 6. Clear formatting across all text
         R.id.EnterBody.byId().perform(setSelection(0, text.length))
-        R.id.MainListView.byId().perform(scrollToPosition<ViewHolder>(5))
-        R.string.clear_formatting.byContentDescription().perform(click())
+        R.string.clear_formatting.byContentDescription(checkDisplayed = false).perform(scrollTo(), click())
         R.id.EnterBody.byId().check(matches(withText(text)))
         R.id.EnterBody.byId().check(matches(hasNoSpans()))
 
@@ -424,36 +418,30 @@ class EditActivityTest : UiTestBase() {
         R.string.undo.byContentDescription().check(matches(isEnabled()))
         R.string.redo.byContentDescription().check(matches(not(isEnabled())))
 
-        // Step 2: Perform second edit
-        R.id.EnterBody.byId().typeTextAtEnd("B")
-        R.id.EnterBody.byId().check(matches(withText("AB")))
-
-        // Step 3: Perform third edit
+        // Alternate fields to create distinct undo steps regardless of typing speed.
+        R.id.EnterTitle.byId().typeTextAtEnd("B")
         R.id.EnterBody.byId().typeTextAtEnd("C")
-        R.id.EnterBody.byId().check(matches(withText("ABC")))
+        R.id.EnterBody.byId().check(matches(withText("AC")))
 
-        // 1. Single tap undo (reverts 3rd edit -> "AB")
-        R.string.undo.byContentDescription().perform(click())
-        R.id.EnterBody.byId().check(matches(withText("AB")))
-        R.string.redo.byContentDescription().check(matches(isEnabled()))
-
-        // Single tap undo again (reverts 2nd edit -> "A")
         R.string.undo.byContentDescription().perform(click())
         R.id.EnterBody.byId().check(matches(withText("A")))
+        R.string.redo.byContentDescription().check(matches(isEnabled()))
 
-        // 2. Single tap redo (restores 2nd edit -> "AB")
+        R.string.undo.byContentDescription().perform(click())
+        R.id.EnterTitle.byId().check(matches(withText("")))
+
         R.string.redo.byContentDescription().perform(click())
-        R.id.EnterBody.byId().check(matches(withText("AB")))
+        R.id.EnterTitle.byId().check(matches(withText("B")))
 
-        // 3. Long tap undo (undo all -> reverts back to initial state "")
         R.string.undo.byContentDescription().perform(longClick())
         R.id.EnterBody.byId().check(matches(withText("")))
+        R.id.EnterTitle.byId().check(matches(withText("")))
         R.string.undo.byContentDescription().check(matches(not(isEnabled())))
         R.string.redo.byContentDescription().check(matches(isEnabled()))
 
-        // 4. Long tap redo (redo all -> restores back to latest state "ABC")
         R.string.redo.byContentDescription().perform(longClick())
-        R.id.EnterBody.byId().check(matches(withText("ABC")))
+        R.id.EnterBody.byId().check(matches(withText("AC")))
+        R.id.EnterTitle.byId().check(matches(withText("B")))
         R.string.undo.byContentDescription().check(matches(isEnabled()))
         R.string.redo.byContentDescription().check(matches(not(isEnabled())))
 

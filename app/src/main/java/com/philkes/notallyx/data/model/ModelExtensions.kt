@@ -5,23 +5,17 @@ import android.content.ContextWrapper
 import android.content.Intent
 import android.net.Uri
 import android.text.Html
-import android.util.Base64
 import androidx.core.content.IntentCompat
-import androidx.core.text.toHtml
 import com.philkes.notallyx.R
 import com.philkes.notallyx.data.dao.BaseNoteDao.Companion.MAX_BODY_CHAR_LENGTH
 import com.philkes.notallyx.data.dao.NoteIdReminder
-import com.philkes.notallyx.data.imports.markdown.createMarkdownFromBodyAndSpans
 import com.philkes.notallyx.data.model.BaseNote.Companion.COLOR_DEFAULT
-import com.philkes.notallyx.presentation.applySpans
 import com.philkes.notallyx.presentation.getQuantityStringPlain
 import com.philkes.notallyx.presentation.showToast
 import com.philkes.notallyx.presentation.viewmodel.edit.NoteModel
-import com.philkes.notallyx.utils.decodeToBitmap
 import com.philkes.notallyx.utils.getFileName
 import com.philkes.notallyx.utils.getMimeType
 import com.philkes.notallyx.utils.log
-import java.io.File
 import java.text.DateFormat
 import java.text.SimpleDateFormat
 import java.util.Calendar
@@ -190,7 +184,11 @@ private fun JSONObject.getLongOrDefault(key: String, defaultValue: Long): Long {
     }
 }
 
-fun BaseNote.toHtml(showDateCreated: Boolean, imagesRootFolder: File?) = buildString {
+internal fun BaseNote.writeHtml(
+    showDateCreated: Boolean,
+    destination: Appendable,
+    appendImage: (index: Int, image: FileAttachment) -> Unit,
+) = with(destination) {
     val date = DateFormat.getDateInstance(DateFormat.FULL).format(timestamp)
     val title = Html.escapeHtml(title)
 
@@ -229,7 +227,7 @@ fun BaseNote.toHtml(showDateCreated: Boolean, imagesRootFolder: File?) = buildSt
             .trimIndent()
     )
     append("</head><body>")
-    append("<h2>$title</h2>")
+    append("<h2>${Html.escapeHtml(title)}</h2>")
 
     if (showDateCreated) {
         append("<p>$date</p>")
@@ -237,8 +235,7 @@ fun BaseNote.toHtml(showDateCreated: Boolean, imagesRootFolder: File?) = buildSt
 
     when (type) {
         Type.NOTE -> {
-            val body = body.applySpans(spans).toHtml()
-            append(body)
+            append(editorBodyToHtml(body, spans))
         }
 
         Type.LIST -> {
@@ -254,19 +251,7 @@ fun BaseNote.toHtml(showDateCreated: Boolean, imagesRootFolder: File?) = buildSt
     }
     if (images.isNotEmpty()) {
         append("<h3>Attached Images</h3>")
-        images.forEach { image ->
-            val file =
-                if (imagesRootFolder != null) File(imagesRootFolder, image.localName) else null
-            file?.readBytes()?.let { bytes ->
-                val base64String = Base64.encodeToString(bytes, Base64.NO_WRAP)
-                val options = file.decodeToBitmap()
-                val width = options?.width
-                val height = options?.height
-                append(
-                    "<img src=\"data:image/jpeg;base64,$base64String\" alt=\"${image.originalName}\"${options?.let { " width=\"$width\" height=\"$height\"" } ?: ""} />"
-                )
-            }
-        }
+        images.forEachIndexed(appendImage)
     }
     append("</body></html>")
 }
@@ -276,7 +261,7 @@ fun List<BaseNote>.toNoteIdReminders() = map { NoteIdReminder(it.id, it.reminder
 fun BaseNote.toMarkdown(): String = buildString {
     when (type) {
         Type.NOTE -> {
-            append(createMarkdownFromBodyAndSpans(body, spans))
+            append(editorBodyToMarkdown(body, spans))
         }
         Type.LIST -> {
             append(items.toMarkdownChecklist())

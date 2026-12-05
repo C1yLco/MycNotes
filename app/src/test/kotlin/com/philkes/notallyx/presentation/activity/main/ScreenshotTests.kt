@@ -22,6 +22,7 @@ import androidx.test.espresso.action.ViewActions.typeText
 import androidx.test.espresso.assertion.ViewAssertions.matches
 import androidx.test.espresso.matcher.RootMatchers.isDialog
 import androidx.test.espresso.matcher.ViewMatchers.isRoot
+import androidx.test.espresso.matcher.ViewMatchers.hasDescendant
 import androidx.test.espresso.matcher.ViewMatchers.withId
 import androidx.test.espresso.matcher.ViewMatchers.withText
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -40,6 +41,7 @@ import com.philkes.notallyx.presentation.activity.main.MainActivity.Companion.EX
 import com.philkes.notallyx.presentation.activity.note.EditActivity.Companion.EXTRA_SELECTED_BASE_NOTE
 import com.philkes.notallyx.presentation.activity.note.EditNoteActivity
 import com.philkes.notallyx.presentation.view.OverlayDrawerLayout
+import com.philkes.notallyx.presentation.view.misc.StylableEditTextWithHistory
 import com.philkes.notallyx.test.FakeAndroidKeyStore
 import com.philkes.notallyx.test.byContentDescription
 import com.philkes.notallyx.test.byId
@@ -141,6 +143,17 @@ class ScreenshotTests {
                 .captureRoboImage(
                     "${ScreenshotTests::class.java.simpleName}/editNote/01_title_and_body.png"
                 )
+            scenario.onActivity { activity ->
+                val body = activity.findViewById<StylableEditTextWithHistory>(R.id.EnterBody)
+                body.requestFocus()
+                body.setSelection(0, body.length())
+            }
+            R.string.editor_underline.byContentDescription(checkDisplayed = false)
+                .perform(scrollTo(), click())
+            onView(isRoot())
+                .captureRoboImage(
+                    "${ScreenshotTests::class.java.simpleName}/editNote/02_underline.png"
+                )
         }
     }
 
@@ -183,6 +196,8 @@ class ScreenshotTests {
                 putExtra(EXTRA_FRAGMENT_TO_OPEN, R.id.Settings)
             }
         ActivityScenario.launch<MainActivity>(intent).use { scenario ->
+            onView(withId(R.id.AttachmentEncryption))
+                .check(matches(hasDescendant(withText(R.string.attachment_encryption))))
             onView(isRoot())
                 .captureRoboImage(
                     "${ScreenshotTests::class.java.simpleName}/settings/00_initial.png"

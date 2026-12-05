@@ -4,13 +4,23 @@ import android.app.Service
 import android.content.Intent
 import android.media.MediaPlayer
 import android.os.IBinder
+import android.util.Log
 import com.philkes.notallyx.data.model.Audio
-import com.philkes.notallyx.utils.getCurrentAudioDirectory
-import com.philkes.notallyx.utils.log
-import java.io.File
+import com.philkes.notallyx.utils.SUBFOLDER_AUDIOS
+import com.philkes.notallyx.utils.security.AttachmentStorage
+import com.philkes.notallyx.utils.security.requireAttachment
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 class AudioPlayService : Service() {
 
+    private val scope = MainScope()
+    private var loading: Job? = null
     private var state = IDLE
     private var stateBeforeSeeking = -1
     private var errorType = 0
@@ -37,6 +47,7 @@ class AudioPlayService : Service() {
 
     override fun onDestroy() {
         super.onDestroy()
+        scope.cancel()
         player.release()
     }
 
@@ -45,19 +56,25 @@ class AudioPlayService : Service() {
     }
 
     fun initialise(audio: Audio) {
-        if (state == IDLE) {
-            val audioRoot = application.getCurrentAudioDirectory()
-            if (audioRoot != null) {
-                try {
-                    val file = File(audioRoot, audio.name)
-                    player.setDataSource(file.absolutePath)
-                    setState(INITIALISED)
-                    player.prepareAsync()
-                } catch (exception: Exception) {
-                    setIOError()
-                    application.log(TAG, throwable = exception)
+        if (state != IDLE || loading?.isActive == true) return
+        loading = scope.launch {
+            try {
+                withContext(Dispatchers.IO) {
+                    val file = application.requireAttachment(SUBFOLDER_AUDIOS, audio.name)
+                    AttachmentStorage.openDescriptor(application, file).use { descriptor ->
+                        withContext(Dispatchers.Main) {
+                            player.setDataSource(descriptor.fileDescriptor)
+                            setState(INITIALISED)
+                            player.prepareAsync()
+                        }
+                    }
                 }
-            } else setIOError()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                setIOError()
+                Log.w(TAG, "Could not prepare audio attachment", e)
+            }
         }
     }
 
@@ -97,7 +114,7 @@ class AudioPlayService : Service() {
     }
 
     fun getCurrentPosition(): Int {
-        return if (state != IDLE && state != ERROR) player.currentPosition else 0
+        return if (state != IDLE && state != INITIALISED && state != ERROR) player.currentPosition else 0
     }
 
     private fun setState(state: Int) {

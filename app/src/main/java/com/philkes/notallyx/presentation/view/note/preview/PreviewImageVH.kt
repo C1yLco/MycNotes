@@ -11,6 +11,7 @@ import com.bumptech.glide.load.resource.drawable.DrawableTransitionOptions
 import com.bumptech.glide.request.RequestListener
 import com.bumptech.glide.request.target.Target
 import com.philkes.notallyx.databinding.RecyclerPreviewImageBinding
+import com.philkes.notallyx.utils.security.attachmentImageUri
 import java.io.File
 
 class PreviewImageVH(
@@ -23,14 +24,15 @@ class PreviewImageVH(
     }
 
     fun bind(file: File?) {
-        if (file?.exists() == false) {
+        if (file == null) {
+            Glide.with(binding.ImageView).clear(binding.ImageView)
             binding.Message.visibility = View.VISIBLE
             return
         }
         binding.Message.visibility = View.GONE
 
         Glide.with(binding.ImageView)
-            .load(file)
+            .load(binding.root.context.attachmentImageUri(file.name))
             .centerCrop()
             .transition(DrawableTransitionOptions.withCrossFade())
             .diskCacheStrategy(DiskCacheStrategy.NONE)

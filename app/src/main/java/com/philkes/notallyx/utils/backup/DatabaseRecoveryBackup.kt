@@ -18,6 +18,7 @@ import com.philkes.notallyx.utils.getCurrentAudioDirectory
 import com.philkes.notallyx.utils.getCurrentFilesDirectory
 import com.philkes.notallyx.utils.getCurrentImagesDirectory
 import com.philkes.notallyx.utils.getDocumentFolder
+import com.philkes.notallyx.utils.security.AttachmentStorage
 import com.philkes.notallyx.utils.security.convertDatabaseFile
 import com.philkes.notallyx.utils.security.isEncryptedDatabase
 import java.io.File
@@ -170,18 +171,8 @@ private fun ContextWrapper.restoreRecoveryAttachments(zip: ZipFile, database: Fi
             val target = File(directory, name)
             // Attachments use stable local names. Keep files already present with those names.
             if (!target.exists()) {
-                val temporary = File.createTempFile("recovery-", ".tmp", directory)
-                try {
-                    zip.getInputStream(entry).use { input ->
-                        temporary.outputStream().use { output ->
-                            input.copyTo(output)
-                            output.fd.sync()
-                        }
-                    }
-                    Os.rename(temporary.path, target.path)
-                    syncDirectory(directory)
-                } finally {
-                    temporary.delete()
+                zip.getInputStream(entry).use { input ->
+                    AttachmentStorage.write(this, target, input)
                 }
             }
         }

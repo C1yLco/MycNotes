@@ -49,6 +49,7 @@ import com.philkes.notallyx.presentation.bindLabels
 import com.philkes.notallyx.presentation.collectIn
 import com.philkes.notallyx.presentation.displayEditLabelDialog
 import com.philkes.notallyx.presentation.displayFormattedTimestamp
+import com.philkes.notallyx.presentation.dp
 import com.philkes.notallyx.presentation.extractColor
 import com.philkes.notallyx.presentation.getQuantityString
 import com.philkes.notallyx.presentation.hideKeyboard
@@ -79,15 +80,16 @@ import com.philkes.notallyx.presentation.viewmodel.preference.editTitleSize
 import com.philkes.notallyx.presentation.viewmodel.preference.isAutoSortChecked
 import com.philkes.notallyx.presentation.widget.WidgetProvider
 import com.philkes.notallyx.utils.FileError
+import com.philkes.notallyx.utils.SUBFOLDER_FILES
 import com.philkes.notallyx.utils.changeStatusAndNavigationBarColor
 import com.philkes.notallyx.utils.changehistory.ChangeHistory
 import com.philkes.notallyx.utils.findWebUrls
-import com.philkes.notallyx.utils.getUriForFile
 import com.philkes.notallyx.utils.isInLandscapeMode
 import com.philkes.notallyx.utils.log
+import com.philkes.notallyx.utils.security.prepareAttachmentShare
+import com.philkes.notallyx.utils.security.runAttachmentAction
 import com.philkes.notallyx.utils.textMaxLengthFilter
 import com.philkes.notallyx.utils.wrapWithChooser
-import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -99,7 +101,10 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import org.koin.androidx.viewmodel.ext.android.viewModel
 
-abstract class EditActivity(private val type: Type) : LockedActivity<ActivityEditBinding>() {
+abstract class EditActivity(
+    private val type: Type,
+    private val retainTextHistory: Boolean = false,
+) : LockedActivity<ActivityEditBinding>() {
     private lateinit var audioAdapter: AudioAdapter
     private lateinit var fileAdapter: PreviewFileAdapter
     protected var search = Search()
@@ -219,11 +224,13 @@ abstract class EditActivity(private val type: Type) : LockedActivity<ActivityEdi
         savedInstanceState: Bundle?,
         initListeners: Boolean,
     ) {
-        changeHistory.reset()
-        if (persistedId == null || notallyModel.originalNote == null) {
+        val needsInitialState = persistedId == null || notallyModel.originalNote == null
+        if (retainTextHistory && !needsInitialState) changeHistory.breakTypingGroup()
+        else changeHistory.reset()
+        if (needsInitialState) {
             notallyModel.setState(id, intent.data == null)
         }
-        if (notallyModel.isNewNote) {
+        if (needsInitialState && notallyModel.isNewNote) {
             when (intent.action) {
                 Intent.ACTION_SEND,
                 Intent.ACTION_SEND_MULTIPLE,
@@ -282,7 +289,12 @@ abstract class EditActivity(private val type: Type) : LockedActivity<ActivityEdi
 
         ViewCompat.setOnApplyWindowInsetsListener(binding.mainContentLayout) { view, insets ->
             val systemBarsInsets = insets.getInsets(WindowInsetsCompat.Type.systemBars())
-            val imeInsets = insets.getInsets(WindowInsetsCompat.Type.ime()) // For keyboard
+            val imeInsets = insets.getInsets(WindowInsetsCompat.Type.ime())
+            val hasFormattingBar = binding.EditorFormatBar.visibility == VISIBLE
+            val formatBarSpacing =
+                if (hasFormattingBar && !insets.isVisible(WindowInsetsCompat.Type.ime())) {
+                    binding.BottomAppBarLayout.height.takeIf { it > 0 } ?: 56.dp
+                } else 0
 
             // Apply top padding to your main content to push it below the status bar
             // and bottom padding to push it above the navigation bar / keyboard / BottomAppBar
@@ -292,7 +304,11 @@ abstract class EditActivity(private val type: Type) : LockedActivity<ActivityEdi
                 systemBarsInsets.right,
                 // Combine navigation bar inset with keyboard inset for bottom padding
                 // and ensure there's enough space for the BottomAppBar
-                systemBarsInsets.bottom + imeInsets.bottom,
+                if (hasFormattingBar) {
+                    maxOf(systemBarsInsets.bottom, imeInsets.bottom) + formatBarSpacing
+                } else {
+                    systemBarsInsets.bottom + imeInsets.bottom
+                },
             )
 
             // Let the BottomAppBar consume its own insets
@@ -311,8 +327,7 @@ abstract class EditActivity(private val type: Type) : LockedActivity<ActivityEdi
                     paddingLeft,
                     paddingTop,
                     paddingRight,
-                    binding.BottomAppBarLayout.height +
-                        navBarBottom, // Space for BottomAppBar + nav bar
+                    if (hasFormattingBar) 0 else binding.BottomAppBarLayout.height + navBarBottom,
                 )
             }
             insets
@@ -374,7 +389,7 @@ abstract class EditActivity(private val type: Type) : LockedActivity<ActivityEdi
 
     protected open fun initChangeHistory() {
         changeHistory =
-            ChangeHistory().apply {
+            (if (retainTextHistory) notallyModel.editorHistory else ChangeHistory()).apply {
                 canUndo.collectIn(this@EditActivity) { canUndo -> undo?.isEnabled = canUndo }
                 canRedo.collectIn(this@EditActivity) { canRedo -> redo?.isEnabled = canRedo }
                 stackPointer.collectIn(this@EditActivity) { _ -> resetIdleTimer() }
@@ -555,51 +570,31 @@ abstract class EditActivity(private val type: Type) : LockedActivity<ActivityEdi
                 ) {
                     binding.ScrollView.apply { post { fullScroll(View.FOCUS_UP) } }
                 }
-            undo =
-                addIconButton(
-                        R.string.undo,
-                        R.drawable.undo,
-                        colorInt,
-                        marginStart = 2,
-                        onLongClick = {
-                            try {
-                                changeHistory.undoAll()
-                            } catch (e: ChangeHistory.ChangeHistoryException) {
-                                application.log(TAG, throwable = e)
-                            }
-                            true
-                        },
-                    ) {
-                        try {
-                            changeHistory.undo()
-                        } catch (e: ChangeHistory.ChangeHistoryException) {
-                            application.log(TAG, throwable = e)
-                        }
-                    }
+            if (!retainTextHistory) {
+                undo = addIconButton(
+                    R.string.undo,
+                    R.drawable.undo,
+                    colorInt,
+                    marginStart = 2,
+                    onLongClick = {
+                        navigateHistory(undo = true, all = true)
+                        true
+                    },
+                ) { navigateHistory(undo = true) }
                     .apply { isEnabled = changeHistory.canUndo.value }
 
-            redo =
-                addIconButton(
-                        R.string.redo,
-                        R.drawable.redo,
-                        colorInt,
-                        marginStart = 2,
-                        onLongClick = {
-                            try {
-                                changeHistory.redoAll()
-                            } catch (e: ChangeHistory.ChangeHistoryException) {
-                                application.log(TAG, throwable = e)
-                            }
-                            true
-                        },
-                    ) {
-                        try {
-                            changeHistory.redo()
-                        } catch (e: ChangeHistory.ChangeHistoryException) {
-                            application.log(TAG, throwable = e)
-                        }
-                    }
+                redo = addIconButton(
+                    R.string.redo,
+                    R.drawable.redo,
+                    colorInt,
+                    marginStart = 2,
+                    onLongClick = {
+                        navigateHistory(undo = false, all = true)
+                        true
+                    },
+                ) { navigateHistory(undo = false) }
                     .apply { isEnabled = changeHistory.canRedo.value }
+            }
             jumpToBottom =
                 addIconButton(
                     R.string.jump_to_bottom,
@@ -624,6 +619,19 @@ abstract class EditActivity(private val type: Type) : LockedActivity<ActivityEdi
         }
         updateBottomActions(preferences.editNoteActivityBottomAction.value)
         setBottomAppBarColor(colorInt)
+    }
+
+    protected fun navigateHistory(undo: Boolean, all: Boolean = false) {
+        try {
+            when {
+                undo && all -> changeHistory.undoAll()
+                undo && changeHistory.canUndo.value -> changeHistory.undo()
+                all -> changeHistory.redoAll()
+                !undo && changeHistory.canRedo.value -> changeHistory.redo()
+            }
+        } catch (e: ChangeHistory.ChangeHistoryException) {
+            application.log(TAG, throwable = e)
+        }
     }
 
     protected open fun openMoreOptionsBottomSheet() {
@@ -678,8 +686,13 @@ abstract class EditActivity(private val type: Type) : LockedActivity<ActivityEdi
     abstract fun configureUI()
 
     open fun setupListeners() {
-        binding.EnterTitle.initHistory(changeHistory) { text ->
+        binding.EnterTitle.initHistory(
+            changeHistory,
+            notallyModel.titleHistoryTarget,
+            groupTyping = retainTextHistory,
+        ) { text ->
             notallyModel.title = text.trim().toString()
+            if (retainTextHistory) resetIdleTimer()
         }
         val textMaxLengthFilter = application.textMaxLengthFilter()
         binding.EnterTitle.filters = textMaxLengthFilter
@@ -860,19 +873,17 @@ abstract class EditActivity(private val type: Type) : LockedActivity<ActivityEdi
     private fun setupFiles() {
         fileAdapter =
             PreviewFileAdapter({ fileAttachment ->
-                if (notallyModel.filesRoot == null) {
-                    return@PreviewFileAdapter
+                runAttachmentAction {
+                    val uri = prepareAttachmentShare(SUBFOLDER_FILES, fileAttachment.localName)
+                    val intent =
+                        Intent(Intent.ACTION_VIEW)
+                            .apply {
+                                setDataAndType(uri, fileAttachment.mimeType)
+                                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                            }
+                            .wrapWithChooser(this@EditActivity)
+                    startActivity(intent)
                 }
-                val intent =
-                    Intent(Intent.ACTION_VIEW)
-                        .apply {
-                            val file = File(notallyModel.filesRoot, fileAttachment.localName)
-                            val uri = this@EditActivity.getUriForFile(file)
-                            setDataAndType(uri, fileAttachment.mimeType)
-                            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                        }
-                        .wrapWithChooser(this@EditActivity)
-                startActivity(intent)
             }) { fileAttachment ->
                 MaterialAlertDialogBuilder(this)
                     .setMessage(getString(R.string.delete_file, fileAttachment.originalName))
@@ -993,6 +1004,11 @@ abstract class EditActivity(private val type: Type) : LockedActivity<ActivityEdi
 
     private fun initialiseBinding() {
         binding = ActivityEditBinding.inflate(layoutInflater)
+        if (retainTextHistory) {
+            // The ViewModel and history own the text. The activity bundle only stores selection.
+            binding.EnterTitle.isSaveEnabled = false
+            binding.EnterBody.isSaveEnabled = false
+        }
         when (type) {
             Type.NOTE -> {
                 binding.AddItem.visibility = GONE
