@@ -38,17 +38,25 @@ fun Context.createNotification(
         } else {
             note.body
         }
+    val openIntent = getOpenNotePendingIntent(note)
+    val lockScreenVersion =
+        NotificationCompat.Builder(this, channelId)
+            .setSmallIcon(iconResId)
+            .setContentTitle(getString(R.string.app_name))
+            .setContentIntent(openIntent)
+            .build()
     val notification =
         NotificationCompat.Builder(this, channelId)
             .apply {
                 setSubText(subtext)
                 setSmallIcon(iconResId)
                 setCategory(NotificationCompat.CATEGORY_REMINDER)
+                setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+                setPublicVersion(lockScreenVersion)
                 setContentTitle(note.title.ifEmpty { getString(R.string.note) })
                 setContentText(contentText)
                 setStyle(NotificationCompat.BigTextStyle().bigText(bigText))
                 setGroup(group)
-                val openIntent = getOpenNotePendingIntent(note)
                 setContentIntent(openIntent)
                 addAction(R.drawable.visibility, getString(R.string.open_note), openIntent)
                 actions.forEach { addAction(it) }
@@ -68,6 +76,7 @@ fun Context.createNotification(
                 setSubText(subtext)
                 setSmallIcon(summaryIconResId)
                 setCategory(NotificationCompat.CATEGORY_REMINDER)
+                setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
                 setGroup(group)
                 setGroupSummary(true)
                 setSortKey(group)

@@ -25,6 +25,7 @@
 
                 <EditText
                     android:id="@+id/EnterSearchKeyword"
+                    android:saveEnabled="false"
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:background="@drawable/design_filter_tray"
@@ -109,6 +110,7 @@
 
                 <com.philkes.notallyx.presentation.view.misc.StylableEditTextWithHistory
                     android:id="@+id/EnterTitle"
+                    android:saveEnabled="false"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:background="@null"
@@ -189,6 +191,7 @@
 
                 <com.philkes.notallyx.presentation.view.misc.StylableEditTextWithHistory
                     android:id="@+id/EnterBody"
+                    android:saveEnabled="false"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:background="@null"
