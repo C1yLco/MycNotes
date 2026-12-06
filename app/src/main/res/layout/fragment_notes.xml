@@ -31,10 +31,47 @@
     </com.google.android.material.textfield.TextInputLayout>
 
     <com.google.android.material.chip.ChipGroup
+        android:id="@+id/OverviewTypeFilter"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginHorizontal="@dimen/design_inset"
+        android:background="@drawable/design_filter_tray"
+        android:paddingHorizontal="4dp"
+        android:visibility="gone"
+        app:chipSpacingHorizontal="2dp"
+        app:layout_constraintTop_toBottomOf="@id/EnterSearchKeywordLayout"
+        app:selectionRequired="true"
+        app:singleSelection="true">
+
+        <com.google.android.material.chip.Chip
+            android:id="@+id/overview_filter_all"
+            style="@style/FilterChip"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:checked="true"
+            android:text="@string/overview_filter_all" />
+
+        <com.google.android.material.chip.Chip
+            android:id="@+id/overview_filter_notes"
+            style="@style/FilterChip"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/notes" />
+
+        <com.google.android.material.chip.Chip
+            android:id="@+id/overview_filter_tasks"
+            style="@style/FilterChip"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/overview_filter_tasks" />
+
+    </com.google.android.material.chip.ChipGroup>
+
+    <com.google.android.material.chip.ChipGroup
       android:id="@+id/ChipGroup"
       android:layout_width="match_parent"
       android:layout_height="wrap_content"
-      app:layout_constraintTop_toBottomOf="@id/EnterSearchKeywordLayout"
+      app:layout_constraintTop_toBottomOf="@id/OverviewTypeFilter"
       android:background="@drawable/design_filter_tray"
       android:layout_marginHorizontal="@dimen/design_inset"
       app:chipSpacingHorizontal="2dp"
