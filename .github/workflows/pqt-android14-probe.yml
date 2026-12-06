@@ -63,6 +63,7 @@ jobs:
           ./Configure no-shared no-tests --prefix="$prefix" --openssldir="$prefix/ssl" --libdir=lib
           make -j2
           make install_sw
+          install -D apps/openssl.cnf "$prefix/ssl/openssl.cnf"
           "$prefix/bin/openssl" version
           {
             echo "CPATH=$prefix/include"
