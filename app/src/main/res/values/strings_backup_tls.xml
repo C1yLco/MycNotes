@@ -1,0 +1,12 @@
+<resources>
+    <string name="remote_tls_title">Connection protection</string>
+    <string name="remote_tls_standard">Standard HTTPS (default)</string>
+    <string name="remote_tls_prefer">Prefer hybrid PQ/T</string>
+    <string name="remote_tls_require">Require hybrid PQ/T</string>
+    <string name="remote_tls_explanation">Hybrid uses X25519MLKEM768. Prefer can use standard HTTPS after an early peer rejection. Certificate or hostname errors never fall back. See Recent network activity for the actual connection.</string>
+    <string name="remote_tls_used_hybrid">Hybrid PQ/T verified</string>
+    <string name="remote_tls_used_standard_fallback">Used standard HTTPS; hybrid PQ/T was not verified</string>
+    <string name="remote_tls_unavailable">This connection could not establish verified hybrid PQ/T. No backup credentials were sent over an unverified connection.</string>
+    <string name="remote_backup_verified_fallback">Backup verified; used standard HTTPS fallback</string>
+    <string name="remote_backup_verified_hybrid">Backup verified over hybrid PQ/T</string>
+</resources>

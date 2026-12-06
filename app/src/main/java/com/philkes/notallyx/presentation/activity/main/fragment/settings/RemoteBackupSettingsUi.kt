@@ -28,9 +28,14 @@ import com.philkes.notallyx.utils.backup.remote.RemoteBackupWork
 import com.philkes.notallyx.utils.backup.remote.RemoteProtocol
 import com.philkes.notallyx.utils.network.BackupNetworkAccess
 import com.philkes.notallyx.utils.network.BackupNetworkPurpose
+import com.philkes.notallyx.utils.network.BackupTlsMode
+import com.philkes.notallyx.utils.network.BackupTlsOutcome
+import com.philkes.notallyx.utils.network.HybridUnavailableException
 import java.util.Date
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -51,7 +56,9 @@ internal fun Fragment.setupRemoteBackup(
     restoreRow.Title.setText(R.string.remote_restore)
     restoreRow.Value.isVisible = false
 
+    val currentRevision = MutableStateFlow<String?>(null)
     fun updateDestination(config: RemoteBackupConfig?) {
+        currentRevision.value = config?.revision
         val protocol = when (config?.protocol) {
             RemoteProtocol.S3 -> getString(R.string.remote_s3)
             RemoteProtocol.WEBDAV -> getString(R.string.remote_webdav)
@@ -69,12 +76,19 @@ internal fun Fragment.setupRemoteBackup(
             try {
                 WorkManager.getInstance(context)
                     .getWorkInfosForUniqueWorkFlow(RemoteBackupWork.MANUAL)
-                    .collect { work ->
+                    .combine(currentRevision) { work, revision -> work to revision }
+                    .collect { (work, revision) ->
                         val status = when {
                             work.any { it.state == WorkInfo.State.RUNNING } -> R.string.remote_running
                             work.any { !it.state.isFinished } -> R.string.remote_queued
-                            work.size == 1 && work.single().state == WorkInfo.State.SUCCEEDED ->
-                                R.string.remote_backup_verified
+                            work.size == 1 && work.single().state == WorkInfo.State.SUCCEEDED &&
+                                revision != null &&
+                                work.single().outputData.getString(RemoteBackupWork.CONFIG_REVISION) == revision ->
+                                when (work.single().outputData.getString(RemoteBackupWork.TLS_OUTCOME)) {
+                                    BackupTlsOutcome.STANDARD_FALLBACK.name -> R.string.remote_backup_verified_fallback
+                                    BackupTlsOutcome.HYBRID.name -> R.string.remote_backup_verified_hybrid
+                                    else -> R.string.remote_backup_verified
+                                }
                             work.size == 1 && work.single().state == WorkInfo.State.FAILED ->
                                 R.string.remote_backup_failed
                             else -> null
@@ -128,7 +142,9 @@ internal fun Fragment.setupRemoteBackup(
             restoreRow.root.isEnabled = false
             try {
                 showToast(R.string.remote_loading)
-                val backups = RemoteBackupDestination(context, config, BackupNetworkPurpose.RESTORE).list()
+                val remote = RemoteBackupDestination(context, config, BackupNetworkPurpose.RESTORE)
+                val backups = remote.list()
+                if (remote.usedTlsFallback) showToast(R.string.remote_tls_used_standard_fallback)
                 if (backups.isEmpty()) {
                     showToast(R.string.remote_empty)
                 } else {
@@ -208,7 +224,13 @@ internal fun Fragment.setupNetworkPrivacy(binding: FragmentSettingsBinding) {
                         timeFormat.format(date),
                         use.host,
                         getString(purpose),
-                    )
+                    ) + (use.outcome?.let {
+                        "\n" + getString(when (it) {
+                            BackupTlsOutcome.STANDARD -> R.string.remote_tls_standard
+                            BackupTlsOutcome.HYBRID -> R.string.remote_tls_used_hybrid
+                            BackupTlsOutcome.STANDARD_FALLBACK -> R.string.remote_tls_used_standard_fallback
+                        })
+                    } ?: "")
                 }.toTypedArray(), null)
             }
             showForView(dialog.create())
@@ -232,6 +254,11 @@ private fun Fragment.showRemoteConfiguration(
     fields.Keep.setText((previous?.keep ?: 7).toString())
     fields.PathStyle.isChecked = previous?.pathStyle ?: true
     fields.Enabled.isChecked = previous?.enabled ?: false
+    fields.TlsMode.check(when (previous?.tlsMode) {
+        BackupTlsMode.PREFER_HYBRID -> R.id.TlsPrefer
+        BackupTlsMode.REQUIRE_HYBRID -> R.id.TlsRequire
+        else -> R.id.TlsStandard
+    })
 
     fun showProtocol(s3: Boolean) {
         fields.S3Options.isVisible = s3
@@ -247,7 +274,7 @@ private fun Fragment.showRemoteConfiguration(
         fields.Secret.text?.clear()
     }
 
-    fun readConfig(): RemoteBackupConfig? {
+    fun readConfig(showError: Boolean = true): RemoteBackupConfig? {
         val s3 = fields.Protocol.checkedRadioButtonId == R.id.S3
         val config = RemoteBackupConfig(
             protocol = if (s3) RemoteProtocol.S3 else RemoteProtocol.WEBDAV,
@@ -260,11 +287,16 @@ private fun Fragment.showRemoteConfiguration(
             pathStyle = s3 && fields.PathStyle.isChecked,
             keep = fields.Keep.text.toString().toIntOrNull() ?: 0,
             enabled = fields.Enabled.isChecked,
+            tlsMode = when (fields.TlsMode.checkedRadioButtonId) {
+                R.id.TlsPrefer -> BackupTlsMode.PREFER_HYBRID
+                R.id.TlsRequire -> BackupTlsMode.REQUIRE_HYBRID
+                else -> BackupTlsMode.STANDARD
+            },
         )
         try {
             config.validate()
         } catch (_: IllegalArgumentException) {
-            showToast(R.string.remote_invalid_config)
+            if (showError) showToast(R.string.remote_invalid_config)
             return null
         }
         return config
@@ -286,8 +318,8 @@ private fun Fragment.showRemoteConfiguration(
             save.isEnabled = false
             test.isEnabled = false
             try {
-                withContext(Dispatchers.IO) { RemoteBackupWork.save(context, config) }
-                onSaved(config)
+                val saved = withContext(Dispatchers.IO) { RemoteBackupWork.save(context, config) }
+                onSaved(saved)
                 dialog.dismiss()
             } finally {
                 save.isEnabled = true
@@ -303,11 +335,19 @@ private fun Fragment.showRemoteConfiguration(
         val config = readConfig() ?: return@setOnClickListener
         runRemoteAction {
             test.isEnabled = false
+            save.isEnabled = false
             try {
-                RemoteBackupDestination(context, config, BackupNetworkPurpose.CONNECTION_TEST)
+                val outcome = RemoteBackupDestination(context, config, BackupNetworkPurpose.CONNECTION_TEST)
                     .testConnection()
-                if (dialog.isShowing) showToast(R.string.remote_test_success)
+                if (dialog.isShowing && readConfig(showError = false) == config) {
+                    showToast(when (outcome) {
+                        BackupTlsOutcome.STANDARD -> R.string.remote_test_success
+                        BackupTlsOutcome.HYBRID -> R.string.remote_tls_used_hybrid
+                        BackupTlsOutcome.STANDARD_FALLBACK -> R.string.remote_tls_used_standard_fallback
+                    })
+                }
             } finally {
+                save.isEnabled = true
                 test.isEnabled = true
             }
         }
@@ -348,6 +388,8 @@ private fun Fragment.runRemoteAction(action: suspend () -> Unit) {
             action()
         } catch (e: CancellationException) {
             throw e
+        } catch (_: HybridUnavailableException) {
+            showToast(R.string.remote_tls_unavailable)
         } catch (_: Exception) {
             showToast(R.string.remote_operation_failed)
         }

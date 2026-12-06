@@ -12,14 +12,19 @@ import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
+import androidx.work.workDataOf
 import com.philkes.notallyx.presentation.viewmodel.preference.NotallyXPreferences
 import com.philkes.notallyx.utils.backup.createVerifiedRemoteArchive
 import com.philkes.notallyx.utils.backup.isBackupPasswordSet
 import com.philkes.notallyx.utils.network.BackupNetworkAccess
 import com.philkes.notallyx.utils.network.BackupNetworkPurpose
+import com.philkes.notallyx.utils.network.BackupTlsOutcome
 import com.philkes.notallyx.utils.network.NetworkDeniedException
+import javax.net.ssl.SSLException
+import org.bouncycastle.tls.TlsException
 import java.io.File
 import java.io.IOException
+import java.util.UUID
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -32,18 +37,22 @@ import kotlinx.coroutines.withContext
 internal object RemoteBackupWork {
     const val PERIODIC = "remote-backup-periodic"
     const val MANUAL = "remote-backup-manual"
+    const val TLS_OUTCOME = "tlsOutcome"
+    const val CONFIG_REVISION = "configRevision"
     private val scheduling = Mutex()
     private val network = Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
 
-    suspend fun save(context: Context, config: RemoteBackupConfig) = withContext(Dispatchers.IO) {
+    suspend fun save(context: Context, config: RemoteBackupConfig): RemoteBackupConfig = withContext(Dispatchers.IO) {
         scheduling.withLock {
             if (config.enabled) {
                 val app = context.applicationContext as ContextWrapper
                 val password = NotallyXPreferences.getInstance(app).backupPassword.getFreshValue()
                 require(isBackupPasswordSet(password))
             }
-            RemoteBackupSettings.save(context, config)
-            updateSchedule(context, config.enabled && BackupNetworkAccess.get(context).enabled)
+            val saved = config.copy(revision = UUID.randomUUID().toString())
+            RemoteBackupSettings.save(context, saved)
+            updateSchedule(context, saved.enabled && BackupNetworkAccess.get(context).enabled)
+            saved
         }
     }
 
@@ -100,6 +109,10 @@ class RemoteBackupWorker(context: Context, params: WorkerParameters) : Coroutine
                 throw e
             } catch (_: NetworkDeniedException) {
                 Result.failure()
+            } catch (_: SSLException) {
+                Result.failure()
+            } catch (_: TlsException) {
+                Result.failure()
             } catch (e: IOException) {
                 currentCoroutineContext().ensureActive()
                 if (
@@ -131,12 +144,20 @@ class RemoteBackupWorker(context: Context, params: WorkerParameters) : Coroutine
         try {
             val archive = File(work, "backup.zip")
             if (!app.createVerifiedRemoteArchive(archive, password)) return Result.failure()
-            val published = RemoteBackupDestination(app, config, BackupNetworkPurpose.UPLOAD)
-                .publish(archive, owner, config.keep) {
+            val destination = RemoteBackupDestination(app, config, BackupNetworkPurpose.UPLOAD)
+            val published = destination.publish(archive, owner, config.keep) {
                     RemoteBackupSettings.load(app) == config &&
                         preferences.backupPassword.getFreshValue() == password
                 }
-            return if (published) Result.success() else Result.failure()
+            return if (published) {
+                Result.success(workDataOf(
+                    RemoteBackupWork.TLS_OUTCOME to (
+                        if (destination.usedTlsFallback) BackupTlsOutcome.STANDARD_FALLBACK
+                        else destination.lastTlsOutcome
+                    )?.name,
+                    RemoteBackupWork.CONFIG_REVISION to config.revision,
+                ))
+            } else Result.failure()
         } finally {
             work.deleteRecursively()
         }

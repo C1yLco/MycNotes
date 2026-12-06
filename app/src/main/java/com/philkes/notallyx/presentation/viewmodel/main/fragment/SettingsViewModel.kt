@@ -215,8 +215,9 @@ class SettingsViewModel(
                 withContext(Dispatchers.IO) {
                     val download = File.createTempFile("remote-restore-", ".zip", app.cacheDir)
                     file = download
-                    RemoteBackupDestination(app, config, BackupNetworkPurpose.RESTORE)
-                        .download(backup, download)
+                    val destination = RemoteBackupDestination(app, config, BackupNetworkPurpose.RESTORE)
+                    destination.download(backup, download)
+                    if (destination.usedTlsFallback) app.showToast(R.string.remote_tls_used_standard_fallback)
                     app.importZip(
                         Uri.fromFile(download),
                         password,
