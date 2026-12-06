@@ -44,12 +44,11 @@
         app:singleSelection="true">
 
         <com.google.android.material.chip.Chip
-            android:id="@+id/overview_filter_all"
+            android:id="@+id/overview_filter_tasks"
             style="@style/FilterChip"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:checked="true"
-            android:text="@string/overview_filter_all" />
+            android:text="@string/overview_filter_tasks" />
 
         <com.google.android.material.chip.Chip
             android:id="@+id/overview_filter_notes"
@@ -59,11 +58,12 @@
             android:text="@string/notes" />
 
         <com.google.android.material.chip.Chip
-            android:id="@+id/overview_filter_tasks"
+            android:id="@+id/overview_filter_all"
             style="@style/FilterChip"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="@string/overview_filter_tasks" />
+            android:checked="true"
+            android:text="@string/overview_filter_all" />
 
     </com.google.android.material.chip.ChipGroup>
 
