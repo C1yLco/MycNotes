@@ -14,6 +14,7 @@ import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.view.ViewCompat
+import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.children
@@ -75,6 +76,7 @@ class MainActivity : LockedActivity<ActivityMainBinding>() {
     private lateinit var exportFileActivityResultLauncher: ActivityResultLauncher<Intent>
     private lateinit var exportNotesActivityResultLauncher: ActivityResultLauncher<Intent>
 
+    private val startupSplashMotion = StartupSplashMotion()
     private var isStartViewFragment = false
     private val actionModeCancelCallback =
         object : OnBackPressedCallback(true) {
@@ -85,13 +87,38 @@ class MainActivity : LockedActivity<ActivityMainBinding>() {
 
     var getCurrentFragmentNotes: (() -> Collection<BaseNote>?)? = null
 
+    override fun onStop() {
+        startupSplashMotion.cancel()
+        super.onStop()
+    }
+
     override fun onSupportNavigateUp(): Boolean {
         notallyFragmentModel.keyword = ""
         return navController.navigateUp(configuration)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        val splash = installSplashScreen()
         super.onCreate(savedInstanceState)
+        val launcherEntry =
+            intent.action == Intent.ACTION_MAIN &&
+                intent.hasCategory(Intent.CATEGORY_LAUNCHER) &&
+                !intent.hasExtra(EXTRA_FRAGMENT_TO_OPEN)
+        if (
+            shouldAnimateStartupSplash(
+                enabled = preferences.startupSplashEnabled.value,
+                launcherEntry = launcherEntry,
+                restoringState = savedInstanceState != null,
+                systemAnimationsEnabled = startupAnimationsEnabled(this),
+            )
+        ) {
+            val style = preferences.startupSplashStyle.value
+            val pace = preferences.startupSplashPace.value
+            splash.setOnExitAnimationListener { provider ->
+                if (isFinishing || isDestroyed) provider.remove()
+                else startupSplashMotion.play(provider, style, pace)
+            }
+        }
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
         setSupportActionBar(binding.Toolbar)
