@@ -19,6 +19,7 @@ import com.philkes.notallyx.NotallyXApplication.Companion.AUTO_REMOVE_DELETED_NO
 import com.philkes.notallyx.NotallyXApplication.Companion.TAG
 import com.philkes.notallyx.data.NotallyDatabase
 import com.philkes.notallyx.di.appModules
+import com.philkes.notallyx.presentation.appearance.applyRandomAccent
 import com.philkes.notallyx.presentation.setEnabledSecureFlag
 import com.philkes.notallyx.presentation.viewmodel.preference.BiometricLock
 import com.philkes.notallyx.presentation.viewmodel.preference.NotallyXPreferences
@@ -305,6 +306,7 @@ class NotallyXApplication : Application(), Application.ActivityLifecycleCallback
     }
 
     override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) {
+        activity.applyRandomAccent(preferences.randomAccent.value)
         activity.setEnabledSecureFlag(preferences.secureFlag.value)
     }
 

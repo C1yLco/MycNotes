@@ -10,6 +10,7 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.lifecycleScope
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.philkes.notallyx.R
+import com.philkes.notallyx.presentation.appearance.applyRandomAccent
 import com.philkes.notallyx.data.DatabaseReplacementFiles
 import com.philkes.notallyx.data.NotallyDatabase
 import com.philkes.notallyx.databinding.DialogDatabaseRecoveryPasswordBinding
@@ -54,6 +55,7 @@ class DatabaseRecoveryActivity : AppCompatActivity() {
             theme.applyStyle(R.style.AppTheme_SuperDark, true)
         }
         setContentView(FrameLayout(this))
+        applyRandomAccent(NotallyXPreferences.getInstance(this).randomAccent.value)
         if (savedInstanceState == null) {
             val preferences = NotallyXPreferences.getInstance(this)
             val keyguard = getSystemService(KeyguardManager::class.java)
