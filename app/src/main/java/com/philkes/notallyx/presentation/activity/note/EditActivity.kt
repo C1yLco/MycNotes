@@ -5,6 +5,7 @@ import android.content.pm.PackageManager
 import android.content.res.ColorStateList
 import android.graphics.drawable.Drawable
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -20,6 +21,7 @@ import android.view.ViewGroup.LayoutParams
 import android.view.ViewGroup.VISIBLE
 import android.view.inputmethod.InputMethodManager
 import androidx.annotation.ColorInt
+import androidx.appcompat.widget.TooltipCompat
 import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
@@ -551,10 +553,32 @@ abstract class EditActivity(
         binding.Toolbar.setControlsContrastColorForAllViews(colorInt, overwriteBackground = false)
     }
 
+    protected fun View.applyEditorLabel(label: Int, hasLongPressAction: Boolean = false) {
+        val text = getString(label)
+        contentDescription = text
+        // On Android 7, the compat tooltip would replace the existing long-press listener.
+        // Platform tooltips on later versions still defer to the explicit action.
+        if (!hasLongPressAction || Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            TooltipCompat.setTooltipText(this, text)
+        }
+    }
+
+    protected fun ViewGroup.addEditorIconButton(
+        title: Int,
+        drawable: Int,
+        colorInt: Int,
+        marginStart: Int = 10,
+        onLongClick: View.OnLongClickListener? = null,
+        onClick: View.OnClickListener,
+    ) =
+        addIconButton(title, drawable, colorInt, marginStart, onLongClick, onClick).apply {
+            applyEditorLabel(title, hasLongPressAction = onLongClick != null)
+        }
+
     protected open fun initBottomMenu() {
         binding.BottomAppBarLeft.apply {
             removeAllViews()
-            addIconButton(R.string.adding_files, R.drawable.add, colorInt, marginStart = 0) {
+            addEditorIconButton(R.string.adding_files, R.drawable.add, colorInt, marginStart = 0) {
                 AddBottomSheet(actionHandler, colorInt)
                     .show(supportFragmentManager, AddBottomSheet.TAG)
             }
@@ -562,7 +586,7 @@ abstract class EditActivity(
         binding.BottomAppBarCenter.apply {
             removeAllViews()
             jumpToTop =
-                addIconButton(
+                addEditorIconButton(
                     R.string.jump_to_top,
                     R.drawable.vertical_align_top,
                     colorInt,
@@ -571,7 +595,7 @@ abstract class EditActivity(
                     binding.ScrollView.apply { post { fullScroll(View.FOCUS_UP) } }
                 }
             if (!retainTextHistory) {
-                undo = addIconButton(
+                undo = addEditorIconButton(
                     R.string.undo,
                     R.drawable.undo,
                     colorInt,
@@ -583,7 +607,7 @@ abstract class EditActivity(
                 ) { navigateHistory(undo = true) }
                     .apply { isEnabled = changeHistory.canUndo.value }
 
-                redo = addIconButton(
+                redo = addEditorIconButton(
                     R.string.redo,
                     R.drawable.redo,
                     colorInt,
@@ -596,7 +620,7 @@ abstract class EditActivity(
                     .apply { isEnabled = changeHistory.canRedo.value }
             }
             jumpToBottom =
-                addIconButton(
+                addEditorIconButton(
                     R.string.jump_to_bottom,
                     R.drawable.vertical_align_bottom,
                     colorInt,
@@ -647,7 +671,7 @@ abstract class EditActivity(
             removeAllViews()
 
             addBottomAction(bottomAction)
-            addIconButton(
+            addEditorIconButton(
                 R.string.tap_for_more_options,
                 R.drawable.more_vert,
                 colorInt,
@@ -667,14 +691,16 @@ abstract class EditActivity(
                 notallyModel.type,
                 notallyModel.isPinnedToStatus,
             )
-        val button = addIconButton(title, icon, colorInt) { actionHandler.handleAction(action) }
-
-        // Try to get the view for long click
-        post {
-            button.setOnLongClickListener {
+        addEditorIconButton(
+            title,
+            icon,
+            colorInt,
+            onLongClick = {
                 showActionSelectionDialog(action, index = 0, isBottomBar = true)
                 true
-            }
+            },
+        ) {
+            actionHandler.handleAction(action)
         }
     }
 

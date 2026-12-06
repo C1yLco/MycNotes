@@ -10,6 +10,7 @@ import android.view.Menu.CATEGORY_SYSTEM
 import android.view.MenuItem
 import android.view.View
 import android.view.ViewGroup
+import android.widget.RelativeLayout
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
@@ -18,6 +19,7 @@ import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.children
+import androidx.core.view.updateLayoutParams
 import androidx.lifecycle.lifecycleScope
 import androidx.navigation.NavController
 import androidx.navigation.fragment.NavHostFragment
@@ -47,11 +49,14 @@ import com.philkes.notallyx.presentation.dp
 import com.philkes.notallyx.presentation.repeatOnLifecycleScope
 import com.philkes.notallyx.presentation.setupProgressDialog
 import com.philkes.notallyx.presentation.showToast
+import com.philkes.notallyx.presentation.view.main.showNotesSortDialog
 import com.philkes.notallyx.presentation.viewmodel.ExportMimeType
 import com.philkes.notallyx.presentation.viewmodel.main.MainActivityViewModel
 import com.philkes.notallyx.presentation.viewmodel.main.fragment.NotesFragmentViewModel
 import com.philkes.notallyx.presentation.viewmodel.main.fragment.NotesFragmentViewModel.Companion.CURRENT_LABEL_EMPTY
 import com.philkes.notallyx.presentation.viewmodel.main.fragment.NotesFragmentViewModel.Companion.CURRENT_LABEL_NONE
+import com.philkes.notallyx.presentation.viewmodel.main.fragment.NotesTypeFilter
+import com.philkes.notallyx.presentation.viewmodel.main.fragment.NotesViewModel
 import com.philkes.notallyx.presentation.viewmodel.preference.NotallyXPreferences.Companion.START_VIEW_DEFAULT
 import com.philkes.notallyx.presentation.viewmodel.preference.NotallyXPreferences.Companion.START_VIEW_UNLABELED
 import com.philkes.notallyx.presentation.viewmodel.progress.MigrationProgress
@@ -69,6 +74,7 @@ import org.koin.androidx.viewmodel.ext.android.viewModel
 class MainActivity : LockedActivity<ActivityMainBinding>() {
 
     private val notallyFragmentModel: NotesFragmentViewModel by viewModel()
+    private val notesViewModel: NotesViewModel by viewModel()
     private val mainActivityViewModel: MainActivityViewModel by viewModel()
 
     private lateinit var navController: NavController
@@ -100,6 +106,9 @@ class MainActivity : LockedActivity<ActivityMainBinding>() {
     override fun onCreate(savedInstanceState: Bundle?) {
         val splash = installSplashScreen()
         super.onCreate(savedInstanceState)
+        savedInstanceState?.getString(STATE_OVERVIEW_TYPE_FILTER)?.let {
+            notesViewModel.selectTypeFilter(NotesTypeFilter.restore(it))
+        }
         val launcherEntry =
             intent.action == Intent.ACTION_MAIN &&
                 intent.hasCategory(Intent.CATEGORY_LAUNCHER) &&
@@ -133,6 +142,11 @@ class MainActivity : LockedActivity<ActivityMainBinding>() {
 
         repeatOnLifecycleScope {
             launch { preferences.alwaysShowSearchBar.flow.collect { invalidateOptionsMenu() } }
+            launch {
+                notesViewModel.selectedTypeFilter.collect {
+                    updateCreateButtons(navController.currentDestination?.id)
+                }
+            }
         }
 
         if (NotallyDatabase.instance.value != null) {
@@ -204,6 +218,7 @@ class MainActivity : LockedActivity<ActivityMainBinding>() {
 
     override fun onSaveInstanceState(outState: Bundle) {
         outState.putBoolean(STATE_DRAWER_OPEN, binding.DrawerLayout.shouldRestoreOpen)
+        outState.putString(STATE_OVERVIEW_TYPE_FILTER, notesViewModel.selectedTypeFilter.value.name)
         super.onSaveInstanceState(outState)
     }
 
@@ -323,13 +338,11 @@ class MainActivity : LockedActivity<ActivityMainBinding>() {
                 requestLayout()
             }
 
-            // TakeNote FAB is at the very bottom
-            binding.TakeNote.apply {
-                val marginLayoutParams = layoutParams as ViewGroup.MarginLayoutParams
-                marginLayoutParams.bottomMargin = 16.dp + systemBarsInsets.bottom + imeInsets.bottom
-                marginLayoutParams.marginEnd = 16.dp
-                requestLayout()
+            binding.TakeNote.updateLayoutParams<RelativeLayout.LayoutParams> {
+                bottomMargin = 16.dp + systemBarsInsets.bottom + imeInsets.bottom
+                marginEnd = 16.dp
             }
+            updateMakeListAnchor()
 
             // The ActionMode toolbar's position will naturally be below the Toolbar,
             // so its top offset is handled by the Toolbar's adjustment.
@@ -374,6 +387,49 @@ class MainActivity : LockedActivity<ActivityMainBinding>() {
         binding.MakeList.setOnClickListener {
             val intent = Intent(this, EditListActivity::class.java)
             startActivity(prepareNewNoteIntent(intent))
+        }
+    }
+
+    private fun updateCreateButtons(destinationId: Int?) {
+        val filter =
+            when (destinationId) {
+                R.id.Notes -> notesViewModel.selectedTypeFilter.value
+                R.id.DisplayLabel, R.id.Unlabeled -> NotesTypeFilter.ALL
+                else -> null
+            }
+        updateMakeListAnchor(alignBottom = filter == NotesTypeFilter.TASKS)
+        if (filter == null || filter == NotesTypeFilter.TASKS) {
+            binding.TakeNote.hide()
+        } else {
+            binding.TakeNote.show()
+        }
+        if (filter == null || filter == NotesTypeFilter.NOTES) {
+            binding.MakeList.hide()
+        } else {
+            binding.MakeList.show()
+        }
+    }
+
+    private fun updateMakeListAnchor(alignBottom: Boolean? = null) {
+        val layout = binding.MakeList.layoutParams as RelativeLayout.LayoutParams
+        val currentlyAtBottom = layout.getRule(RelativeLayout.ALIGN_PARENT_BOTTOM) != 0
+        val atBottom = alignBottom ?: currentlyAtBottom
+        val bottomInset =
+            if (atBottom) {
+                (binding.TakeNote.layoutParams as RelativeLayout.LayoutParams).bottomMargin
+            } else {
+                16.dp
+            }
+        if (atBottom == currentlyAtBottom && layout.bottomMargin == bottomInset) return
+        binding.MakeList.updateLayoutParams<RelativeLayout.LayoutParams> {
+            if (atBottom) {
+                removeRule(RelativeLayout.ABOVE)
+                addRule(RelativeLayout.ALIGN_PARENT_BOTTOM)
+            } else {
+                removeRule(RelativeLayout.ALIGN_PARENT_BOTTOM)
+                addRule(RelativeLayout.ABOVE, R.id.TakeNote)
+            }
+            bottomMargin = bottomInset
         }
     }
 
@@ -582,7 +638,8 @@ class MainActivity : LockedActivity<ActivityMainBinding>() {
         }
 
         navController.addOnDestinationChangedListener { _, destination, bundle ->
-            binding.DrawerLayout.allowContentSwipe = destination.id in CONTENT_SWIPE_DESTINATIONS
+            binding.DrawerLayout.allowContentSwipe = destination.id in NOTE_LIST_DESTINATIONS
+            invalidateOptionsMenu()
             when (destination.id) {
                 R.id.DisplayLabel ->
                     bundle?.getString(EXTRA_DISPLAYED_LABEL)?.let {
@@ -602,19 +659,7 @@ class MainActivity : LockedActivity<ActivityMainBinding>() {
                         ?: menu.children.forEach { it.isChecked = false }
                 }
             }
-            when (destination.id) {
-                R.id.Notes,
-                R.id.DisplayLabel,
-                R.id.Unlabeled -> {
-                    binding.TakeNote.show()
-                    binding.MakeList.show()
-                }
-
-                else -> {
-                    binding.TakeNote.hide()
-                    binding.MakeList.hide()
-                }
-            }
+            updateCreateButtons(destination.id)
             isStartViewFragment = isStartViewFragment(destination.id, bundle)
         }
     }
@@ -679,11 +724,25 @@ class MainActivity : LockedActivity<ActivityMainBinding>() {
                 .setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS)
         }
 
+        if (currentDestinationId in NOTE_LIST_DESTINATIONS) {
+            menu
+                .add(Menu.NONE, ACTION_SORT_NOTES, 1, R.string.notes_sorted_by)
+                .setIcon(R.drawable.sort_notes)
+                .setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS)
+        }
+
         return true
     }
 
     override fun onOptionsItemSelected(item: MenuItem): Boolean {
         return when (item.itemId) {
+            ACTION_SORT_NOTES -> {
+                val sortPreference = preferences.notesSorting
+                showNotesSortDialog(this, sortPreference.value) {
+                    notallyFragmentModel.savePreference(sortPreference, it)
+                }
+                true
+            }
             ACTION_SEARCH -> {
                 val isInSearchFragment = navController.currentDestination?.id == R.id.Search
 
@@ -726,8 +785,10 @@ class MainActivity : LockedActivity<ActivityMainBinding>() {
         const val EXTRA_FRAGMENT_TO_OPEN = "notallyx.intent.extra.FRAGMENT_TO_OPEN"
         const val EXTRA_SKIP_START_VIEW_ON_BACK = "notallyx.intent.extra.SKIP_START_VIEW_ON_BACK"
         private const val ACTION_SEARCH = 1001
+        private const val ACTION_SORT_NOTES = 1002
         private const val STATE_DRAWER_OPEN = "drawerOpen"
-        private val CONTENT_SWIPE_DESTINATIONS =
+        private const val STATE_OVERVIEW_TYPE_FILTER = "overview_type_filter"
+        private val NOTE_LIST_DESTINATIONS =
             setOf(R.id.Notes, R.id.DisplayLabel, R.id.Unlabeled, R.id.Archived, R.id.Deleted)
         val ACTIVITES_WITHOUT_SEARCH = setOf(R.id.Settings, R.id.BackupSettings, R.id.Reminders, R.id.Labels)
     }

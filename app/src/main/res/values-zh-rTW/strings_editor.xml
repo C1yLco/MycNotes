@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="editor_underline">底線</string>
+    <string name="editor_highlight">醒目提示</string>
+    <string name="editor_paragraph">段落樣式</string>
+    <string name="editor_table">表格</string>
+</resources>

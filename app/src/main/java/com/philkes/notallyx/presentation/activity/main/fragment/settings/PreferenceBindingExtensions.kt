@@ -2,11 +2,13 @@ package com.philkes.notallyx.presentation.activity.main.fragment.settings
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.content.DialogInterface
 import android.hardware.biometrics.BiometricManager
 import android.net.Uri
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.text.InputType
 import android.view.LayoutInflater
 import android.view.MotionEvent
 import android.view.View
@@ -20,7 +22,6 @@ import com.google.android.material.textfield.TextInputLayout.END_ICON_PASSWORD_T
 import com.philkes.notallyx.R
 import com.philkes.notallyx.databinding.ChoiceItemBinding
 import com.philkes.notallyx.databinding.DialogDatetimeFormatBinding
-import com.philkes.notallyx.databinding.DialogNotesSortBinding
 import com.philkes.notallyx.databinding.DialogPreferenceBooleanBinding
 import com.philkes.notallyx.databinding.DialogPreferenceThemeBinding
 import com.philkes.notallyx.databinding.DialogSelectionBoxBinding
@@ -36,6 +37,7 @@ import com.philkes.notallyx.presentation.setTextSizeSp
 import com.philkes.notallyx.presentation.showAndFocus
 import com.philkes.notallyx.presentation.showKeyboard
 import com.philkes.notallyx.presentation.showToast
+import com.philkes.notallyx.presentation.view.main.showNotesSortDialog
 import com.philkes.notallyx.presentation.view.misc.MenuDialog
 import com.philkes.notallyx.presentation.viewmodel.main.fragment.SettingsViewModel
 import com.philkes.notallyx.presentation.viewmodel.preference.BiometricLock
@@ -49,9 +51,7 @@ import com.philkes.notallyx.presentation.viewmodel.preference.NotallyXPreference
 import com.philkes.notallyx.presentation.viewmodel.preference.NotallyXPreferences.Companion.START_VIEW_DEFAULT
 import com.philkes.notallyx.presentation.viewmodel.preference.NotallyXPreferences.Companion.START_VIEW_UNLABELED
 import com.philkes.notallyx.presentation.viewmodel.preference.NotesSort
-import com.philkes.notallyx.presentation.viewmodel.preference.NotesSortBy
 import com.philkes.notallyx.presentation.viewmodel.preference.NotesSortPreference
-import com.philkes.notallyx.presentation.viewmodel.preference.SortDirection
 import com.philkes.notallyx.presentation.viewmodel.preference.StringPreference
 import com.philkes.notallyx.presentation.viewmodel.preference.TextProvider
 import com.philkes.notallyx.presentation.viewmodel.preference.Theme
@@ -154,7 +154,6 @@ fun PreferenceBinding.setup(
     preference: NotesSortPreference,
     value: NotesSort,
     context: Context,
-    layoutInflater: LayoutInflater,
     model: SettingsViewModel,
 ) {
     Title.setText(preference.titleResId!!)
@@ -162,48 +161,9 @@ fun PreferenceBinding.setup(
     Value.text = value.getText(context)
 
     root.setOnClickListener {
-        val layout = DialogNotesSortBinding.inflate(layoutInflater, null, false)
-        NotesSortBy.entries.forEachIndexed { idx, notesSortBy ->
-            ChoiceItemBinding.inflate(layoutInflater).root.apply {
-                id = idx
-                text = context.getString(notesSortBy.textResId)
-                tag = notesSortBy
-                layout.NotesSortByRadioGroup.addView(this)
-                setCompoundDrawablesRelativeWithIntrinsicBounds(notesSortBy.iconResId, 0, 0, 0)
-                if (notesSortBy == value.sortedBy) {
-                    layout.NotesSortByRadioGroup.check(this.id)
-                }
-            }
+        showNotesSortDialog(context, preference.value) { newSort ->
+            model.savePreference(preference, newSort)
         }
-
-        SortDirection.entries.forEachIndexed { idx, sortDir ->
-            ChoiceItemBinding.inflate(layoutInflater).root.apply {
-                id = idx
-                text = context.getString(sortDir.textResId)
-                tag = sortDir
-                setCompoundDrawablesRelativeWithIntrinsicBounds(sortDir.iconResId, 0, 0, 0)
-                layout.NotesSortDirectionRadioGroup.addView(this)
-                if (sortDir == value.sortDirection) {
-                    layout.NotesSortDirectionRadioGroup.check(this.id)
-                }
-            }
-        }
-
-        MaterialAlertDialogBuilder(context)
-            .setTitle(preference.titleResId)
-            .setView(layout.root)
-            .setPositiveButton(R.string.save) { dialog, _ ->
-                dialog.cancel()
-                val newSortBy = layout.NotesSortByRadioGroup.checkedTag() as NotesSortBy
-                val newSortDirection =
-                    layout.NotesSortDirectionRadioGroup.checkedTag() as SortDirection
-                model.savePreference(
-                    model.preferences.notesSorting,
-                    NotesSort(newSortBy, newSortDirection),
-                )
-            }
-            .setCancelButton()
-            .show()
     }
 }
 
@@ -435,6 +395,8 @@ fun PreferenceSeekbarBinding.setup(
     context: Context,
     enabled: Boolean = true,
     tooltipResId: Int? = null,
+    formatValue: (Int) -> String = Int::toString,
+    rangeMessageResId: Int = R.string.slider_input_range,
     onChange: (newValue: Int) -> Unit,
 ) {
     Title.apply {
@@ -443,22 +405,50 @@ fun PreferenceSeekbarBinding.setup(
             tooltipResId?.let { tooltipText = context.getString(tooltipResId) }
         }
     }
-    val valueInBoundaries = (if (value < min) min else if (value > max) max else value).toFloat()
+    var committedValue = value.coerceIn(min, max)
+    fun commit(newValue: Int) {
+        if (newValue != committedValue) {
+            committedValue = newValue
+            onChange(newValue)
+        }
+    }
+    CurrentValue.apply {
+        text = formatValue(committedValue)
+        isEnabled = enabled
+        setOnClickListener(
+            if (enabled) View.OnClickListener {
+                showSliderValueInput(
+                    context, titleResId, min, max, Slider.value.toInt(), rangeMessageResId,
+                ) { newValue ->
+                    // Programmatic Slider updates refresh the label and preview without persisting
+                    // by themselves. Only the commit below calls the preference callback.
+                    Slider.value = newValue.toFloat()
+                    commit(newValue)
+                }
+            } else null
+        )
+        isClickable = enabled
+        isFocusable = enabled
+    }
     Slider.apply {
+        clearOnChangeListeners()
         isEnabled = enabled
         valueTo = max.toFloat()
         valueFrom = min.toFloat()
-        this@apply.value = valueInBoundaries
+        this@apply.value = committedValue.toFloat()
         clearOnSliderTouchListeners()
         addOnSliderTouchListener(
             object : Slider.OnSliderTouchListener {
                 override fun onStartTrackingTouch(slider: Slider) {}
 
                 override fun onStopTrackingTouch(slider: Slider) {
-                    onChange(slider.value.toInt())
+                    commit(slider.value.toInt())
                 }
             }
         )
+        addOnChangeListener { _, newValue, _ ->
+            CurrentValue.text = formatValue(newValue.toInt())
+        }
         contentDescription = context.getString(titleResId)
     }
 }
@@ -496,26 +486,69 @@ fun PreferenceSeekbarBinding.setupTextSizePreference(
         preference.max.toInt(),
         context,
         tooltipResId = tooltipResId,
+        formatValue = { context.getString(R.string.text_size_current_value, it) },
+        rangeMessageResId = R.string.text_size_input_range,
     ) { newValue ->
         onChange(newValue.toFloat())
     }
     PreviewText.apply {
-        isVisible = false
-        setTextSizeSp(value)
+        isVisible = true
+        setTextSizeSp(Slider.value)
     }
-    Slider.apply {
-        addOnChangeListener { _, newValue, _ -> PreviewText.setTextSizeSp(newValue) }
-        addOnSliderTouchListener(
-            object : Slider.OnSliderTouchListener {
-                override fun onStartTrackingTouch(slider: Slider) {
-                    PreviewText.isVisible = true
-                }
+    Slider.addOnChangeListener { _, newValue, _ -> PreviewText.setTextSizeSp(newValue) }
+}
 
-                override fun onStopTrackingTouch(slider: Slider) {
-                    PreviewText.isVisible = false
-                }
-            }
-        )
+private fun showSliderValueInput(
+    context: Context,
+    title: Int,
+    minimum: Int,
+    maximum: Int,
+    current: Int,
+    rangeMessageResId: Int,
+    onSave: (Int) -> Unit,
+) {
+    val rangeMessage = context.getString(rangeMessageResId, minimum, maximum)
+    val layout = DialogTextInputBinding.inflate(LayoutInflater.from(context))
+    layout.InputTextLayout.hint = context.getString(title)
+    layout.Message.apply {
+        text = rangeMessage
+        isVisible = true
+    }
+    layout.InputText.apply {
+        inputType = InputType.TYPE_CLASS_NUMBER or
+            (if (minimum < 0) InputType.TYPE_NUMBER_FLAG_SIGNED else 0)
+        imeOptions = EditorInfo.IME_ACTION_DONE
+        contentDescription = layout.InputTextLayout.hint
+        setText(current.toString())
+    }
+    val dialog =
+        MaterialAlertDialogBuilder(context)
+            .setTitle(title)
+            .setView(layout.root)
+            .setPositiveButton(R.string.save, null)
+            .setCancelButton()
+            .showAndFocus(viewToFocus = layout.InputText, selectAll = true)
+
+    var submitted = false
+    fun save() {
+        if (submitted) return
+        val number = parseSliderValueInput(layout.InputText.text?.toString(), minimum, maximum)
+        if (number == null) {
+            layout.InputTextLayout.error = rangeMessage
+        } else {
+            submitted = true
+            onSave(number)
+            dialog.dismiss()
+        }
+    }
+
+    dialog.getButton(DialogInterface.BUTTON_POSITIVE).setOnClickListener { save() }
+    layout.InputText.doAfterTextChanged { layout.InputTextLayout.error = null }
+    layout.InputText.setOnEditorActionListener { _, actionId, _ ->
+        if (actionId == EditorInfo.IME_ACTION_DONE) {
+            save()
+            true
+        } else false
     }
 }
 

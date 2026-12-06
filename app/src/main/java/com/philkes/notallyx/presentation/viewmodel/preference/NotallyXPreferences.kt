@@ -53,6 +53,8 @@ class NotallyXPreferences private constructor(private val context: ContextWrappe
         )
     // Legacy key retained for compatibility with exported settings.
     val useDynamicColors = BooleanPreference("useDynamicColors", preferences, false)
+    val randomAccent =
+        BooleanPreference("randomAccent", preferences, false, R.string.random_accent)
     val textSizeNoteEditor =
         FloatPreference(
             "textSizeNoteEditor",
@@ -404,6 +406,7 @@ class NotallyXPreferences private constructor(private val context: ContextWrappe
                 defaultNoteColor,
                 defaultListNoteViewMode,
                 alwaysShowSearchBar,
+                randomAccent,
                 biometricLock,
                 biometricLockEncryptsDb,
             )

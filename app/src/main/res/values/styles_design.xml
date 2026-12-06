@@ -49,7 +49,7 @@
         <item name="android:textAppearance">@style/DesignText.Small</item>
         <item name="android:stateListAnimator">@null</item>
         <item name="chipMinHeight">40dp</item>
-        <item name="rippleColor">@color/design_highlight</item>
+        <item name="rippleColor">?attr/notesAccentHighlight</item>
         <item name="ensureMinTouchTargetSize">false</item>
     </style>
 
@@ -98,12 +98,12 @@
     </style>
 
     <style name="FloatingActionButtonPrimary" parent="Widget.MaterialComponents.FloatingActionButton">
-        <item name="backgroundTint">@color/design_accent</item>
+        <item name="backgroundTint">?attr/notesAccentFill</item>
         <item name="shapeAppearanceOverlay">@style/RoundedCorners</item>
         <item name="elevation">0dp</item>
         <item name="pressedTranslationZ">0dp</item>
         <item name="hoveredFocusedTranslationZ">0dp</item>
-        <item name="tint">?attr/colorOnPrimary</item>
+        <item name="tint">?attr/notesAccentOnFill</item>
     </style>
 
     <style name="RoundedTextInput" parent="Design.TextInput">
@@ -323,18 +323,18 @@
     </style>
 
     <style name="Design.SnackbarButton" parent="Design.ButtonText">
-        <item name="android:textColor">@color/design_accent</item>
+        <item name="android:textColor">?attr/notesAccentFill</item>
     </style>
 
     <style name="Design.Progress" parent="Widget.MaterialComponents.CircularProgressIndicator">
-        <item name="indicatorColor">@color/design_action</item>
+        <item name="indicatorColor">?attr/notesAccentAction</item>
         <item name="trackColor">@color/design_field</item>
         <item name="trackThickness">3dp</item>
         <item name="trackCornerRadius">1.5dp</item>
     </style>
 
     <style name="Design.ProgressLinear" parent="Widget.MaterialComponents.LinearProgressIndicator">
-        <item name="indicatorColor">@color/design_action</item>
+        <item name="indicatorColor">?attr/notesAccentAction</item>
         <item name="trackColor">@color/design_field</item>
         <item name="trackThickness">3dp</item>
         <item name="trackCornerRadius">1.5dp</item>
