@@ -430,6 +430,7 @@ fun PreferenceSeekbarBinding.setup(
     context: Context,
     enabled: Boolean = true,
     tooltipResId: Int? = null,
+    formatValue: (Int) -> String = Int::toString,
     onChange: (newValue: Int) -> Unit,
 ) {
     Title.apply {
@@ -439,7 +440,9 @@ fun PreferenceSeekbarBinding.setup(
         }
     }
     val valueInBoundaries = (if (value < min) min else if (value > max) max else value).toFloat()
+    CurrentValue.text = formatValue(valueInBoundaries.toInt())
     Slider.apply {
+        clearOnChangeListeners()
         isEnabled = enabled
         valueTo = max.toFloat()
         valueFrom = min.toFloat()
@@ -454,6 +457,9 @@ fun PreferenceSeekbarBinding.setup(
                 }
             }
         )
+        addOnChangeListener { _, newValue, _ ->
+            CurrentValue.text = formatValue(newValue.toInt())
+        }
         contentDescription = context.getString(titleResId)
     }
 }
@@ -491,27 +497,15 @@ fun PreferenceSeekbarBinding.setupTextSizePreference(
         preference.max.toInt(),
         context,
         tooltipResId = tooltipResId,
+        formatValue = { context.getString(R.string.text_size_current_value, it) },
     ) { newValue ->
         onChange(newValue.toFloat())
     }
     PreviewText.apply {
-        isVisible = false
-        setTextSizeSp(value)
+        isVisible = true
+        setTextSizeSp(Slider.value)
     }
-    Slider.apply {
-        addOnChangeListener { _, newValue, _ -> PreviewText.setTextSizeSp(newValue) }
-        addOnSliderTouchListener(
-            object : Slider.OnSliderTouchListener {
-                override fun onStartTrackingTouch(slider: Slider) {
-                    PreviewText.isVisible = true
-                }
-
-                override fun onStopTrackingTouch(slider: Slider) {
-                    PreviewText.isVisible = false
-                }
-            }
-        )
-    }
+    Slider.addOnChangeListener { _, newValue, _ -> PreviewText.setTextSizeSp(newValue) }
 }
 
 @SuppressLint("ClickableViewAccessibility")
