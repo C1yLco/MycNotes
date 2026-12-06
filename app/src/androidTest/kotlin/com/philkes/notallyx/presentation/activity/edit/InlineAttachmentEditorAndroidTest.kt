@@ -14,6 +14,7 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.espresso.Espresso.closeSoftKeyboard
 import androidx.test.espresso.Espresso.onView
 import androidx.test.espresso.action.ViewActions.click
+import androidx.test.espresso.assertion.ViewAssertions.matches
 import androidx.test.espresso.matcher.RootMatchers.isDialog
 import androidx.test.espresso.matcher.ViewMatchers.isAssignableFrom
 import androidx.test.espresso.matcher.ViewMatchers.isEnabled
@@ -68,11 +69,17 @@ class InlineAttachmentEditorAndroidTest {
                 assertEquals(Color.BLUE, drawable.bitmap.getPixel(0, drawable.bitmap.height - 1))
                 assertFalse(it.findViewById<android.view.View>(R.id.ImagePreview).isShown)
             }
+            closeSoftKeyboard()
+            assertTrue(activity.onBody { it.text.toString() == "before\n[🖼]\nafter" })
             val undo = withContentDescription(context.getString(R.string.undo))
-            onView(undo).perform(click())
-            assertTrue(activity.onBody { it.text.toString() == "beforeafter" })
+            onView(undo).check(matches(isEnabled())).perform(click())
+            activity.onActivity { screen ->
+                val body = screen.findViewById<EditText>(R.id.EnterBody)
+                assertEquals("A single Undo must remove only the inserted attachment", "beforeafter", body.text.toString())
+                assertEquals(0, body.editableText.getSpans(0, body.length(), InlineImageReference::class.java).size)
+            }
             val redo = withContentDescription(context.getString(R.string.redo))
-            onView(redo).perform(click())
+            onView(redo).check(matches(isEnabled())).perform(click())
             await("redo restores image span") {
                 activity.onBody { body ->
                     body.text.toString() == "before\n[🖼]\nafter" &&
