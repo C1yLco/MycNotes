@@ -23,6 +23,7 @@ import androidx.test.espresso.assertion.ViewAssertions.doesNotExist
 import androidx.test.espresso.assertion.ViewAssertions.matches
 import androidx.test.espresso.matcher.RootMatchers.isDialog
 import androidx.test.espresso.matcher.ViewMatchers.hasDescendant
+import androidx.test.espresso.matcher.ViewMatchers.isChecked
 import androidx.test.espresso.matcher.ViewMatchers.isDisplayed
 import androidx.test.espresso.matcher.ViewMatchers.isRoot
 import androidx.test.espresso.matcher.ViewMatchers.withContentDescription
@@ -51,6 +52,9 @@ import com.philkes.notallyx.presentation.activity.note.EditListActivity
 import com.philkes.notallyx.presentation.activity.note.EditNoteActivity
 import com.philkes.notallyx.presentation.view.OverlayDrawerLayout
 import com.philkes.notallyx.presentation.view.misc.StylableEditTextWithHistory
+import com.philkes.notallyx.presentation.viewmodel.preference.NotesSort
+import com.philkes.notallyx.presentation.viewmodel.preference.NotesSortBy
+import com.philkes.notallyx.presentation.viewmodel.preference.SortDirection
 import com.philkes.notallyx.test.FakeAndroidKeyStore
 import com.philkes.notallyx.test.byContentDescription
 import com.philkes.notallyx.test.byId
@@ -61,6 +65,7 @@ import com.philkes.notallyx.test.generateNotes
 import com.philkes.notallyx.test.onPositionView
 import com.philkes.notallyx.test.preferences
 import com.philkes.notallyx.test.toMillis
+import com.philkes.notallyx.test.waitUntil
 import com.philkes.notallyx.test.waitUntilSucceeds
 import io.mockk.clearStaticMockk
 import java.util.Date
@@ -292,6 +297,44 @@ class ScreenshotTests {
             } finally {
                 scenario.onActivity { dialog.dismiss() }
             }
+        }
+    }
+
+    @Test
+    fun noteSortAccessibleFromListAndSharedWithSettings() = runTest {
+        val oldSort = preferences.notesSorting.value
+        try {
+            withContext(Dispatchers.IO) { preferences.notesSorting.save(NotesSort()) }
+            val newSort = NotesSort(NotesSortBy.TITLE, SortDirection.ASC)
+            val intent =
+                Intent(context, MainActivity::class.java).apply {
+                    putExtra(EXTRA_FRAGMENT_TO_OPEN, R.id.Notes)
+                }
+            ActivityScenario.launch<MainActivity>(intent).use { scenario ->
+                R.string.notes_sorted_by.byContentDescription().perform(click())
+                onView(withText(R.string.creation_date)).inRoot(isDialog()).check(matches(isChecked()))
+                onView(withText(R.string.descending)).inRoot(isDialog()).check(matches(isChecked()))
+                onView(withText(R.string.title)).inRoot(isDialog()).perform(click())
+                onView(withText(R.string.ascending)).inRoot(isDialog()).perform(click())
+                onView(withText(R.string.save)).inRoot(isDialog()).perform(click())
+                waitUntil { preferences.notesSorting.value == newSort }
+
+                scenario.onActivity { it.navigateWithAnimation(R.id.Settings) }
+                onView(withContentDescription(R.string.notes_sorted_by)).check(doesNotExist())
+                onView(withId(R.id.NotesSortOrder)).perform(scrollTo(), click())
+                onView(withText(R.string.title)).inRoot(isDialog()).check(matches(isChecked()))
+                onView(withText(R.string.ascending)).inRoot(isDialog()).check(matches(isChecked()))
+                onView(withText(R.string.color)).inRoot(isDialog()).perform(click())
+                onView(withText(R.string.cancel)).inRoot(isDialog()).perform(click())
+                assertEquals(newSort, preferences.notesSorting.value)
+
+                scenario.onActivity { it.navigateWithAnimation(R.id.Archived) }
+                R.string.notes_sorted_by.byContentDescription().check(matches(isDisplayed()))
+                scenario.onActivity { it.navigateWithAnimation(R.id.Reminders) }
+                onView(withContentDescription(R.string.notes_sorted_by)).check(doesNotExist())
+            }
+        } finally {
+            withContext(Dispatchers.IO) { preferences.notesSorting.save(oldSort) }
         }
     }
 

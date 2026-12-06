@@ -46,6 +46,7 @@ import com.philkes.notallyx.presentation.dp
 import com.philkes.notallyx.presentation.repeatOnLifecycleScope
 import com.philkes.notallyx.presentation.setupProgressDialog
 import com.philkes.notallyx.presentation.showToast
+import com.philkes.notallyx.presentation.view.main.showNotesSortDialog
 import com.philkes.notallyx.presentation.viewmodel.ExportMimeType
 import com.philkes.notallyx.presentation.viewmodel.main.MainActivityViewModel
 import com.philkes.notallyx.presentation.viewmodel.main.fragment.NotesFragmentViewModel
@@ -555,7 +556,8 @@ class MainActivity : LockedActivity<ActivityMainBinding>() {
         }
 
         navController.addOnDestinationChangedListener { _, destination, bundle ->
-            binding.DrawerLayout.allowContentSwipe = destination.id in CONTENT_SWIPE_DESTINATIONS
+            binding.DrawerLayout.allowContentSwipe = destination.id in NOTE_LIST_DESTINATIONS
+            invalidateOptionsMenu()
             when (destination.id) {
                 R.id.DisplayLabel ->
                     bundle?.getString(EXTRA_DISPLAYED_LABEL)?.let {
@@ -652,11 +654,25 @@ class MainActivity : LockedActivity<ActivityMainBinding>() {
                 .setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS)
         }
 
+        if (currentDestinationId in NOTE_LIST_DESTINATIONS) {
+            menu
+                .add(Menu.NONE, ACTION_SORT_NOTES, 1, R.string.notes_sorted_by)
+                .setIcon(R.drawable.sort_notes)
+                .setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS)
+        }
+
         return true
     }
 
     override fun onOptionsItemSelected(item: MenuItem): Boolean {
         return when (item.itemId) {
+            ACTION_SORT_NOTES -> {
+                val sortPreference = preferences.notesSorting
+                showNotesSortDialog(this, sortPreference.value) {
+                    notallyFragmentModel.savePreference(sortPreference, it)
+                }
+                true
+            }
             ACTION_SEARCH -> {
                 val isInSearchFragment = navController.currentDestination?.id == R.id.Search
 
@@ -699,8 +715,9 @@ class MainActivity : LockedActivity<ActivityMainBinding>() {
         const val EXTRA_FRAGMENT_TO_OPEN = "notallyx.intent.extra.FRAGMENT_TO_OPEN"
         const val EXTRA_SKIP_START_VIEW_ON_BACK = "notallyx.intent.extra.SKIP_START_VIEW_ON_BACK"
         private const val ACTION_SEARCH = 1001
+        private const val ACTION_SORT_NOTES = 1002
         private const val STATE_DRAWER_OPEN = "drawerOpen"
-        private val CONTENT_SWIPE_DESTINATIONS =
+        private val NOTE_LIST_DESTINATIONS =
             setOf(R.id.Notes, R.id.DisplayLabel, R.id.Unlabeled, R.id.Archived, R.id.Deleted)
         val ACTIVITES_WITHOUT_SEARCH = setOf(R.id.Settings, R.id.Reminders, R.id.Labels)
     }
