@@ -36,6 +36,7 @@ import com.philkes.notallyx.R
 import com.philkes.notallyx.data.NotallyDatabase
 import com.philkes.notallyx.data.NotallyDatabase.Companion.DATABASE_NAME
 import com.philkes.notallyx.data.copyAndSync
+import com.philkes.notallyx.data.readDatabaseAccessKey
 import com.philkes.notallyx.data.model.BaseNote
 import com.philkes.notallyx.data.model.toJson
 import com.philkes.notallyx.data.model.toMarkdown
@@ -58,14 +59,12 @@ import com.philkes.notallyx.utils.createChannelIfNotExists
 import com.philkes.notallyx.utils.createFileSafe
 import com.philkes.notallyx.utils.createReportBugIntent
 import com.philkes.notallyx.utils.getDocumentFolder
-import com.philkes.notallyx.utils.getExternalCrashesDirectory
 import com.philkes.notallyx.utils.getLogFileUri
 import com.philkes.notallyx.utils.listZipFiles
 import com.philkes.notallyx.utils.log
 import com.philkes.notallyx.utils.resolveAttachmentFile
 import com.philkes.notallyx.utils.security.AttachmentStorage
 import com.philkes.notallyx.utils.security.decryptDatabase
-import com.philkes.notallyx.utils.security.getInitializedCipherForDecryption
 import com.philkes.notallyx.utils.security.openCipherDatabase
 import com.philkes.notallyx.utils.sha256Hash
 import com.philkes.notallyx.utils.wrapWithChooser
@@ -437,12 +436,30 @@ internal suspend fun ContextWrapper.savePreRestoreSnapshot() = backupMutex.withL
     val preferences = NotallyXPreferences.getInstance(this)
     val directory = File(noBackupFilesDir, PRE_RESTORE_BACKUP_DIRECTORY)
     check(directory.isDirectory || directory.mkdirs())
-    val password = preferences.backupPassword.value
+    val preset = preferences.backupPassword.getFreshValue()
+    // A safety snapshot must not be plaintext if the optional portable password is unset.
+    // The device-only recovery key is distinct from the key used for the live database.
+    val deviceOnly = !isBackupPasswordSet(preset)
+    val password = if (deviceOnly) preferences.privateSnapshotPassword(create = true) else preset
+    val prefix = if (deviceOnly) DEVICE_ONLY_SNAPSHOT_PREFIX else "NotallyX_PreRestore_"
     withBackupArchive(password = password) { archive, _ ->
         commitLocalBackup(
-            File(directory, "NotallyX_PreRestore_${backupTimestamp()}_${UUID.randomUUID()}.zip"),
+            File(directory, "${prefix}${backupTimestamp()}_${UUID.randomUUID()}.zip"),
             archive,
-        ) { verifyBackupArchive(it, password) }
+        ) { verifyBackupArchive(it, password, requireEncrypted = true) }
+    }
+}
+
+internal const val DEVICE_ONLY_SNAPSHOT_PREFIX = "NotallyX_PreRestore_Device_"
+
+internal fun NotallyXPreferences.privateSnapshotPassword(create: Boolean): String {
+    val key =
+        if (create) getOrCreateRecoverySnapshotKey()
+        else requireNotNull(readRecoverySnapshotKey()) { "Missing device recovery key" }
+    try {
+        return Base64.encodeToString(key, Base64.NO_WRAP)
+    } finally {
+        key.fill(0)
     }
 }
 
@@ -522,21 +539,12 @@ suspend fun ContextWrapper.copyDatabase(
                     "Database is unavailable for backup"
                 }
             database.checkpointForReplacement()
-            val preferences = NotallyXPreferences.getInstance(this@copyDatabase)
             val source = NotallyDatabase.getCurrentDatabaseFile(this@copyDatabase)
             val copy = createTempFile(DATABASE_NAME, suffix, cacheDir)
             try {
-                if (
-                    decrypt &&
-                        preferences.biometricLockEncryptsDb.value &&
-                        preferences.isLockEnabled
-                ) {
-                    val iv =
-                        requireNotNull(preferences.iv.value) {
-                            "Missing database key IV for backup"
-                        }
-                    val cipher = getInitializedCipherForDecryption(iv = iv)
-                    val passphrase = cipher.doFinal(preferences.databaseEncryptionKey.value)
+                val passphrase =
+                    if (decrypt) readDatabaseAccessKey(source) else null
+                if (passphrase != null) {
                     try {
                         decryptDatabase(this@copyDatabase, passphrase, source, copy)
                     } finally {
@@ -992,12 +1000,9 @@ fun Activity.exportNote(
 
 fun ContextWrapper.backupDatabaseFiles(date: Date = Date()): File? {
     val timestamp = synchronized(FILE_TIMESTAMP_FORMAT) { FILE_TIMESTAMP_FORMAT.format(date) }
-    val crashesDir =
-        try {
-            getExternalCrashesDirectory()
-        } catch (_: Exception) {
-            File(filesDir, "crashes").apply { mkdirs() }
-        }
+    // Automatic database recovery snapshots can include legacy plaintext. Never place them in
+    // the public diagnostics directory or make them available through FileProvider.
+    val crashesDir = File(noBackupFilesDir, "raw-recovery").apply { mkdirs() }
     val targetDir = File(crashesDir, "${timestamp}_${UUID.randomUUID()}")
     val staged = File(crashesDir, ".backup-${UUID.randomUUID()}.partial")
     return try {

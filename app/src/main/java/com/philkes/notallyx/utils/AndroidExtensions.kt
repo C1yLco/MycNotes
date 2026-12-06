@@ -262,17 +262,23 @@ private fun Context.logToFile(
     throwable: Throwable? = null,
     stackTrace: String? = null,
 ) {
+    // Exception messages can contain imported note text, file paths, or credentials reflected
+    // by an external service. Keep the actionable exception types and source frames only.
+    val exceptionTrace = throwable?.toPrivateDiagnosticTrace()
+    val providedTrace =
+        stackTrace?.lineSequence()
+            ?.filter { it.trimStart().startsWith("at ") }
+            ?.take(200)
+            ?.joinToString("\n")
     msg?.let {
-        if (throwable != null) {
-            Log.e(tag, it, throwable)
-        } else if (stackTrace != null) {
-            Log.e(tag, "$it: $stackTrace")
-        } else {
-            Log.i(tag, it)
-        }
+        if (exceptionTrace != null) Log.e(tag, "$it: $exceptionTrace")
+        else if (providedTrace != null) Log.e(tag, "$it: $providedTrace")
+        else Log.i(tag, it)
     }
-    throwable?.let { Log.e(tag, "Exception occurred", it) }
-    stackTrace?.let { Log.e(tag, "Exception occurred: $it") }
+    if (msg == null) {
+        exceptionTrace?.let { Log.e(tag, it) }
+        providedTrace?.let { Log.e(tag, it) }
+    }
 
     val logFile =
         folder.findFile(fileName).let {
@@ -307,8 +313,8 @@ private fun Context.logToFile(
                 writer.println("[Start]")
             }
             msg?.let { writer.println("${LOG_DATE_FORMATTER.format(Date())} - $tag - $msg") }
-            throwable?.printStackTrace(writer)
-            stackTrace?.let { writer.println(it) }
+            exceptionTrace?.let { writer.println(it) }
+            providedTrace?.let { writer.println(it) }
             if (throwable != null || stackTrace != null) {
                 writer.printBuildInfos(time)
                 writer.println("[End]")
@@ -317,6 +323,16 @@ private fun Context.logToFile(
             writer.close()
         } ?: Log.e(tag, "Error opening output stream for log file")
     } ?: Log.e(tag, "Error: log file could not be found or created")
+}
+
+internal fun Throwable.toPrivateDiagnosticTrace(): String = buildString {
+    var exception: Throwable? = this@toPrivateDiagnosticTrace
+    repeat(8) {
+        val current = exception ?: return@buildString
+        appendLine(current.javaClass.name)
+        current.stackTrace.take(30).forEach { appendLine("  at $it") }
+        exception = current.cause
+    }
 }
 
 fun Fragment.getExtraBooleanFromBundleOrIntent(

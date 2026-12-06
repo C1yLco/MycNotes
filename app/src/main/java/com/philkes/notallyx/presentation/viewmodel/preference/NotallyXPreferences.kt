@@ -3,6 +3,7 @@ package com.philkes.notallyx.presentation.viewmodel.preference
 import android.content.Context
 import android.content.ContextWrapper
 import android.net.Uri
+import android.util.Base64
 import androidx.core.content.edit
 import androidx.core.net.toUri
 import androidx.preference.PreferenceManager
@@ -17,6 +18,7 @@ import com.philkes.notallyx.presentation.viewmodel.preference.Constants.PASSWORD
 import com.philkes.notallyx.utils.backup.importPreferences
 import com.philkes.notallyx.utils.getExternalBackupsDirectory
 import com.philkes.notallyx.utils.toCamelCase
+import java.security.SecureRandom
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -32,6 +34,49 @@ class NotallyXPreferences private constructor(private val context: ContextWrappe
             EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
             EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM,
         )
+    }
+
+    // Keep the device database key separate from resettable app settings and backup passwords.
+    private val deviceDatabaseKeys by lazy {
+        EncryptedSharedPreferences.create(
+            context,
+            "device_database_keys",
+            MasterKey.Builder(context).setKeyScheme(MasterKey.KeyScheme.AES256_GCM).build(),
+            EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
+            EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM,
+        )
+    }
+
+    internal fun hasDeviceDatabaseKey(): Boolean = deviceDatabaseKeys.contains(DEVICE_DB_KEY)
+
+    internal fun readDeviceDatabaseKey(): ByteArray? = readDeviceKey(DEVICE_DB_KEY)
+
+    internal fun getOrCreateDeviceDatabaseKey(): ByteArray = getOrCreateDeviceKey(DEVICE_DB_KEY)
+
+    internal fun readRecoverySnapshotKey(): ByteArray? = readDeviceKey(RECOVERY_SNAPSHOT_KEY)
+
+    internal fun getOrCreateRecoverySnapshotKey(): ByteArray =
+        getOrCreateDeviceKey(RECOVERY_SNAPSHOT_KEY)
+
+    private fun readDeviceKey(name: String): ByteArray? =
+        deviceDatabaseKeys.getString(name, null)?.let { encoded ->
+            Base64.decode(encoded, Base64.NO_WRAP).also {
+                check(it.size == 32) { "Invalid device key" }
+            }
+        }
+
+    private fun getOrCreateDeviceKey(name: String): ByteArray = synchronized(deviceKeyLock) {
+        readDeviceKey(name)?.let { return@synchronized it }
+        ByteArray(32).also { key ->
+            SecureRandom().nextBytes(key)
+            val saved = deviceDatabaseKeys.edit()
+                .putString(name, Base64.encodeToString(key, Base64.NO_WRAP))
+                .commit()
+            if (!saved) {
+                key.fill(0)
+                error("Could not persist the device key")
+            }
+        }
     }
 
     init {
@@ -433,6 +478,9 @@ class NotallyXPreferences private constructor(private val context: ContextWrappe
 
     companion object {
         private const val TAG = "NotallyXPreferences"
+        private const val DEVICE_DB_KEY = "device_database_key_v1"
+        private const val RECOVERY_SNAPSHOT_KEY = "device_recovery_snapshot_key_v1"
+        private val deviceKeyLock = Any()
         const val EMPTY_PATH = "emptyPath"
         const val START_VIEW_DEFAULT = ""
         const val START_VIEW_UNLABELED = "com.philkes.notallyx.startview.UNLABELED"

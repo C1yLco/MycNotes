@@ -14,7 +14,6 @@ import android.util.Log
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
-import android.widget.LinearLayout
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity.RESULT_OK
@@ -25,9 +24,7 @@ import androidx.lifecycle.lifecycleScope
 import androidx.navigation.fragment.findNavController
 import androidx.work.ExistingWorkPolicy
 import androidx.work.WorkManager
-import com.google.android.material.checkbox.MaterialCheckBox
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
-import com.google.android.material.textview.MaterialTextView
 import com.philkes.notallyx.R
 import com.philkes.notallyx.cancelAutoRemoveOldDeletedNotes
 import com.philkes.notallyx.data.imports.Display
@@ -39,7 +36,6 @@ import com.philkes.notallyx.databinding.FragmentSettingsBinding
 import com.philkes.notallyx.databinding.PreferenceBinding
 import com.philkes.notallyx.presentation.activity.DatabaseAction
 import com.philkes.notallyx.presentation.activity.DatabaseTransitionActivity
-import com.philkes.notallyx.presentation.dp
 import com.philkes.notallyx.presentation.format
 import com.philkes.notallyx.presentation.getQuantityStringPlain
 import com.philkes.notallyx.presentation.repeatOnLifecycleScope
@@ -1229,52 +1225,12 @@ class SettingsFragment : Fragment() {
     private var pendingBiometricContinuation: (() -> Unit)? = null
 
     private fun showEnableBiometricLock() {
-        showBiometricBackupAdvice { showEncryptDatabaseDialog() }
-    }
-
-    private fun showEncryptDatabaseDialog() {
-        val padding = 20.dp
-        val layout =
-            LinearLayout(requireContext()).apply {
-                orientation = LinearLayout.VERTICAL
-                setPadding(padding, padding / 2, padding, 0)
-            }
-        val messageView =
-            MaterialTextView(requireContext()).apply { setText(R.string.encrypt_database_advice) }
-        val checkBox =
-            MaterialCheckBox(requireContext()).apply {
-                setText(R.string.encrypt_database_via_biometric)
-                isChecked = false
-            }
-        layout.addView(messageView)
-        layout.addView(checkBox)
-
+        // Local database encryption is independent of this optional UI-level lock.
         MaterialAlertDialogBuilder(requireContext())
             .setTitle(R.string.biometric_lock)
-            .setView(layout)
             .setPositiveButton(R.string.continue_) { _, _ ->
-                val shouldEncrypt = checkBox.isChecked
-                if (shouldEncrypt) {
-                    AuthenticatorProvider.instance.authenticate(
-                        requireActivity(),
-                        isForDecrypt = false,
-                        onSuccess = { cipher ->
-                            requireNotNull(cipher) { "Missing cipher for biometric encryption" }
-                            DatabaseTransitionActivity.start(
-                                requireActivity(),
-                                enableBiometricLock = true,
-                                encryptDatabase = true,
-                                cipher = cipher,
-                            )
-                        },
-                    ) {
-                        showBiometricsNotSetupDialog()
-                    }
-                } else {
-                    model.preferences.biometricLockEncryptsDb.save(false)
-                    model.preferences.biometricLock.save(BiometricLock.ENABLED)
-                    showToast(R.string.biometrics_setup_success)
-                }
+                model.preferences.biometricLock.save(BiometricLock.ENABLED)
+                showToast(R.string.biometrics_setup_success)
             }
             .setNegativeButton(R.string.cancel, null)
             .show()
