@@ -18,6 +18,7 @@ import androidx.core.view.ViewCompat
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.MenuItemCompat
 import androidx.core.view.children
 import androidx.core.view.updateLayoutParams
 import androidx.lifecycle.lifecycleScope
@@ -475,6 +476,7 @@ class MainActivity : LockedActivity<ActivityMainBinding>() {
                 .setCheckable(true)
                 .setIcon(R.drawable.settings)
         }
+        binding.NavigationView.styleNestedDrawerLabels()
         repeatOnLifecycleScope {
             launch {
                 mainActivityViewModel.labels.collect { labels ->
@@ -522,6 +524,12 @@ class MainActivity : LockedActivity<ActivityMainBinding>() {
                         .setChecked(notallyFragmentModel.currentLabel == label.value)
                         .setVisible(index < maxLabelsToDisplay)
                         .setIcon(R.drawable.label)
+                        .also { item ->
+                            MenuItemCompat.setContentDescription(
+                                item,
+                                getString(R.string.drawer_label_destination, label.value),
+                            )
+                        }
                         .setOnMenuItemClickListener {
                             binding.DrawerLayout.close()
                             navigateToLabel(label.value)
