@@ -74,6 +74,10 @@
                 layout="@layout/preference" />
 
             <include
+                android:id="@+id/OledBlack"
+                layout="@layout/preference" />
+
+            <include
                 android:id="@+id/DateFormatOverview"
                 layout="@layout/preference" />
 
@@ -91,6 +95,10 @@
 
             <include
                 android:id="@+id/ShowSearchInTopBar"
+                layout="@layout/preference" />
+
+            <include
+                android:id="@+id/RandomAccent"
                 layout="@layout/preference" />
 
         </LinearLayout>

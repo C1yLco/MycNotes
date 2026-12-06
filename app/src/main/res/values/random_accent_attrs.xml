@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <attr name="notesAccentAction" format="color" />
+    <attr name="notesAccentFill" format="color" />
+    <attr name="notesAccentOnFill" format="color" />
+    <attr name="notesAccentOnAction" format="color" />
+    <attr name="notesAccentSelection" format="color" />
+    <attr name="notesAccentHighlight" format="color" />
+</resources>

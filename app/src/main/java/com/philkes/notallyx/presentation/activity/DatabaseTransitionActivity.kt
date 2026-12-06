@@ -8,6 +8,7 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.lifecycleScope
 import com.philkes.notallyx.NotallyXApplication
 import com.philkes.notallyx.R
+import com.philkes.notallyx.presentation.appearance.applyRandomAccent
 import com.philkes.notallyx.data.DatabaseReplacement
 import com.philkes.notallyx.data.DatabaseReplacementFiles
 import com.philkes.notallyx.data.NotallyDatabase
@@ -16,7 +17,7 @@ import com.philkes.notallyx.presentation.activity.main.MainActivity
 import com.philkes.notallyx.presentation.showToast
 import com.philkes.notallyx.presentation.viewmodel.preference.BiometricLock
 import com.philkes.notallyx.presentation.viewmodel.preference.NotallyXPreferences
-import com.philkes.notallyx.presentation.viewmodel.preference.Theme
+import com.philkes.notallyx.presentation.viewmodel.preference.applyNotesTheme
 import com.philkes.notallyx.utils.copyToLarge
 import com.philkes.notallyx.utils.log
 import com.philkes.notallyx.utils.migrateAllAttachments
@@ -39,11 +40,9 @@ class DatabaseTransitionActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        when (preferences.theme.value) {
-            Theme.SUPER_DARK -> theme.applyStyle(R.style.AppTheme_SuperDark, true)
-            else -> theme.applyStyle(R.style.AppTheme, true)
-        }
+        applyNotesTheme(preferences)
 
+        applyRandomAccent(preferences.randomAccent.value)
         val binding = ActivityDatabaseTransitionBinding.inflate(layoutInflater)
         setContentView(binding.root)
 

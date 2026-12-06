@@ -2,6 +2,7 @@ package com.philkes.notallyx.presentation.activity.main
 
 import android.content.DialogInterface
 import android.content.Intent
+import android.graphics.Rect
 import android.os.SystemClock
 import android.view.View
 import android.view.ViewGroup
@@ -25,6 +26,7 @@ import androidx.test.espresso.assertion.ViewAssertions.doesNotExist
 import androidx.test.espresso.assertion.ViewAssertions.matches
 import androidx.test.espresso.matcher.RootMatchers.isDialog
 import androidx.test.espresso.matcher.ViewMatchers.hasDescendant
+import androidx.test.espresso.matcher.ViewMatchers.isChecked
 import androidx.test.espresso.matcher.ViewMatchers.isDisplayed
 import androidx.test.espresso.matcher.ViewMatchers.isRoot
 import androidx.test.espresso.matcher.ViewMatchers.withContentDescription
@@ -54,6 +56,9 @@ import com.philkes.notallyx.presentation.activity.note.EditListActivity
 import com.philkes.notallyx.presentation.activity.note.EditNoteActivity
 import com.philkes.notallyx.presentation.view.OverlayDrawerLayout
 import com.philkes.notallyx.presentation.view.misc.StylableEditTextWithHistory
+import com.philkes.notallyx.presentation.viewmodel.preference.NotesSort
+import com.philkes.notallyx.presentation.viewmodel.preference.NotesSortBy
+import com.philkes.notallyx.presentation.viewmodel.preference.SortDirection
 import com.philkes.notallyx.test.FakeAndroidKeyStore
 import com.philkes.notallyx.test.byContentDescription
 import com.philkes.notallyx.test.byId
@@ -64,6 +69,7 @@ import com.philkes.notallyx.test.generateNotes
 import com.philkes.notallyx.test.onPositionView
 import com.philkes.notallyx.test.preferences
 import com.philkes.notallyx.test.toMillis
+import com.philkes.notallyx.test.waitUntil
 import com.philkes.notallyx.test.waitUntilSucceeds
 import io.mockk.clearStaticMockk
 import java.util.Date
@@ -73,6 +79,7 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
 import org.hamcrest.Matchers.allOf
 import org.hamcrest.Matchers.containsString
+import org.hamcrest.Matchers.not
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -133,6 +140,37 @@ class ScreenshotTests {
     fun tearDown() {
         // Clean up static mocks after each test
         clearStaticMockk(EncryptedSharedPreferences::class)
+    }
+
+    @Test
+    @Config(qualifiers = "zh-rTW-w393dp-h851dp")
+    fun editorToolbarLabelsAndTooltipsAreLocalized() {
+        ActivityScenario.launch(EditNoteActivity::class.java).use { scenario ->
+            scenario.onActivity { activity ->
+                val buttons = activity.findViewById<ViewGroup>(R.id.EditorFormatButtons)
+                assertEquals(
+                    listOf(
+                        "撤銷",
+                        "重做",
+                        "表格",
+                        "段落樣式",
+                        "粗體",
+                        "斜體",
+                        "底線",
+                        "醒目提示",
+                        "刪除線",
+                        "等寬",
+                        "連結",
+                        "清除格式",
+                    ),
+                    buttons.children.map { it.contentDescription.toString() }.toList(),
+                )
+                assertTrue(buttons.children.all { it.contentDescription == it.tooltipText })
+                val add = activity.findViewById<ViewGroup>(R.id.BottomAppBarLeft).getChildAt(0)
+                assertEquals("新增項目", add.contentDescription.toString())
+                assertEquals(add.contentDescription, add.tooltipText)
+            }
+        }
     }
 
     @Test
@@ -299,12 +337,57 @@ class ScreenshotTests {
     }
 
     @Test
+    fun noteSortAccessibleFromListAndSharedWithSettings() = runTest {
+        val oldSort = preferences.notesSorting.value
+        try {
+            withContext(Dispatchers.IO) { preferences.notesSorting.save(NotesSort()) }
+            val newSort = NotesSort(NotesSortBy.TITLE, SortDirection.ASC)
+            val intent =
+                Intent(context, MainActivity::class.java).apply {
+                    putExtra(EXTRA_FRAGMENT_TO_OPEN, R.id.Notes)
+                }
+            ActivityScenario.launch<MainActivity>(intent).use { scenario ->
+                R.string.notes_sorted_by.byContentDescription().perform(click())
+                onView(withText(R.string.creation_date)).inRoot(isDialog()).check(matches(isChecked()))
+                onView(withText(R.string.descending)).inRoot(isDialog()).check(matches(isChecked()))
+                onView(withText(R.string.title)).inRoot(isDialog()).perform(click())
+                onView(withText(R.string.ascending)).inRoot(isDialog()).perform(click())
+                onView(withText(R.string.save)).inRoot(isDialog()).perform(click())
+                waitUntil { preferences.notesSorting.value == newSort }
+
+                scenario.onActivity { it.navigateWithAnimation(R.id.Settings) }
+                onView(withContentDescription(R.string.notes_sorted_by)).check(doesNotExist())
+                onView(withId(R.id.NotesSortOrder)).perform(scrollTo(), click())
+                onView(withText(R.string.title)).inRoot(isDialog()).check(matches(isChecked()))
+                onView(withText(R.string.ascending)).inRoot(isDialog()).check(matches(isChecked()))
+                onView(withText(R.string.color)).inRoot(isDialog()).perform(click())
+                onView(withText(R.string.cancel)).inRoot(isDialog()).perform(click())
+                assertEquals(newSort, preferences.notesSorting.value)
+
+                scenario.onActivity { it.navigateWithAnimation(R.id.Archived) }
+                R.string.notes_sorted_by.byContentDescription().check(matches(isDisplayed()))
+                scenario.onActivity { it.navigateWithAnimation(R.id.Reminders) }
+                onView(withContentDescription(R.string.notes_sorted_by)).check(doesNotExist())
+            }
+        } finally {
+            withContext(Dispatchers.IO) { preferences.notesSorting.save(oldSort) }
+        }
+    }
+
+    @Test
     fun settings() = runTest {
         val intent =
             Intent(context, MainActivity::class.java).apply {
                 putExtra(EXTRA_FRAGMENT_TO_OPEN, R.id.Settings)
             }
         ActivityScenario.launch<MainActivity>(intent).use { scenario ->
+            onView(withId(R.id.OpenAppearanceSettings)).perform(scrollTo(), click())
+            onView(withId(R.id.OledBlack)).perform(scrollTo()).check(matches(isDisplayed()))
+            onView(withId(R.id.RandomAccent)).perform(scrollTo()).check(matches(isDisplayed()))
+            androidx.test.espresso.Espresso.pressBack()
+            onView(withId(R.id.OpenNotesSettings)).perform(scrollTo(), click())
+            onView(withId(R.id.MaxTitle)).perform(scrollTo()).check(matches(isDisplayed()))
+            androidx.test.espresso.Espresso.pressBack()
             onView(withId(R.id.OpenPrivacySettings)).perform(scrollTo(), click())
             onView(withId(R.id.BackupNetwork))
                 .check(matches(hasDescendant(withText(R.string.network_backup_access))))
@@ -392,6 +475,66 @@ class ScreenshotTests {
             listOf(preset to true, earlierPassword to false, "" to true),
             credentials,
         )
+    }
+
+    @Test
+    fun overviewGlassFilterSitsBelowTheListAndAwayFromCreateButtons() {
+        val intent =
+            Intent(context, MainActivity::class.java).putExtra(EXTRA_FRAGMENT_TO_OPEN, R.id.Notes)
+        ActivityScenario.launch<MainActivity>(intent).use { scenario ->
+            onView(withId(R.id.OverviewTypeFilter)).check(matches(isDisplayed()))
+            onView(withId(R.id.overview_filter_all)).check(matches(isChecked()))
+            onView(withId(R.id.TakeNote)).check(matches(isDisplayed()))
+            onView(withId(R.id.MakeList)).check(matches(isDisplayed()))
+            var normalFabBottom = 0
+            scenario.onActivity { activity ->
+                val selector = activity.findViewById<ViewGroup>(R.id.OverviewTypeFilter)
+                val notes = activity.findViewById<View>(R.id.MainListView)
+                normalFabBottom = activity.findViewById<View>(R.id.TakeNote).bottom
+                assertTrue(notes.height > 0)
+                assertTrue(notes.bottom <= selector.top)
+                assertEquals(
+                    listOf(
+                        R.id.overview_filter_tasks,
+                        R.id.overview_filter_notes,
+                        R.id.overview_filter_all,
+                    ),
+                    selector.children.map { it.id }.toList(),
+                )
+                val selectorBounds = Rect()
+                assertTrue(selector.getGlobalVisibleRect(selectorBounds))
+                for (id in listOf(R.id.TakeNote, R.id.MakeList)) {
+                    val bounds = Rect()
+                    if (activity.findViewById<View>(id).getGlobalVisibleRect(bounds)) {
+                        assertFalse(Rect.intersects(selectorBounds, bounds))
+                    }
+                }
+            }
+            onView(withId(R.id.overview_filter_tasks)).perform(click()).check(matches(isChecked()))
+            onView(withId(R.id.TakeNote)).check(matches(not(isDisplayed())))
+            onView(withId(R.id.MakeList)).check(matches(isDisplayed()))
+            scenario.onActivity { activity ->
+                assertEquals(normalFabBottom, activity.findViewById<View>(R.id.MakeList).bottom)
+            }
+
+            scenario.recreate()
+            onView(withId(R.id.overview_filter_tasks)).check(matches(isChecked()))
+            onView(withId(R.id.TakeNote)).check(matches(not(isDisplayed())))
+            onView(withId(R.id.MakeList)).check(matches(isDisplayed()))
+
+            scenario.onActivity { it.navigateWithAnimation(R.id.Unlabeled) }
+            onView(withId(R.id.TakeNote)).check(matches(isDisplayed()))
+            onView(withId(R.id.MakeList)).check(matches(isDisplayed()))
+            scenario.onActivity { it.navigateWithAnimation(R.id.Notes) }
+            onView(withId(R.id.overview_filter_tasks)).check(matches(isChecked()))
+
+            onView(withId(R.id.overview_filter_notes)).perform(click()).check(matches(isChecked()))
+            onView(withId(R.id.TakeNote)).check(matches(isDisplayed()))
+            onView(withId(R.id.MakeList)).check(matches(not(isDisplayed())))
+            onView(withId(R.id.overview_filter_all)).perform(click()).check(matches(isChecked()))
+            onView(withId(R.id.TakeNote)).check(matches(isDisplayed()))
+            onView(withId(R.id.MakeList)).check(matches(isDisplayed()))
+        }
     }
 
     @Test

@@ -23,7 +23,7 @@
                 android:layout_height="48dp"
                 android:text="@string/remote_s3"
                 android:textAppearance="@style/DesignText.Body"
-                app:buttonTint="@color/design_action" />
+                app:buttonTint="?attr/notesAccentAction" />
 
             <androidx.appcompat.widget.AppCompatRadioButton
                 android:id="@+id/WebDav"
@@ -31,7 +31,7 @@
                 android:layout_height="48dp"
                 android:text="@string/remote_webdav"
                 android:textAppearance="@style/DesignText.Body"
-                app:buttonTint="@color/design_action" />
+                app:buttonTint="?attr/notesAccentAction" />
         </RadioGroup>
 
         <com.google.android.material.textfield.TextInputLayout
