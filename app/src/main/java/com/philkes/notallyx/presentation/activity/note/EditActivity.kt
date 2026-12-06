@@ -33,10 +33,12 @@ import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.philkes.notallyx.R
 import com.philkes.notallyx.data.NotallyDatabase
+import com.philkes.notallyx.data.model.FileAttachment
 import com.philkes.notallyx.data.model.NoteViewMode
 import com.philkes.notallyx.data.model.Type
 import com.philkes.notallyx.data.model.generateBaseNote
 import com.philkes.notallyx.databinding.ActivityEditBinding
+import com.philkes.notallyx.presentation.INLINE_FILE_PREFIX
 import com.philkes.notallyx.presentation.activity.LockedActivity
 import com.philkes.notallyx.presentation.activity.main.MainActivity
 import com.philkes.notallyx.presentation.activity.main.MainActivity.Companion.EXTRA_FRAGMENT_TO_OPEN
@@ -51,6 +53,7 @@ import com.philkes.notallyx.presentation.displayEditLabelDialog
 import com.philkes.notallyx.presentation.displayFormattedTimestamp
 import com.philkes.notallyx.presentation.dp
 import com.philkes.notallyx.presentation.extractColor
+import com.philkes.notallyx.presentation.extractNoteSpans
 import com.philkes.notallyx.presentation.getQuantityString
 import com.philkes.notallyx.presentation.hideKeyboard
 import com.philkes.notallyx.presentation.isLightColor
@@ -814,12 +817,25 @@ abstract class EditActivity(
         }
     }
 
+    private var updateAttachmentGallery: (() -> Unit)? = null
+    private var updateFileGallery: (() -> Unit)? = null
+
+    protected fun refreshAttachmentGallery() {
+        updateAttachmentGallery?.invoke()
+        updateFileGallery?.invoke()
+    }
+
     private fun setupImages() {
-        val imageAdapter =
+        lateinit var imageAdapter: PreviewImageAdapter
+        imageAdapter =
             PreviewImageAdapter(notallyModel.imageRoot) { position ->
                 val intent =
                     Intent(this, ViewImageActivity::class.java).apply {
-                        putExtra(ViewImageActivity.EXTRA_POSITION, position)
+                        val item = imageAdapter.currentList.getOrNull(position)
+                            ?: return@PreviewImageAdapter
+                        val originalPosition = notallyModel.images.value.indexOf(item)
+                        if (originalPosition < 0) return@PreviewImageAdapter
+                        putExtra(ViewImageActivity.EXTRA_POSITION, originalPosition)
                         putExtra(EXTRA_SELECTED_BASE_NOTE, notallyModel.id)
                     }
                 actionHandler.viewImagesActivityResultLauncher.launch(intent)
@@ -859,31 +875,24 @@ abstract class EditActivity(
             )
         }
 
+        updateAttachmentGallery = {
+            val list = notallyModel.images.value
+            val inlineNames =
+                if (this is EditNoteActivity) refreshInlineImages() else emptySet()
+            val gallery = list.filterNot { it.localName in inlineNames }
+            imageAdapter.submitList(gallery)
+            binding.ImagePreview.isVisible = gallery.isNotEmpty()
+            binding.ImagePreviewPosition.isVisible = gallery.size > 1
+        }
         repeatOnLifecycleScope {
-            launch {
-                notallyModel.images.collect { list ->
-                    imageAdapter.submitList(list)
-                    binding.ImagePreview.isVisible = list.isNotEmpty()
-                    binding.ImagePreviewPosition.isVisible = list.size > 1
-                }
-            }
+            launch { notallyModel.images.collect { refreshAttachmentGallery() } }
         }
     }
 
     private fun setupFiles() {
         fileAdapter =
             PreviewFileAdapter({ fileAttachment ->
-                runAttachmentAction {
-                    val uri = prepareAttachmentShare(SUBFOLDER_FILES, fileAttachment.localName)
-                    val intent =
-                        Intent(Intent.ACTION_VIEW)
-                            .apply {
-                                setDataAndType(uri, fileAttachment.mimeType)
-                                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                            }
-                            .wrapWithChooser(this@EditActivity)
-                    startActivity(intent)
-                }
+                openFileAttachment(fileAttachment)
             }) { fileAttachment ->
                 MaterialAlertDialogBuilder(this)
                     .setMessage(getString(R.string.delete_file, fileAttachment.originalName))
@@ -901,22 +910,29 @@ abstract class EditActivity(
             layoutManager =
                 LinearLayoutManager(this@EditActivity, LinearLayoutManager.HORIZONTAL, false)
         }
-        repeatOnLifecycleScope {
-            launch {
-                notallyModel.files.collect { list ->
-                    fileAdapter.submitList(list)
-                    val visible = list.isNotEmpty()
-                    binding.FilesPreview.apply {
-                        isVisible = visible
-                        if (visible) {
-                            post {
-                                scrollToPosition(fileAdapter.itemCount)
-                                requestLayout()
-                            }
-                        }
-                    }
-                }
+        updateFileGallery = {
+            val shownInline = if (this is EditNoteActivity) {
+                notallyModel.body.extractNoteSpans().mapNotNullTo(mutableSetOf()) { it.inlineImage }
+            } else emptySet()
+            val gallery = notallyModel.files.value.filterNot {
+                INLINE_FILE_PREFIX + it.localName in shownInline
             }
+            fileAdapter.submitList(gallery)
+            binding.FilesPreview.isVisible = gallery.isNotEmpty()
+        }
+        repeatOnLifecycleScope {
+            launch { notallyModel.files.collect { refreshAttachmentGallery() } }
+        }
+    }
+
+    protected fun openFileAttachment(file: FileAttachment) {
+        runAttachmentAction {
+            val uri = prepareAttachmentShare(SUBFOLDER_FILES, file.localName)
+            val intent = Intent(Intent.ACTION_VIEW)
+                .setDataAndType(uri, file.mimeType)
+                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                .wrapWithChooser(this)
+            startActivity(intent)
         }
     }
 

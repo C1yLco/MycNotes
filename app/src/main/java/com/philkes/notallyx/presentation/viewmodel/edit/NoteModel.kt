@@ -167,27 +167,32 @@ open class NoteModel(
         }
     }
 
-    fun addImages(uris: Array<Uri>) {
+    fun addImages(uris: Array<Uri>, onImported: ((List<FileAttachment>) -> Unit)? = null) {
         /*
         Regenerate because the directory may have been deleted between the time of activity creation
         and image addition
          */
         imageRoot = app.getCurrentImagesDirectory()
         requireNotNull(imageRoot) { "imageRoot is null" }
-        addFiles(uris, imageRoot!!, FileType.IMAGE)
+        addFiles(uris, imageRoot!!, FileType.IMAGE, onImported)
     }
 
-    fun addFiles(uris: Array<Uri>) {
+    fun addFiles(uris: Array<Uri>, onImported: ((List<FileAttachment>) -> Unit)? = null) {
         /*
         Regenerate because the directory may have been deleted between the time of activity creation
         and image addition
          */
         filesRoot = app.getCurrentFilesDirectory()
         requireNotNull(filesRoot) { "filesRoot is null" }
-        addFiles(uris, filesRoot!!, FileType.ANY)
+        addFiles(uris, filesRoot!!, FileType.ANY, onImported)
     }
 
-    private fun addFiles(uris: Array<Uri>, directory: File, fileType: FileType) {
+    private fun addFiles(
+        uris: Array<Uri>,
+        directory: File,
+        fileType: FileType,
+        onImported: ((List<FileAttachment>) -> Unit)? = null,
+    ) {
         val errorWhileRenaming =
             if (fileType == FileType.IMAGE) {
                 R.string.error_while_renaming_image
@@ -230,6 +235,10 @@ open class NoteModel(
                         }
                     }
                 }
+            }
+
+            if (successes.isNotEmpty() && onImported != null) {
+                withContext(Dispatchers.Main) { onImported(successes) }
             }
 
             if (errors.isNotEmpty()) {

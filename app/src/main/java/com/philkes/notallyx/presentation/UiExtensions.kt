@@ -141,6 +141,11 @@ fun String.applySpans(representations: List<SpanRepresentation>): Editable {
         val (start, end, bold, link, linkData, italic, monospace, strikethrough, underline, highlight) =
             representation
         try {
+            representation.inlineImage?.let { name ->
+                if (start in 0 until end && end <= length &&
+                    substring(start, end) == name.inlineAttachmentText()
+                ) editable.setSpan(InlineImageReference(name), start, end)
+            }
             if (bold) {
                 editable.setSpan(createBoldSpan(), start, end)
             }
@@ -182,6 +187,11 @@ fun Spanned.extractNoteSpans(): List<SpanRepresentation> {
         if (start < 0 || start >= end || end > length) return@forEach
         val result = representations.getOrPut(start to end) { SpanRepresentation(start, end) }
         when (val style = span.underlying) {
+            is InlineImageReference -> {
+                if (subSequence(start, end).toString() == style.name.inlineAttachmentText()) {
+                    result.inlineImage = style.name
+                }
+            }
             is StyleSpan -> {
                 result.bold = result.bold || (style.style and Typeface.BOLD) != 0
                 result.italic = result.italic || (style.style and Typeface.ITALIC) != 0
@@ -221,6 +231,7 @@ fun Editable.removeSelectionFromSpans(
 ) {
     if (selectionStart >= selectionEnd) return
     for (span in spans) {
+        if (span is InlineImageReference) continue
         val spanStart = getSpanStart(span)
         val spanEnd = getSpanEnd(span)
         if (spanEnd <= selectionStart || spanStart >= selectionEnd) continue

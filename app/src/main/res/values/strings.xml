@@ -495,4 +495,8 @@
     <string name="feedback_email_subject">%1$s [Feedback]</string>
     <string name="image_save_title">%1$s Image</string>
     <string name="auto_backup_bug_report_log_prompt">PLEASE PASTE YOUR %1$s LOG FILE CONTENT HERE (Error Notification → “View Logs”)</string>
+    <string name="editor_video_play">Play</string>
+    <string name="editor_video_pause">Pause</string>
+    <string name="editor_open_attachment">Open with…</string>
+    <string name="editor_video_preview_unavailable">Video preview unavailable. Try opening it in another app.</string>
 </resources>

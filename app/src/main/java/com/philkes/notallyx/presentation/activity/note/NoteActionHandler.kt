@@ -83,11 +83,11 @@ class NoteActionHandler(
                     val clipData = result.data?.clipData
                     if (uri != null) {
                         val uris = arrayOf(uri)
-                        notallyModel.addImages(uris)
+                        importPickedImages(uris)
                     } else if (clipData != null) {
                         val uris =
                             Array(clipData.itemCount) { index -> clipData.getItemAt(index).uri }
-                        notallyModel.addImages(uris)
+                        importPickedImages(uris)
                     }
                 }
             }
@@ -150,11 +150,11 @@ class NoteActionHandler(
                     val clipData = result.data?.clipData
                     if (uri != null) {
                         val uris = arrayOf(uri)
-                        notallyModel.addFiles(uris)
+                        importPickedFiles(uris)
                     } else if (clipData != null) {
                         val uris =
                             Array(clipData.itemCount) { index -> clipData.getItemAt(index).uri }
-                        notallyModel.addFiles(uris)
+                        importPickedFiles(uris)
                     }
                 }
             }
@@ -434,6 +434,12 @@ class NoteActionHandler(
         } else activity.showToast(R.string.insert_an_sd_card_audio)
     }
 
+    private fun importPickedImages(uris: Array<Uri>) {
+        val noteEditor = activity as? EditNoteActivity
+        if (noteEditor == null) notallyModel.addImages(uris)
+        else noteEditor.insertPickedAttachments(uris, images = true)
+    }
+
     fun addImages() {
         if (notallyModel.imageRoot != null) {
             val intent =
@@ -447,6 +453,12 @@ class NoteActionHandler(
                     .wrapWithChooser(activity)
             addImagesActivityResultLauncher.launch(intent)
         } else activity.showToast(R.string.insert_an_sd_card_images)
+    }
+
+    private fun importPickedFiles(uris: Array<Uri>) {
+        val noteEditor = activity as? EditNoteActivity
+        if (noteEditor == null) notallyModel.addFiles(uris)
+        else noteEditor.insertPickedAttachments(uris, images = false)
     }
 
     fun attachFiles() {
