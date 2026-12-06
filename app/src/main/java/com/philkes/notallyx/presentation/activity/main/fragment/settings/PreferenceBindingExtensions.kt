@@ -2,6 +2,7 @@ package com.philkes.notallyx.presentation.activity.main.fragment.settings
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.content.DialogInterface
 import android.hardware.biometrics.BiometricManager
 import android.net.Uri
 import android.os.Build
@@ -506,6 +507,68 @@ fun PreferenceSeekbarBinding.setupTextSizePreference(
         setTextSizeSp(Slider.value)
     }
     Slider.addOnChangeListener { _, newValue, _ -> PreviewText.setTextSizeSp(newValue) }
+    CurrentValue.apply {
+        isFocusable = true
+        setOnClickListener {
+            showFontSizeInput(context, preference, Slider.value.toInt()) { size ->
+                val target = size.toFloat()
+                if (target != Slider.value) {
+                    Slider.value = target
+                    onChange(target)
+                }
+            }
+        }
+    }
+}
+
+private fun showFontSizeInput(
+    context: Context,
+    preference: FloatPreference,
+    current: Int,
+    onSave: (Int) -> Unit,
+) {
+    val title = checkNotNull(preference.titleResId)
+    val minimum = preference.min.toInt()
+    val maximum = preference.max.toInt()
+    val layout = DialogTextInputBinding.inflate(LayoutInflater.from(context))
+    layout.InputTextLayout.hint = context.getString(title)
+    layout.Message.apply {
+        text = context.getString(R.string.text_size_input_range, minimum, maximum)
+        isVisible = true
+    }
+    layout.InputText.apply {
+        inputType = InputType.TYPE_CLASS_NUMBER
+        imeOptions = EditorInfo.IME_ACTION_DONE
+        contentDescription = layout.InputTextLayout.hint
+        setText(current.toString())
+    }
+    val dialog =
+        MaterialAlertDialogBuilder(context)
+            .setTitle(title)
+            .setView(layout.root)
+            .setPositiveButton(R.string.save, null)
+            .setCancelButton()
+            .showAndFocus(viewToFocus = layout.InputText, selectAll = true)
+
+    fun save() {
+        val size = parseFontSizeInput(layout.InputText.text?.toString(), minimum, maximum)
+        if (size == null) {
+            layout.InputTextLayout.error =
+                context.getString(R.string.text_size_input_range, minimum, maximum)
+        } else {
+            onSave(size)
+            dialog.dismiss()
+        }
+    }
+
+    dialog.getButton(DialogInterface.BUTTON_POSITIVE).setOnClickListener { save() }
+    layout.InputText.doAfterTextChanged { layout.InputTextLayout.error = null }
+    layout.InputText.setOnEditorActionListener { _, actionId, _ ->
+        if (actionId == EditorInfo.IME_ACTION_DONE) {
+            save()
+            true
+        } else false
+    }
 }
 
 @SuppressLint("ClickableViewAccessibility")

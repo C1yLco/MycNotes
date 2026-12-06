@@ -38,6 +38,7 @@ class TextSizePreviewTest {
             binding.setupTextSizePreference(preference, context) {}
             val sampleBefore = binding.PreviewText.textSize
             assertTrue(binding.PreviewText.isVisible)
+            assertTrue(binding.CurrentValue.isClickable)
             assertEquals(context.getString(R.string.text_size_current_value, 16), binding.CurrentValue.text)
             assertFalse(binding.Slider.isTickVisible)
 

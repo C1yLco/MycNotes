@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="text_size_current_value" translatable="false">%1$d sp</string>
+    <string name="text_size_input_range">Enter a whole number from %1$d to %2$d sp.</string>
 </resources>
