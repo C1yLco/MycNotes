@@ -5,60 +5,56 @@ sidebar_position: 9
 
 # FAQ - Frequently Asked Questions
 
-This page answers common questions about NotallyX. If you don't find the answer you're looking for, please check the [GitHub issues](https://github.com/Crustack/NotallyX/issues) or create a new issue.
+This page answers common questions about MycNotes. If you don't find the answer you're looking for, see the [project repository](https://github.com/C1yLco/MycNotes).
 
 ## General Questions
 
-### What is NotallyX?
+### What is MycNotes?
 
-NotallyX is a minimalistic yet powerful note-taking app for Android. It's an extended version of the original Notally app, with additional features and improvements. The app focuses on providing a clean, intuitive interface while offering rich functionality.
+MycNotes is a minimalistic yet powerful note-taking app for Android. It builds on [NotallyX](https://github.com/Crustack/NotallyX) and [Notally](https://github.com/OmGodse/Notally). The app focuses on providing a clean, intuitive interface while offering rich functionality.
 
-### Is NotallyX free?
+### Is MycNotes free?
 
-Yes, NotallyX is completely free and open-source. There are no in-app purchases, subscriptions, or advertisements.
-If you still want to donate to support me as a developer, feel free to donate via my [ko-fi link](https://ko-fi.com/crustack), it is greatly appreciated 🙂.
+Yes, MycNotes is completely free and open-source. There are no in-app purchases, subscriptions, or advertisements.
 
-### What devices does NotallyX support?
+### What devices does MycNotes support?
 
-NotallyX supports Android devices running Android 7.0 (Nougat, API level 24) and above.
+MycNotes supports Android devices running Android 7.0 (Nougat, API level 24) and above.
 
-### Where can I download NotallyX?
+### Where can I download MycNotes?
 
-You can download NotallyX from:
-- [Google Play Store](https://play.google.com/store/apps/details?id=com.philkes.notallyx)
-- [F-Droid](https://f-droid.org/en/packages/com.philkes.notallyx)
-- [IzzyOnDroid](https://apt.izzysoft.de/fdroid/index/apk/com.philkes.notallyx)
-- [GitHub Releases](https://github.com/Crustack/NotallyX/releases)
+Check [MycNotes Releases](https://github.com/C1yLco/MycNotes/releases) for published builds.
+Store listings for NotallyX belong to a separate app.
+
 
 ## Data and Privacy
 
 ### Where are my notes stored?
 
-Your notes are stored locally on your device. NotallyX does not upload your data to any cloud service unless you explicitly use a cloud storage service to back up your notes.
+Your notes are stored locally on your device. MycNotes does not upload your data to any cloud service unless you explicitly use a cloud storage service to back up your notes.
 
-### Does NotallyX collect any data about me?
+### Does MycNotes collect any data about me?
 
-No, NotallyX does not collect any personal data or usage statistics. Your notes remain private on your device.
-For the up-to-date privacy policy, see [Privacy-Policy](https://github.com/Crustack/NotallyX/blob/main/Privacy-Policy.md)
+No, MycNotes does not collect any personal data or usage statistics. Your notes remain private on your device.
+For the up-to-date privacy policy, see [Privacy-Policy](https://github.com/C1yLco/MycNotes/blob/main/Privacy-Policy.md)
 
 ### What happens to my notes if I uninstall the app?
 
-If you uninstall NotallyX, your notes will be deleted unless you've created a backup. We recommend creating a backup before uninstalling the app.
+If you uninstall MycNotes, your notes will be deleted unless you've created a backup. We recommend creating a backup before uninstalling the app.
 
 ### Can I transfer my notes to a new device?
 
 Yes, you can use the backup and restore feature to transfer your notes to a new device:
 1. Create a backup on your old device
 2. Transfer the backup file to your new device
-3. Install NotallyX on your new device
+3. Install MycNotes on your new device
 4. Use the import backup and settings feature to import your notes
 
 ## Features and Usage
 
 ### Can I sync my notes across multiple devices?
 
-NotallyX doesn't include built-in sync functionality. However, you can use third-party cloud storage services to sync your backup files across devices.
-See [Settings](settings.mdx)
+MycNotes does not synchronize individual notes in real time. You can opt in to encrypted backups using your own WebDAV or S3 endpoint, then restore a backup on another device. See [Backups](features/backups.mdx).
 
 ### Can I recover deleted notes?
 
@@ -67,11 +63,11 @@ If you've accidentally deleted a note permanently, you can restore it from a bac
 
 ### Why are my checked list items moving to the bottom?
 
-By default, NotallyX automatically sorts checked items to the bottom of lists. You can disable this feature in "Settings" > "Behavior" >  "Sort List items".
+By default, MycNotes automatically sorts checked items to the bottom of lists. You can disable this feature in "Settings" > "Behavior" >  "Sort List items".
 
-### Can I use NotallyX for password storage?
+### Can I use MycNotes for password storage?
 
-While you can lock the app itself, I don't recommend using NotallyX as a password manager. Dedicated password management apps offer more security features specifically designed for storing sensitive credentials.
+While you can lock the app itself, I don't recommend using MycNotes as a password manager. Dedicated password management apps offer more security features specifically designed for storing sensitive credentials.
 
 ### How do I create a reminder for a note?
 
@@ -84,23 +80,15 @@ While you can lock the app itself, I don't recommend using NotallyX as a passwor
 
 ### Can I change the font in notes?
 
-Currently, NotallyX uses the system font and doesn't support changing to different fonts. However, you can use change the text size in "Settings" > "Appearance" > "Text Size"
+Currently, MycNotes uses the system font and doesn't support changing to different fonts. However, you can use change the text size in "Settings" > "Appearance" > "Text Size"
 
 ## Troubleshooting
 
 ### The app crashed. What should I do?
 
-If NotallyX crashes, you'll see a crash screen that allows you to report the issue directly via `Report bug with crash log`.
-If the app crashed and you did not see a crash screen:
-1. Re-open the app (if possible)
-2. From the Overview, tap the sidebar menu icon
-3. Tap "Settings" > In "About" section > "Send Feedback" > "Report Bug"
-4. This will open a browser to the Github create Issue site
-5. If not already logged in, please login or create a new Github account
-6. A bug report template will be pre filled with useful information for the developers
-7. Please fill in the missing fields and provide a detailed description of how the bug/crash occurred
-
-Please use this feature to help improve the app.
+If MycNotes shows the crash screen, you can review and copy the crash log there.
+Opening the source repository does not attach or send any diagnostics. Review
+logs for private information before sharing them manually.
 
 ### My notes disappeared. How can I recover them?
 
@@ -113,7 +101,7 @@ If your notes have disappeared, try the following:
 ### Why can't I create or edit notes?
 
 This could be due to:
-1. Storage permission issues - check that NotallyX has storage permissions
+1. Storage permission issues - check that MycNotes has storage permissions
 2. Storage space - ensure your device has available storage
 3. App data corruption - try clearing the app cache (not data) in your device settings
 
@@ -126,22 +114,16 @@ If you're experiencing performance issues:
 
 ## Beta Testing and Development
 
-### How can I try new features before they're released?
+### How can I check for prereleases?
 
-You can join the beta program:
-1. Download the most recent BETA release [from GitHub](https://github.com/Crustack/NotallyX/releases/tag/beta)
-2. Install the BETA version (it will be installed as a separate app called "NotallyX BETA")
-3. Provide feedback on new features
+Check the [project release page](https://github.com/C1yLco/MycNotes/releases)
+for any published prereleases.
 
-#### Will the beta version affect my regular NotallyX data?
-
-No, the beta version uses a separate data store and won't affect your regular NotallyX app data.
-
-### How can I contribute to NotallyX?
+### How can I contribute to MycNotes?
 
 See our [Contribution Guidelines](contributing.md) for information on how to contribute to the project.
 
-### I found a bug. How do I report it?
+### I found a bug. What information should I collect?
 
-- From inside the app: Tap "Settings" > In "About" section > "Send Feedback" > "Report Bug" (this will prefill the last crash logs and other useful information)
-- You can also report bugs directly by [creating a new issue](https://github.com/Crustack/NotallyX/issues/new/choose) on GitHub. Please include as much detail as possible, including steps to reproduce the issue.
+Note the app version, Android version, and steps to reproduce the issue. If you
+choose to share logs, review them first for private information.

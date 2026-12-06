@@ -221,7 +221,7 @@
     <string name="import_other">Εισαγωγή σημειώσεων από άλλη εφαρμογή</string>
     <string name="import_settings">Εισαγωγή ρυθμίσεων</string>
     <string name="import_settings_failure">Δεν κατέστη δυνατή η εισαγωγή των ρυθμίσεων. Μήπως επιλέξατε το σωστό αρχείο;</string>
-    <string name="import_settings_message">Για να εισαγάγετε τις ρυθμίσεις, παρακαλώ επιλέξτε ένα έγκυρο αρχείο JSON ρυθμίσεων του NotallyX</string>
+    <string name="import_settings_message">Για να εισαγάγετε τις ρυθμίσεις, παρακαλώ επιλέξτε ένα έγκυρο αρχείο JSON ρυθμίσεων του MycNotes</string>
     <string name="import_settings_success">Οι ρυθμίσεις εισήχθησαν με επιτυχία</string>
     <string name="imported_files">Αρχεία που έχουν εισαχθεί</string>
     <string name="imported_notes">Εισαγωγή σημειώσεων</string>

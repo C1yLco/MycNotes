@@ -5,11 +5,9 @@ sidebar_position: 8
 
 # Security and Privacy
 
-NotallyX provides several features to help keep your notes secure and private. This guide explains how to use app locking, biometric authentication, database encryption, backup encryption, and secure flag options to protect your data.
+MycNotes provides several features to help keep your notes secure and private. This guide explains how to use app locking, biometric authentication, database encryption, backup encryption, and secure flag options to protect your data.
 
 ## Note & App Locking
-
-<img src={require('/img/phoneScreenshots/8.png').default} width="32%" alt="Security Features in NotallyX"/>
 
 You can lock the app to prevent unauthorized access. It requires authentication (biometric fingerprint/face or device PIN) to view the contents of the app.
 
@@ -21,7 +19,7 @@ To set up the app lock:
 2. Navigate to **Security**
 3. Enable **Lock app with device biometric or PIN**
 4. If you haven't set up device security, you will be prompted to do so (at least a PIN or screen lock is required)
-5. Whenever your device or app is locked, NotallyX will require authentication before granting access to your notes
+5. Whenever your device or app is locked, MycNotes will require authentication before granting access to your notes
 
 :::caution Experimental Database Encryption
 By default, enabling the app lock protects the user interface with authentication, but does not encrypt the underlying database file on disk.
@@ -53,11 +51,11 @@ To prevent sensitive information from being exposed in screenshots or recent app
 
 1. Open Settings > **Security**
 2. Enable **Hide app content in recent apps / Prevent screenshots**
-3. Screen captures, screen recordings, and previews in Android's recent apps switcher will be blocked for NotallyX
+3. Screen captures, screen recordings, and previews in Android's recent apps switcher will be blocked for MycNotes
 
 ## Auto-Backup & Backups
 
-NotallyX can automatically back up your notes to prevent data loss.
+MycNotes can automatically back up your notes to prevent data loss.
 
 ### Configuring Auto-Backup
 
@@ -97,7 +95,7 @@ MycNotes stores notes and attachments on your device. If you use remote backup, 
 
 ### Permissions
 
-NotallyX requires minimal permissions to function:
+MycNotes requires minimal permissions to function:
 
 - **Internet**: Used for S3 or WebDAV only after you allow remote backup network access
 - **Storage**: Required for saving notes and attachments (or exporting/importing backups)
@@ -123,5 +121,5 @@ For the original NotallyX policy, see [Upstream Privacy Policy](https://github.c
 
 ## Related Features
 
-- [Settings](./settings.mdx): Learn about ways to customize NotallyX
+- [Settings](./settings.mdx): Learn about ways to customize MycNotes
 - [Backups](./features/backups.mdx): Learn more about backup options and WebDAV setup

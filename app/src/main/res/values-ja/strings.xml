@@ -221,7 +221,7 @@
     <string name="import_other">他のアプリからメモをインポートする</string>
     <string name="import_settings">設定のインポート</string>
     <string name="import_settings_failure">設定のインポートに失敗しました。正しいファイルを選択しましたか？</string>
-    <string name="import_settings_message">設定をインポートするには、有効な NotallyX 設定 JSON ファイルを選択してください</string>
+    <string name="import_settings_message">設定をインポートするには、有効な MycNotes 設定 JSON ファイルを選択してください</string>
     <string name="import_settings_success">設定のインポートに成功しました</string>
     <string name="imported_files">インポートされたファイル</string>
     <string name="imported_notes">インポートされたメモ</string>

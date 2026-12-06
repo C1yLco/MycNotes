@@ -222,7 +222,7 @@
     <string name="import_other">從其他APP匯入筆記</string>
     <string name="import_settings">匯入設定</string>
     <string name="import_settings_failure">匯入設定失敗，您是否選擇了正確的檔案？</string>
-    <string name="import_settings_message">為了匯入設定，請選擇有效的 NotallyX 設定 JSON 檔案</string>
+    <string name="import_settings_message">為了匯入設定，請選擇有效的 MycNotes 設定 JSON 檔案</string>
     <string name="import_settings_success">成功匯入設定</string>
     <string name="imported_files">檔案已匯入</string>
     <string name="imported_notes">筆記已匯入</string>

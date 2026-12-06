@@ -221,7 +221,7 @@
     <string name="import_other">Importar notas de outro aplicativo</string>
     <string name="import_settings">Importar configurações</string>
     <string name="import_settings_failure">Falha ao importar configurações, você escolheu o arquivo correto\?</string>
-    <string name="import_settings_message">Para importar configurações, escolha um arquivo JSON de configurações do NotallyX válido</string>
+    <string name="import_settings_message">Para importar configurações, escolha um arquivo JSON de configurações do MycNotes válido</string>
     <string name="import_settings_success">Configurações importadas com sucesso</string>
     <string name="imported_files">Arquivos importados</string>
     <string name="imported_notes">Notas importadas</string>

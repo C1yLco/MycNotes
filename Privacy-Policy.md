@@ -14,6 +14,8 @@ When you use remote backup, your chosen storage provider receives your connectio
 
 The recent network activity log keeps the last 50 authorized request attempts on this device. Each entry includes the time, destination host, and purpose. The log omits paths, credentials, and note contents. Entries record attempts and can include failed connections.
 
-### Contact Us
+### Project information
 
-The upstream NotallyX privacy policy, effective 2024-10-30, lists philkeyplaystore@gmail.com as the contact for NotallyX privacy questions.
+See the [MycNotes source repository](https://github.com/C1yLco/MycNotes). The
+upstream [NotallyX privacy policy](https://github.com/Crustack/NotallyX/blob/main/Privacy-Policy.md)
+describes a different app.
