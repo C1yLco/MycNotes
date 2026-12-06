@@ -54,6 +54,10 @@
                 android:id="@+id/ShowSearchInTopBar"
                 layout="@layout/preference" />
 
+            <include
+                android:id="@+id/RandomAccent"
+                layout="@layout/preference" />
+
         </LinearLayout>
 
         <TextView

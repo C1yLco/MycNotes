@@ -8,6 +8,7 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.lifecycleScope
 import com.philkes.notallyx.NotallyXApplication
 import com.philkes.notallyx.R
+import com.philkes.notallyx.presentation.appearance.applyRandomAccent
 import com.philkes.notallyx.data.DatabaseReplacement
 import com.philkes.notallyx.data.DatabaseReplacementFiles
 import com.philkes.notallyx.data.NotallyDatabase
@@ -44,6 +45,7 @@ class DatabaseTransitionActivity : AppCompatActivity() {
             else -> theme.applyStyle(R.style.AppTheme, true)
         }
 
+        applyRandomAccent(preferences.randomAccent.value)
         val binding = ActivityDatabaseTransitionBinding.inflate(layoutInflater)
         setContentView(binding.root)
 

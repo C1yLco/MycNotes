@@ -437,6 +437,25 @@ class SettingsFragment : Fragment() {
             }
 
             launch {
+                randomAccent.flow.collect { enabled ->
+                    binding.RandomAccent.apply {
+                        setup(randomAccent, enabled, requireContext(), layoutInflater) { checked ->
+                            if (checked != randomAccent.value) {
+                                viewLifecycleOwner.lifecycleScope.launch {
+                                    withContext(Dispatchers.IO) { randomAccent.save(checked) }
+                                    activity?.recreate()
+                                }
+                            }
+                        }
+                        Value.setText(
+                            if (enabled) R.string.random_accent_summary else R.string.disabled
+                        )
+                        root.setOnClickListener { Toggle.isChecked = !Toggle.isChecked }
+                    }
+                }
+            }
+
+            launch {
                 alwaysShowSearchBar.flow.collect { value ->
                     binding.ShowSearchInTopBar.setup(
                         alwaysShowSearchBar,

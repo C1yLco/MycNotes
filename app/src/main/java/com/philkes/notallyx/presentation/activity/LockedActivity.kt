@@ -17,6 +17,7 @@ import androidx.viewbinding.ViewBinding
 import com.philkes.notallyx.NotallyXApplication
 import com.philkes.notallyx.R
 import com.philkes.notallyx.data.NotallyDatabase
+import com.philkes.notallyx.presentation.appearance.applyRandomAccent
 import com.philkes.notallyx.presentation.setupProgressDialog
 import com.philkes.notallyx.presentation.viewmodel.preference.NotallyXPreferences
 import com.philkes.notallyx.presentation.viewmodel.preference.Theme
@@ -67,6 +68,7 @@ abstract class LockedActivity<T : ViewBinding> : AppCompatActivity() {
                     finish()
                 }
             }
+        applyRandomAccent(preferences.randomAccent.value)
     }
 
     open fun initViewModel() {}
