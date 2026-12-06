@@ -20,6 +20,10 @@ import javax.crypto.spec.SecretKeySpec
 
 object FakeAndroidKeyStore {
 
+    // This JVM-only provider is installed ahead of SunJCE. Resolving AES without an
+    // explicit provider from our SPI would instantiate the same SPI recursively.
+    private fun hostAesGenerator() = KeyGenerator.getInstance("AES", "SunJCE").apply { init(256) }
+
     val setup by lazy {
         val provider =
             object : Provider("AndroidKeyStore", 1.0, "Fake Android KeyStore for Tests") {
@@ -36,7 +40,7 @@ object FakeAndroidKeyStore {
         companion object {
             // Shared map across instances to persist keys during test execution
             private val keyMap = ConcurrentHashMap<String, Key>()
-            private val fallbackKeyGenerator = KeyGenerator.getInstance("AES").apply { init(256) }
+            private val fallbackKeyGenerator = hostAesGenerator()
         }
 
         override fun engineGetKey(alias: String?, password: CharArray?): Key? {
@@ -99,7 +103,7 @@ object FakeAndroidKeyStore {
     }
 
     class FakeAesKeyGenerator : KeyGeneratorSpi() {
-        private val wrapped = KeyGenerator.getInstance("AES").apply { init(256) }
+        private val wrapped = hostAesGenerator()
 
         override fun engineInit(random: SecureRandom?) = Unit
 
