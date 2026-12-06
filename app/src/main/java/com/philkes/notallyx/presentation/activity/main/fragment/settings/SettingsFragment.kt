@@ -992,7 +992,7 @@ class SettingsFragment : Fragment() {
                                 .apply {
                                     type = MIME_TYPE_JSON
                                     addCategory(Intent.CATEGORY_OPENABLE)
-                                    putExtra(Intent.EXTRA_TITLE, "NotallyX_Settings.json")
+                                    putExtra(Intent.EXTRA_TITLE, "MycNotes_Settings.json")
                                 }
                                 .wrapWithChooser(requireContext())
                         importSettingsActivityResultLauncher.launch(intent)
@@ -1009,7 +1009,7 @@ class SettingsFragment : Fragment() {
                                 .apply {
                                     type = MIME_TYPE_JSON
                                     addCategory(Intent.CATEGORY_OPENABLE)
-                                    putExtra(Intent.EXTRA_TITLE, "NotallyX_Settings.json")
+                                    putExtra(Intent.EXTRA_TITLE, "MycNotes_Settings.json")
                                 }
                                 .wrapWithChooser(requireContext())
                         exportSettingsActivityResultLauncher.launch(intent)

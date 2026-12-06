@@ -175,6 +175,12 @@ class MainActivity : LockedActivity<ActivityMainBinding>() {
                         return
                     }
                     if (
+                        navController.currentDestination?.id in SETTINGS_SUBPAGES &&
+                            navController.popBackStack()
+                    ) {
+                        return
+                    }
+                    if (
                         !isStartViewFragment &&
                             !intent.getBooleanExtra(EXTRA_SKIP_START_VIEW_ON_BACK, false)
                     ) {
@@ -729,6 +735,16 @@ class MainActivity : LockedActivity<ActivityMainBinding>() {
         private const val STATE_DRAWER_OPEN = "drawerOpen"
         private val CONTENT_SWIPE_DESTINATIONS =
             setOf(R.id.Notes, R.id.DisplayLabel, R.id.Unlabeled, R.id.Archived, R.id.Deleted)
-        val ACTIVITES_WITHOUT_SEARCH = setOf(R.id.Settings, R.id.BackupSettings, R.id.AppearanceSettings, R.id.NotesSettings, R.id.PrivacySettings, R.id.DataSettings, R.id.AboutSettings, R.id.Reminders, R.id.Labels)
+        private val SETTINGS_SUBPAGES =
+            setOf(
+                R.id.BackupSettings,
+                R.id.AppearanceSettings,
+                R.id.NotesSettings,
+                R.id.PrivacySettings,
+                R.id.DataSettings,
+                R.id.AboutSettings,
+            )
+        val ACTIVITES_WITHOUT_SEARCH =
+            SETTINGS_SUBPAGES + setOf(R.id.Settings, R.id.Reminders, R.id.Labels)
     }
 }
