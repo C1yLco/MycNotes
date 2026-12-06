@@ -133,6 +133,37 @@ class ScreenshotTests {
     }
 
     @Test
+    @Config(qualifiers = "zh-rTW-w393dp-h851dp")
+    fun editorToolbarLabelsAndTooltipsAreLocalized() {
+        ActivityScenario.launch(EditNoteActivity::class.java).use { scenario ->
+            scenario.onActivity { activity ->
+                val buttons = activity.findViewById<ViewGroup>(R.id.EditorFormatButtons)
+                assertEquals(
+                    listOf(
+                        "撤銷",
+                        "重做",
+                        "表格",
+                        "段落樣式",
+                        "粗體",
+                        "斜體",
+                        "底線",
+                        "醒目提示",
+                        "刪除線",
+                        "等寬",
+                        "連結",
+                        "清除格式",
+                    ),
+                    buttons.children.map { it.contentDescription.toString() }.toList(),
+                )
+                assertTrue(buttons.children.all { it.contentDescription == it.tooltipText })
+                val add = activity.findViewById<ViewGroup>(R.id.BottomAppBarLeft).getChildAt(0)
+                assertEquals("新增項目", add.contentDescription.toString())
+                assertEquals(add.contentDescription, add.tooltipText)
+            }
+        }
+    }
+
+    @Test
     fun editNote() = runTest {
         val noteId =
             withContext(Dispatchers.IO) {
