@@ -49,7 +49,7 @@
         app:thumbTrackGapSize="2dp"
         app:thumbWidth="10dp"
         app:tickVisible="false"
-        app:trackColorActive="@color/design_action"
+        app:trackColorActive="?attr/colorPrimary"
         app:trackColorInactive="@color/design_separator"
         app:trackCornerSize="3dp"
         app:trackHeight="6dp"
