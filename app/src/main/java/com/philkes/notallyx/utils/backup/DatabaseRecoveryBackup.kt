@@ -56,10 +56,17 @@ internal fun ContextWrapper.restoreRecoveryBackup(uri: Uri, password: String?) {
         val work = File(cacheDir, "database-recovery-" + UUID.randomUUID()).apply { check(mkdir()) }
         try {
             val archive = File(work, "backup.zip")
+            val preferences = NotallyXPreferences.getInstance(this)
+            val snapshot = uri.path?.let(::File)
+            val privateSnapshotDirectory = File(noBackupFilesDir, PRE_RESTORE_BACKUP_DIRECTORY)
+            val deviceOnly =
+                uri.scheme == "file" &&
+                    snapshot != null &&
+                    snapshot.name.startsWith(DEVICE_ONLY_SNAPSHOT_PREFIX) &&
+                    snapshot.canonicalFile.parentFile == privateSnapshotDirectory.canonicalFile
             val savedPassword =
-                password
-                    ?: runCatching { NotallyXPreferences.getInstance(this).backupPassword.value }
-                        .getOrNull()
+                if (deviceOnly) preferences.privateSnapshotPassword(create = false)
+                else password ?: runCatching { preferences.backupPassword.value }.getOrNull()
             stageBackupZip(
                 requireNotNull(contentResolver.openInputStream(uri)),
                 archive,

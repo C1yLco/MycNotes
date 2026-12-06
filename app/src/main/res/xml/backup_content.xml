@@ -15,4 +15,6 @@
         domain="database"
         path="." />
     <exclude domain="file" path="attachments/" />
+    <exclude domain="file" path="logs/" />
+    <exclude domain="file" path="crashes/" />
 </full-backup-content>

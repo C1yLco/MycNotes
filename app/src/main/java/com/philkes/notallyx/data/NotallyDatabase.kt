@@ -25,7 +25,7 @@ import com.philkes.notallyx.presentation.viewmodel.preference.BiometricLock
 import com.philkes.notallyx.presentation.viewmodel.preference.NotallyXPreferences
 import com.philkes.notallyx.utils.getExternalMediaDirectory
 import com.philkes.notallyx.utils.log
-import com.philkes.notallyx.utils.security.getInitializedCipherForDecryption
+import com.philkes.notallyx.utils.security.isEncryptedDatabase
 import com.philkes.notallyx.utils.security.isUnencryptedDatabase
 import java.io.File
 import kotlinx.coroutines.CoroutineScope
@@ -158,17 +158,41 @@ abstract class NotallyDatabase : RoomDatabase() {
                     val preferences = NotallyXPreferences.getInstance(context)
                     files = DatabaseReplacementFiles(context, getCurrentDatabaseFile(context))
                     val replacement = files.prepareStartup(preferences)
-                    val encrypted = files.live.isFile && !files.live.isUnencryptedDatabase(context)
+                    val encrypted = files.live.isEncryptedDatabase(context)
+                    val plaintext = files.live.isUnencryptedDatabase(context)
                     val formatMatches =
                         when (replacement) {
                             DatabaseReplacement.ENCRYPT -> encrypted
                             null -> !preferences.biometricLockEncryptsDb.value || encrypted
-                            else -> !encrypted
+                            // A crash after the verified device-encrypted swap but before
+                            // clearing a legacy decrypt/restore marker can leave ciphertext here.
+                            else -> plaintext || (encrypted && preferences.hasDeviceDatabaseKey())
                         }
-                    check(formatMatches) {
+                    check(formatMatches && (!files.live.exists() || encrypted || plaintext)) {
                         "Database format differs from the saved encryption setting"
                     }
-                    database = createInstance(context, preferences)
+                    val legacyEncryption =
+                        encrypted &&
+                            when (replacement) {
+                                DatabaseReplacement.ENCRYPT -> true
+                                null ->
+                                    preferences.biometricLockEncryptsDb.value ||
+                                        !preferences.hasDeviceDatabaseKey()
+                                else -> false
+                            }
+                    if (plaintext) {
+                        val key = preferences.getOrCreateDeviceDatabaseKey()
+                        try {
+                            migratePlaintextDatabase(context, files.live, key)
+                        } finally {
+                            key.fill(0)
+                        }
+                    }
+                    database = createInstance(
+                        context,
+                        preferences,
+                        legacyEncryption = legacyEncryption,
+                    )
                     database.openHelper.writableDatabase.query("PRAGMA quick_check(1)").use {
                         check(it.moveToFirst() && it.getString(0) == "ok") {
                             "Database quick check failed"
@@ -177,7 +201,7 @@ abstract class NotallyDatabase : RoomDatabase() {
                     if (replacement != null) {
                         files.applySettings(replacement, preferences)
                     } else if (
-                        encrypted &&
+                        legacyEncryption &&
                             (!preferences.isLockEnabled ||
                                 !preferences.biometricLockEncryptsDb.value)
                     ) {
@@ -266,13 +290,14 @@ abstract class NotallyDatabase : RoomDatabase() {
             preferences: NotallyXPreferences,
             dataInPublic: Boolean = preferences.dataInPublicFolder.value,
             biometricLock: BiometricLock = preferences.biometricLock.value,
+            legacyEncryption: Boolean = preferences.biometricLockEncryptsDb.value,
         ): NotallyDatabase {
             val file =
                 if (dataInPublic) getExternalDatabaseFile(context)
                 else getInternalDatabaseFile(context)
             return builder(context, dataInPublic)
                 .openHelperFactory(BackupOpenHelperFactory(context))
-                .setupEncryption(context, preferences, biometricLock, file)
+                .setupEncryption(context, preferences, biometricLock, file, legacyEncryption)
                 .build()
         }
 
@@ -307,16 +332,26 @@ abstract class NotallyDatabase : RoomDatabase() {
             preferences: NotallyXPreferences,
             biometricLock: BiometricLock = preferences.biometricLock.value,
             file: File = getCurrentDatabaseFile(context),
+            legacyEncryption: Boolean = preferences.biometricLockEncryptsDb.value,
         ): Builder<NotallyDatabase> = apply {
-            // Existing file format wins. An interrupted replacement can leave the settings
-            // one step behind. A missing encrypted database is handled before building Room.
-            if (file.exists() && !file.isUnencryptedDatabase(context)) {
+            val key =
+                when {
+                    !file.exists() ->
+                        if (isTestRunner()) null else preferences.getOrCreateDeviceDatabaseKey()
+                    file.isEncryptedDatabase(context) -> {
+                        if (legacyEncryption) {
+                            context.readDatabaseAccessKey(file, forceLegacyKey = true)
+                        } else {
+                            // Subsequent opens after a legacy decrypt/restore must prefer the
+                            // newly written device ciphertext while its old flags are pending.
+                            preferences.readDeviceDatabaseKey() ?: context.readDatabaseAccessKey(file)
+                        }
+                    }
+                    else -> null
+                }
+            if (key != null) {
                 System.loadLibrary("sqlcipher")
-                val iv = requireNotNull(preferences.iv.value) { "Missing database key IV" }
-                val cipher = getInitializedCipherForDecryption(iv = iv)
-                openHelperFactory(
-                    CipherOpenHelperFactory(cipher.doFinal(preferences.databaseEncryptionKey.value))
-                )
+                openHelperFactory(CipherOpenHelperFactory(key))
             }
         }
 
