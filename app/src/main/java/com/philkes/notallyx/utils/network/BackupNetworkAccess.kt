@@ -4,23 +4,32 @@ import android.content.Context
 import android.content.SharedPreferences
 import java.io.IOException
 import okhttp3.HttpUrl
-import okhttp3.OkHttpClient
 
-internal data class NetworkUse(val time: Long, val host: String, val purpose: BackupNetworkPurpose)
+internal data class NetworkUse(
+    val time: Long,
+    val host: String,
+    val purpose: BackupNetworkPurpose,
+    val outcome: BackupTlsOutcome? = null,
+    val attemptId: String? = null,
+)
 
 internal class BackupNetworkAccess private constructor(private val store: SharedPreferences) {
     private val lock = Any()
 
-    val client: OkHttpClient = NetworkPolicy({ enabled }, ::recordAttempt, lock).createBackupClient()
+    private var generation = 0L
+    val transport = BackupRequestTransport(NetworkPolicy(
+        { enabled }, ::recordAttempt, lock, { generation }, ::recordTlsAttempt, ::recordHandshake,
+    ))
 
     val enabled: Boolean
         get() = store.getBoolean("enabled", false)
 
     fun setEnabled(enabled: Boolean) = synchronized(lock) {
-        if (!enabled) client.dispatcher.cancelAll()
+        generation++
+        if (!enabled) transport.cancelAll()
         if (!store.edit().putBoolean("enabled", enabled).commit()) {
             store.edit().putBoolean("enabled", false).apply()
-            client.dispatcher.cancelAll()
+            transport.cancelAll()
             throw IOException("Could not save network consent")
         }
     }
@@ -32,14 +41,50 @@ internal class BackupNetworkAccess private constructor(private val store: Shared
             val host = fields.getOrNull(1) ?: return@mapNotNull null
             val purpose = BackupNetworkPurpose.entries.firstOrNull { it.name == fields.getOrNull(2) }
                 ?: return@mapNotNull null
-            NetworkUse(time, host, purpose)
+            val outcome = BackupTlsOutcome.entries.firstOrNull { it.name == fields.getOrNull(3) }
+            val id = fields.getOrNull(4)?.takeIf { it.isNotBlank() }
+            NetworkUse(time, host, purpose, outcome, id)
         }.toList()
 
-    private fun recordAttempt(url: HttpUrl, purpose: BackupNetworkPurpose): Boolean {
-        val recent = listOf(NetworkUse(System.currentTimeMillis(), url.host, purpose)) +
-            recentUses().take(MAX_USES - 1)
-        // Persist the attempt before DNS or connection establishment.
-        val encoded = recent.joinToString("\n") { "${it.time}\t${it.host}\t${it.purpose.name}" }
+    private fun recordAttempt(url: HttpUrl, purpose: BackupNetworkPurpose): Boolean =
+        addNetworkUse(NetworkUse(System.currentTimeMillis(), authority(url), purpose))
+
+    private fun recordTlsAttempt(
+        url: HttpUrl,
+        purpose: BackupNetworkPurpose,
+        attempt: BackupTlsAttempt,
+    ): Boolean = addNetworkUse(
+        NetworkUse(System.currentTimeMillis(), authority(url), purpose, attemptId = attempt.id)
+    )
+
+    private fun recordHandshake(
+        url: HttpUrl,
+        purpose: BackupNetworkPurpose,
+        attempt: BackupTlsAttempt,
+    ): Boolean {
+        val recent = recentUses()
+        return saveNetworkUses(recent.map {
+            if (it.attemptId == attempt.id && it.host == authority(url) && it.purpose == purpose)
+                it.copy(outcome = attempt.outcome) else it
+        }.let { updated ->
+            // An overlapping operation can displace an old entry between connection and send.
+            if (updated.none { it.attemptId == attempt.id }) {
+                listOf(NetworkUse(System.currentTimeMillis(), authority(url), purpose, attempt.outcome, attempt.id)) +
+                    updated.take(MAX_USES - 1)
+            } else updated
+        })
+    }
+
+    private fun authority(url: HttpUrl): String =
+        (if (':' in url.host) "[${url.host}]" else url.host) + ":${url.port}"
+
+    private fun addNetworkUse(use: NetworkUse): Boolean =
+        saveNetworkUses(listOf(use) + recentUses().take(MAX_USES - 1))
+
+    private fun saveNetworkUses(uses: List<NetworkUse>): Boolean {
+        val encoded = uses.joinToString("\n") {
+            "${it.time}\t${it.host}\t${it.purpose.name}\t${it.outcome?.name.orEmpty()}\t${it.attemptId.orEmpty()}"
+        }
         return store.edit().putString("recent", encoded).commit()
     }
 

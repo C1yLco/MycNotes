@@ -415,6 +415,7 @@ dependencies {
     implementation(libs.fastscroll)
     implementation(libs.zip4j)
     implementation(libs.bcprov)
+    implementation(libs.bctls)
     implementation(libs.sqlcipher)
     implementation(libs.kotlinx.serialization)
     implementation(libs.jsoup)

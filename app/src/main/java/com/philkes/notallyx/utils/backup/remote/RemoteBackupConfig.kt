@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.SharedPreferences
 import androidx.security.crypto.EncryptedSharedPreferences
 import androidx.security.crypto.MasterKey
+import com.philkes.notallyx.utils.network.BackupTlsMode
 import java.io.IOException
 import java.util.UUID
 import okhttp3.HttpUrl
@@ -26,6 +27,8 @@ internal data class RemoteBackupConfig(
     val pathStyle: Boolean = true,
     val keep: Int = 7,
     val enabled: Boolean = false,
+    val tlsMode: BackupTlsMode = BackupTlsMode.STANDARD,
+    val revision: String = "",
 ) {
     fun url(): HttpUrl {
         val url = requireNotNull(endpoint.toHttpUrlOrNull())
@@ -81,6 +84,8 @@ internal object RemoteBackupSettings {
             json.getBoolean("pathStyle"),
             json.getInt("keep"),
             json.getBoolean("enabled"),
+            BackupTlsMode.valueOf(json.optString("tlsMode", BackupTlsMode.STANDARD.name)),
+            json.optString("revision", ""),
         ).also { it.validate() }
     }
 
@@ -98,6 +103,8 @@ internal object RemoteBackupSettings {
             .put("pathStyle", config.pathStyle)
             .put("keep", config.keep)
             .put("enabled", config.enabled)
+            .put("tlsMode", config.tlsMode.name)
+            .put("revision", config.revision)
         if (!prefs.edit().putString("destination", json.toString()).commit()) {
             throw IOException("Could not save remote backup settings")
         }
