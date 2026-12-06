@@ -61,7 +61,7 @@
         <item name="shapeAppearanceLargeComponent">@style/DesignShape.Group</item>
     </style>
 
-    <style name="AppTheme.SuperDark" parent="AppTheme">
+    <style name="AppTheme.OledBlack" parent="AppTheme">
         <item name="android:colorBackground">@color/ContainerSuperDark</item>
         <item name="android:windowBackground">@color/ContainerSuperDark</item>
         <item name="android:statusBarColor">@color/ContainerSuperDark</item>

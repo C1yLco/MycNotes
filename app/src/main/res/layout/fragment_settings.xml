@@ -35,6 +35,10 @@
                 layout="@layout/preference" />
 
             <include
+                android:id="@+id/OledBlack"
+                layout="@layout/preference" />
+
+            <include
                 android:id="@+id/DateFormatOverview"
                 layout="@layout/preference" />
 
