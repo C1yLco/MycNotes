@@ -1,0 +1,13 @@
+<resources>
+    <string name="settings_notes_and_lists">Notes and lists</string>
+    <string name="settings_privacy_and_security">Privacy and security</string>
+    <string name="settings_data_management">Data management</string>
+    <string name="settings_appearance_summary">Theme, text size and startup</string>
+    <string name="settings_notes_summary">Sorting, behaviour and list density</string>
+    <string name="settings_backup_summary">Local and remote backups</string>
+    <string name="settings_privacy_summary">App lock and network activity</string>
+    <string name="settings_data_summary">Import, export and reset settings</string>
+    <string name="settings_about_summary">Logs, source code and version</string>
+    <string name="settings_diagnostics">Logs</string>
+    <string name="settings_backup_folder_explanation">Choose a folder for scheduled local backups. Use the remote backup settings to configure WebDAV or S3.</string>
+</resources>

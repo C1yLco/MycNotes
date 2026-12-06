@@ -1,0 +1,13 @@
+<resources>
+    <string name="settings_notes_and_lists">筆記與清單</string>
+    <string name="settings_privacy_and_security">隱私與安全</string>
+    <string name="settings_data_management">資料管理</string>
+    <string name="settings_appearance_summary">主題、字級與開場動畫</string>
+    <string name="settings_notes_summary">排序、操作習慣與清單密度</string>
+    <string name="settings_backup_summary">本機備份、遠端備份與還原</string>
+    <string name="settings_privacy_summary">應用程式鎖與連線記錄</string>
+    <string name="settings_data_summary">匯入、匯出及重設設定</string>
+    <string name="settings_about_summary">記錄、原始碼與版本</string>
+    <string name="settings_diagnostics">記錄</string>
+    <string name="settings_backup_folder_explanation">選擇定期本機備份的儲存資料夾。WebDAV 或 S3 請在遠端備份中設定。</string>
+</resources>

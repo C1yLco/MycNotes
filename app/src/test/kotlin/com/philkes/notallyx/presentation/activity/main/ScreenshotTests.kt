@@ -305,12 +305,20 @@ class ScreenshotTests {
                 putExtra(EXTRA_FRAGMENT_TO_OPEN, R.id.Settings)
             }
         ActivityScenario.launch<MainActivity>(intent).use { scenario ->
+            onView(withId(R.id.OpenPrivacySettings)).perform(scrollTo(), click())
             onView(withId(R.id.BackupNetwork))
                 .check(matches(hasDescendant(withText(R.string.network_backup_access))))
             onView(withId(R.id.NetworkActivity))
                 .check(matches(hasDescendant(withText(R.string.network_activity))))
+            androidx.test.espresso.Espresso.pressBack()
+            onView(withId(R.id.OpenDataSettings)).perform(scrollTo(), click())
             onView(withId(R.id.AttachmentEncryption))
                 .check(matches(hasDescendant(withText(R.string.attachment_encryption))))
+            androidx.test.espresso.Espresso.pressBack()
+            onView(withId(R.id.OpenAboutSettings)).perform(scrollTo(), click())
+            onView(withId(R.id.ViewLogs)).check(matches(withText(R.string.settings_diagnostics)))
+            onView(withId(R.id.SourceCode)).check(matches(withText(R.string.source_code)))
+            androidx.test.espresso.Espresso.pressBack()
             onView(withId(R.id.RemoteDestination)).check(doesNotExist())
             onView(withId(R.id.BackupVerificationStatus)).check(doesNotExist())
             onView(isRoot())
@@ -323,7 +331,7 @@ class ScreenshotTests {
                     "${ScreenshotTests::class.java.simpleName}/settings/${"%02d".format(it)}_settings_scroll.png"
                 },
             )
-            onView(withId(R.id.BackupAndRestore)).perform(scrollTo(), click())
+            onView(withId(R.id.OpenBackupSettings)).perform(scrollTo(), click())
             onView(withId(R.id.RemoteDestination))
                 .check(matches(hasDescendant(withText(R.string.remote_destination))))
             onView(withId(R.id.BackupPassword))
