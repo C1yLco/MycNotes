@@ -116,6 +116,7 @@ class SettingsFragment : Fragment() {
         val binding = FragmentSettingsBinding.inflate(inflater)
         model.preferences.apply {
             setupAppearance(binding)
+            setupStartupSplash(binding)
             setupContentDensity(binding)
             setupBackup(binding)
             setupAutoBackups(binding)
@@ -309,6 +310,36 @@ class SettingsFragment : Fragment() {
             .show()
     }
 
+    private fun NotallyXPreferences.setupStartupSplash(binding: FragmentSettingsBinding) {
+        viewLifecycleOwner.repeatOnLifecycleScope {
+            launch {
+                combine(startupSplashEnabled.flow, startupSplashStyle.flow, startupSplashPace.flow) {
+                    enabled, style, pace -> Triple(enabled, style, pace)
+                }.collect { (enabled, style, pace) ->
+                    val context = requireContext()
+                    binding.StartupSplashEnabled.apply {
+                        setup(startupSplashEnabled, enabled, context, layoutInflater) {
+                            model.savePreference(startupSplashEnabled, it)
+                        }
+                        root.setOnClickListener { Toggle.isChecked = !Toggle.isChecked }
+                    }
+                    binding.StartupSplashStyle.apply {
+                        root.isVisible = enabled
+                        setup(startupSplashStyle, style, context) {
+                            model.savePreference(startupSplashStyle, it)
+                        }
+                    }
+                    binding.StartupSplashPace.apply {
+                        root.isVisible = enabled
+                        setup(startupSplashPace, pace, context) {
+                            model.savePreference(startupSplashPace, it)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     private fun NotallyXPreferences.setupAppearance(binding: FragmentSettingsBinding) {
         viewLifecycleOwner.repeatOnLifecycleScope {
             launch {
@@ -425,7 +456,6 @@ class SettingsFragment : Fragment() {
                         notesSorting,
                         notesSort,
                         requireContext(),
-                        layoutInflater,
                         model,
                     )
                 }

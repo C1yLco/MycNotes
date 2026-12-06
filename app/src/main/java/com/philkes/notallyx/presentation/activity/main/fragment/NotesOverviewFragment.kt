@@ -73,5 +73,5 @@ class NotesOverviewFragment : NotesFragment() {
 
     override fun getFlow() = notesViewModel.baseNotes
 
-    override fun getBackground() = R.drawable.notebook
+    override fun getBackground() = 0 // Do not show another notebook after the splash.
 }

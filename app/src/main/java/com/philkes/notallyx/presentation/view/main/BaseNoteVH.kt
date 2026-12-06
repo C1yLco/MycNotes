@@ -158,16 +158,6 @@ class BaseNoteVH(
             )
         }
 
-        if (preferences.hideLabels) {
-            binding.LabelGroup.visibility = GONE
-        } else {
-            binding.LabelGroup.bindLabels(
-                baseNote.labels,
-                preferences.textSize,
-                binding.Note.isVisible || binding.Title.isVisible,
-            )
-        }
-
         if (baseNote.isEmpty()) {
             binding.Title.apply {
                 setText(baseNote.getEmptyMessage())
@@ -180,7 +170,19 @@ class BaseNoteVH(
             timeFormat,
             preferences.textSize.displaySmallerSize,
         )
-        setColor(baseNote.color)
+        val cardColor = setColor(baseNote.color)
+
+        // Bind labels after the card's recursive tint so the label keeps its own background.
+        if (preferences.hideLabels) {
+            binding.LabelGroup.visibility = GONE
+        } else {
+            binding.LabelGroup.bindLabels(
+                baseNote.labels,
+                preferences.textSize,
+                binding.Note.isVisible || binding.Title.isVisible,
+                color = cardColor,
+            )
+        }
     }
 
     private fun bindNote(baseNote: BaseNote, keyword: String) {
@@ -307,14 +309,14 @@ class BaseNoteVH(
         }
     }
 
-    private fun setColor(color: String) {
-        binding.root.apply {
+    private fun setColor(color: String): Int =
+        binding.root.run {
             val surface = context.getColor(R.color.design_card)
             val colorInt = ColorUtils.blendARGB(surface, context.extractColor(color), 0.22f)
             setCardBackgroundColor(colorInt)
             setControlsContrastColorForAllViews(colorInt)
+            colorInt
         }
-    }
 
     private fun setImages(images: List<FileAttachment>, mediaRoot: File?) {
         binding.apply {

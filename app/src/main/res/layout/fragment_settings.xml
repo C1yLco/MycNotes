@@ -57,6 +57,35 @@
         </LinearLayout>
 
         <TextView
+            style="@style/PreferenceHeader"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/startup_splash_title" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:background="@drawable/design_group"
+            android:clipToOutline="true"
+            android:divider="@drawable/design_hairline"
+            android:showDividers="middle">
+
+            <include
+                android:id="@+id/StartupSplashEnabled"
+                layout="@layout/preference" />
+
+            <include
+                android:id="@+id/StartupSplashStyle"
+                layout="@layout/preference" />
+
+            <include
+                android:id="@+id/StartupSplashPace"
+                layout="@layout/preference" />
+
+        </LinearLayout>
+
+        <TextView
           style="@style/PreferenceHeader"
           android:layout_width="match_parent"
           android:layout_height="wrap_content"

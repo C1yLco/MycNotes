@@ -3,6 +3,7 @@ package com.philkes.notallyx.presentation.view
 import android.app.Activity
 import android.app.Application
 import android.content.Context
+import android.graphics.Rect
 import android.os.Looper
 import android.os.SystemClock
 import android.view.Gravity
@@ -51,7 +52,7 @@ class OverlayDrawerLayoutTest {
     }
 
     @Test
-    fun centerSwipeFollowsFingerAndScrimClosesOverlay() {
+    fun centerSwipeMovesPageWithPanelAndScrimClosesDrawer() {
         buildActivity(Activity::class.java).use { controller ->
             // View posts the scrim's click to the window's handler.
             controller.setup().get().setContentView(drawer, FrameLayout.LayoutParams(400, 650))
@@ -61,21 +62,24 @@ class OverlayDrawerLayoutTest {
             send(MotionEvent.ACTION_DOWN, 200f, 300f)
             send(MotionEvent.ACTION_MOVE, 280f, 304f, 40)
 
-            assertEquals(320, panel.width)
-            assertEquals(-240f, panel.translationX, 0.01f)
-            assertEquals(0.25f, scrim.alpha, 0.01f)
-            assertEquals(0f, content.translationX, 0f)
+            assertEquals(compactDrawerWidth(400, drawer.resources.displayMetrics.density), panel.width)
+            assertEquals(80f - panel.width, panel.translationX, 0.01f)
+            assertEquals(80f / panel.width, scrim.alpha, 0.01f)
+            assertEquals(80f, content.translationX, 0f)
+            assertEquals(Rect(80, 0, 400, 650), scrim.clipBounds)
 
             send(MotionEvent.ACTION_UP, 340f, 304f, 75)
             settle()
             assertTrue(drawer.isOpen())
             assertEquals(0f, panel.translationX, 0.01f)
+            assertEquals(panel.width.toFloat(), content.translationX, 0f)
             assertEquals(ViewGroup.FOCUS_BLOCK_DESCENDANTS, content.descendantFocusability)
 
             send(MotionEvent.ACTION_DOWN, 370f, 300f)
             send(MotionEvent.ACTION_UP, 370f, 300f, 40)
             settle()
             assertFalse(drawer.isOpen())
+            assertEquals(0f, content.translationX, 0f)
             assertEquals(ViewGroup.FOCUS_BEFORE_DESCENDANTS, content.descendantFocusability)
         }
     }
@@ -103,6 +107,8 @@ class OverlayDrawerLayoutTest {
         assertTrue(drawer.isOpen())
         assertEquals(drawer.width, panel.right)
         assertEquals(0f, panel.translationX, 0.01f)
+        assertEquals(-panel.width.toFloat(), content.translationX, 0f)
+        assertEquals(Rect(0, 0, drawer.width - panel.width, drawer.height), scrim.clipBounds)
 
         swipe(110f, 350f)
         assertFalse(drawer.isOpen())
