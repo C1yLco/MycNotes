@@ -491,4 +491,8 @@
     <string name="feedback_email_subject">%1$s [反馈]</string>
     <string name="image_save_title">%1$s 图片</string>
     <string name="auto_backup_bug_report_log_prompt">请在此处粘贴 %1$s 的日志内容（错误通知 → “查看日志”）</string>
+    <string name="editor_video_play">播放</string>
+    <string name="editor_video_pause">暂停</string>
+    <string name="editor_open_attachment">用其他应用打开</string>
+    <string name="editor_video_preview_unavailable">无法预览此视频，可以尝试用其他应用打开。</string>
 </resources>

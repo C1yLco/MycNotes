@@ -146,6 +146,7 @@ object Converters {
                         strikethrough,
                         underline = jsonObject.getSafeBoolean("underline"),
                         highlight = jsonObject.getSafeBoolean("highlight"),
+                        inlineImage = jsonObject.getSafeString("inlineImage"),
                     )
                 } catch (e: Exception) {
                     null
@@ -176,6 +177,7 @@ object Converters {
             jsonObject.put("strikethrough", representation.strikethrough)
             if (representation.underline) jsonObject.put("underline", true)
             if (representation.highlight) jsonObject.put("highlight", true)
+            representation.inlineImage?.let { jsonObject.put("inlineImage", it) }
             jsonObject.put("start", representation.start)
             jsonObject.put("end", representation.end)
         }

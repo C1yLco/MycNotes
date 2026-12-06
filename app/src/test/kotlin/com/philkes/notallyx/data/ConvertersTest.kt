@@ -17,6 +17,20 @@ class ConvertersTest {
     }
 
     @Test
+    fun inlineAttachmentReferencesRoundTripWithoutChangingOldSpans() {
+        val before = listOf(
+            SpanRepresentation(0, 2, bold = true),
+            SpanRepresentation(3, 7, inlineImage = "example.png"),
+            SpanRepresentation(8, 12, inlineImage = "files/example.pdf"),
+        )
+        assertEquals(before, Converters.jsonToSpans(Converters.spansToJson(before)))
+        assertEquals(
+            before.first(),
+            Converters.jsonToSpans("""[{"start":0,"end":2,"bold":true}]""").single(),
+        )
+    }
+
+    @Test
     fun `jsonToFiles input with localName and originalName fields`() {
         val json =
             """

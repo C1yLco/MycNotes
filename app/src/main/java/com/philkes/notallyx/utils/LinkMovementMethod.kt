@@ -7,18 +7,25 @@ import android.text.method.ArrowKeyMovementMethod
 import android.text.style.ClickableSpan
 import android.text.style.URLSpan
 import android.view.MotionEvent
+import android.view.ViewConfiguration
 import android.widget.TextView
 
 /**
  * Inspired by https://github.com/saket/Better-Link-Movement-Method Intercepts touch events on links
  * and dispatches them accordingly
  */
-class LinkMovementMethod(private val onClick: (span: URLSpan) -> Unit) : ArrowKeyMovementMethod() {
+class LinkMovementMethod(
+    private val attachmentClick: ((text: Spannable, offset: Int) -> Boolean)? = null,
+    private val onClick: (span: URLSpan) -> Unit,
+) : ArrowKeyMovementMethod() {
 
     private val touchedLineBounds = RectF()
     private var isUrlHighlighted = false
 
     private var clickableSpanUnderTouchOnActionDown: ClickableSpan? = null
+    private var downX = 0f
+    private var downY = 0f
+    private var down = false
 
     override fun onTouchEvent(textView: TextView, text: Spannable, event: MotionEvent): Boolean {
         textView.autoLinkMask = 0
@@ -27,6 +34,9 @@ class LinkMovementMethod(private val onClick: (span: URLSpan) -> Unit) : ArrowKe
 
         if (event.action == MotionEvent.ACTION_DOWN) {
             clickableSpanUnderTouchOnActionDown = linkSpanUnderTouch
+            downX = event.x
+            downY = event.y
+            down = true
         }
 
         val touchStartedOverALinkSpan = clickableSpanUnderTouchOnActionDown != null
@@ -45,8 +55,18 @@ class LinkMovementMethod(private val onClick: (span: URLSpan) -> Unit) : ArrowKe
                 ) {
                     dispatchUrlClick(linkSpanUnderTouch)
                 }
+                val touchSlop = ViewConfiguration.get(textView.context).scaledTouchSlop
+                val attachmentHandled = down &&
+                    kotlin.math.abs(event.x - downX) <= touchSlop &&
+                    kotlin.math.abs(event.y - downY) <= touchSlop &&
+                    !touchStartedOverALinkSpan &&
+                    linkSpanUnderTouch == null &&
+                    touchedLineBounds.contains(
+                        event.x - textView.totalPaddingLeft + textView.scrollX,
+                        event.y - textView.totalPaddingTop + textView.scrollY,
+                    ) && attachmentClick?.invoke(text, touchOffset) == true
                 cleanupOnTouchUp(textView)
-                touchStartedOverALinkSpan
+                touchStartedOverALinkSpan || attachmentHandled
             }
             MotionEvent.ACTION_CANCEL -> {
                 cleanupOnTouchUp(textView)
@@ -64,8 +84,11 @@ class LinkMovementMethod(private val onClick: (span: URLSpan) -> Unit) : ArrowKe
 
     private fun cleanupOnTouchUp(textView: TextView) {
         clickableSpanUnderTouchOnActionDown = null
+        down = false
         removeUrlHighlightColor(textView)
     }
+
+    private var touchOffset = 0
 
     private fun findLinkSpanUnderTouch(
         textView: TextView,
@@ -82,7 +105,7 @@ class LinkMovementMethod(private val onClick: (span: URLSpan) -> Unit) : ArrowKe
         touchY += textView.scrollY
 
         val touchedLine = textView.layout.getLineForVertical(touchY)
-        val touchOffset = textView.layout.getOffsetForHorizontal(touchedLine, touchX.toFloat())
+        touchOffset = textView.layout.getOffsetForHorizontal(touchedLine, touchX.toFloat())
 
         touchedLineBounds.left = textView.layout.getLineLeft(touchedLine)
         touchedLineBounds.top = textView.layout.getLineTop(touchedLine).toFloat()

@@ -29,6 +29,7 @@ import com.philkes.notallyx.data.model.Label
 import com.philkes.notallyx.data.model.NoteViewMode
 import com.philkes.notallyx.data.model.Type
 import com.philkes.notallyx.data.model.parseToColorString
+import com.philkes.notallyx.presentation.INLINE_FILE_PREFIX
 import com.philkes.notallyx.presentation.showToast
 import com.philkes.notallyx.presentation.view.misc.Progress
 import com.philkes.notallyx.presentation.viewmodel.edit.NoteModel.FileType
@@ -265,6 +266,7 @@ suspend fun ContextWrapper.importZip(
                     val result = withContext(NonCancellable) {
                         try {
                             baseNotes.forEach { baseNote ->
+                                val originalImageNames = baseNote.images.map { it.localName }
                                 importFiles(
                                     baseNote.images,
                                     SUBFOLDER_IMAGES,
@@ -275,6 +277,10 @@ suspend fun ContextWrapper.importZip(
                                     total,
                                     progress,
                                 )
+                                val renamedImages = originalImageNames.zip(
+                                    baseNote.images.map { it.localName }
+                                ).filter { (old, new) -> old != new }.toMap()
+                                val originalFileNames = baseNote.files.map { it.localName }
                                 importFiles(
                                     baseNote.files,
                                     SUBFOLDER_FILES,
@@ -285,6 +291,19 @@ suspend fun ContextWrapper.importZip(
                                     total,
                                     progress,
                                 )
+                                val renamedFiles = originalFileNames.zip(
+                                    baseNote.files.map { it.localName }
+                                ).filter { (old, new) -> old != new }.toMap()
+                                baseNote.spans.forEach spans@{ span ->
+                                    // A legacy ZIP may list a file without actually storing it.
+                                    // Do not keep a reference to an unrelated same-name local file.
+                                    val key = span.inlineImage ?: return@spans
+                                    span.inlineImage = if (key.startsWith(INLINE_FILE_PREFIX)) {
+                                        renamedFiles[key.removePrefix(INLINE_FILE_PREFIX)]?.let {
+                                            INLINE_FILE_PREFIX + it
+                                        }
+                                    } else renamedImages[key]
+                                }
                                 baseNote.audios.forEach { audio ->
                                     try {
                                         val entry =

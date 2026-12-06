@@ -1,10 +1,13 @@
 package com.philkes.notallyx.presentation.activity.note
 
+import android.app.Dialog
 import android.content.Intent
 import android.graphics.Typeface
 import android.net.Uri
 import android.os.Bundle
 import android.text.NoCopySpan
+import android.text.Selection
+import android.text.SpannableStringBuilder
 import android.text.Spanned
 import android.text.style.RelativeSizeSpan
 import android.text.style.StrikethroughSpan
@@ -12,7 +15,11 @@ import android.text.style.StyleSpan
 import android.text.style.TypefaceSpan
 import android.text.style.URLSpan
 import android.text.style.UnderlineSpan
+import android.view.Gravity
 import android.view.View
+import android.view.ViewGroup
+import android.widget.FrameLayout
+import android.widget.VideoView
 import androidx.core.view.ViewCompat
 import androidx.core.view.isVisible
 import androidx.lifecycle.lifecycleScope
@@ -20,6 +27,7 @@ import com.google.android.material.button.MaterialButton
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.philkes.notallyx.R
 import com.philkes.notallyx.data.dao.BaseNoteDao.Companion.MAX_BODY_CHAR_LENGTH
+import com.philkes.notallyx.data.model.FileAttachment
 import com.philkes.notallyx.data.model.NoteParagraph
 import com.philkes.notallyx.data.model.NoteTable
 import com.philkes.notallyx.data.model.NoteViewMode
@@ -30,9 +38,12 @@ import com.philkes.notallyx.data.model.isNoteUrl
 import com.philkes.notallyx.databinding.DialogNoteTableBinding
 import com.philkes.notallyx.databinding.DialogNoteTableSizeBinding
 import com.philkes.notallyx.databinding.EditorFormatButtonBinding
+import com.philkes.notallyx.presentation.INLINE_FILE_PREFIX
+import com.philkes.notallyx.presentation.InlineImageReference
 import com.philkes.notallyx.presentation.createBoldSpan
 import com.philkes.notallyx.presentation.createHighlightSpan
 import com.philkes.notallyx.presentation.hideKeyboard
+import com.philkes.notallyx.presentation.inlineAttachmentText
 import com.philkes.notallyx.presentation.setOnNextAction
 import com.philkes.notallyx.presentation.showKeyboard
 import com.philkes.notallyx.presentation.showToast
@@ -42,6 +53,7 @@ import com.philkes.notallyx.utils.LinkMovementMethod
 import com.philkes.notallyx.utils.copyToClipBoard
 import com.philkes.notallyx.utils.findAllOccurrences
 import com.philkes.notallyx.utils.openNote
+import com.philkes.notallyx.utils.security.attachmentVideoUri
 import com.philkes.notallyx.utils.wrapWithChooser
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -54,6 +66,75 @@ class EditNoteActivity : EditActivity(Type.NOTE, retainTextHistory = true) {
     private val styleButtons = mutableMapOf<TextStyleType, MaterialButton>()
     private var clearFormat: MaterialButton? = null
     private var headingUpdate: Job? = null
+
+    private val inlineImages by lazy {
+        InlineNoteImages(binding.EnterBody) {
+            if (!isDestroyed) refreshAttachmentGallery()
+        }
+    }
+    private var inlineImagesBound = false
+    private var videoPreview: Dialog? = null
+
+    override fun onStop() {
+        videoPreview?.dismiss()
+        super.onStop()
+    }
+
+    override fun onDestroy() {
+        if (inlineImagesBound) inlineImages.close()
+        super.onDestroy()
+    }
+
+    internal fun refreshInlineImages(): Set<String> {
+        inlineImagesBound = true
+        inlineImages.refresh(
+            notallyModel.images.value.mapTo(mutableSetOf()) { it.localName },
+            notallyModel.files.value.associateBy { INLINE_FILE_PREFIX + it.localName },
+        )
+        return inlineImages.renderedImageNames()
+    }
+
+    internal fun insertPickedAttachments(uris: Array<Uri>, images: Boolean) {
+        val editor = binding.EnterBody
+        val anchor = NoCopySpan.Concrete()
+        val original = editor.editableText
+        val cursor = editor.selectionEnd.takeIf { it >= 0 }?.coerceAtMost(original.length)
+            ?: original.length
+        original.setSpan(anchor, cursor, cursor, Spanned.SPAN_POINT_POINT)
+        val onImported: (List<FileAttachment>) -> Unit = apply@{ imported ->
+            val text = editor.editableText
+            val at = text.getSpanStart(anchor)
+            text.removeSpan(anchor)
+            // If the screen was recreated or the cursor anchor was removed, retain the files as
+            // normal attachments rather than guessing a position and overwriting user text.
+            if (isFinishing || isDestroyed || !canEdit || at < 0) return@apply
+            var available = MAX_BODY_CHAR_LENGTH - text.length
+            val insert = SpannableStringBuilder()
+            if (at > 0 && text[at - 1] != '\n') insert.append('\n')
+            available -= insert.length
+            imported.forEach { image ->
+                val key = if (images) image.localName else INLINE_FILE_PREFIX + image.localName
+                val marker = key.inlineAttachmentText()
+                if (available >= marker.length + 1) {
+                    val start = insert.length
+                    insert.append(marker)
+                    insert.setSpan(
+                        InlineImageReference(key),
+                        start, insert.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE,
+                    )
+                    insert.append('\n')
+                    available -= marker.length + 1
+                }
+            }
+            if (insert.length <= 1) return@apply
+            editor.changeTextWithHistory {
+                it.insert(at, insert)
+                Selection.setSelection(it, (at + insert.length).coerceAtMost(it.length))
+            }
+        }
+        if (images) notallyModel.addImages(uris, onImported)
+        else notallyModel.addFiles(uris, onImported)
+    }
 
     private var searchResultIndices: List<Pair<Int, Int>>? = null
 
@@ -121,6 +202,7 @@ class EditNoteActivity : EditActivity(Type.NOTE, retainTextHistory = true) {
         ) { text ->
             val textChanged = !notallyModel.body.toString().contentEquals(text)
             notallyModel.body = text
+            refreshAttachmentGallery()
             refreshFormattingBar()
             resetIdleTimer()
             if (textChanged) {
@@ -150,6 +232,7 @@ class EditNoteActivity : EditActivity(Type.NOTE, retainTextHistory = true) {
 
     private fun updateEditText() {
         binding.EnterBody.setText(notallyModel.body as CharSequence)
+        refreshAttachmentGallery()
         updateHeadingAppearance()
     }
 
@@ -470,7 +553,20 @@ class EditNoteActivity : EditActivity(Type.NOTE, retainTextHistory = true) {
     }
 
     private fun setupMovementMethod() {
-        val movementMethod = LinkMovementMethod { span ->
+        val movementMethod = LinkMovementMethod(attachmentClick = { text, offset ->
+            val reference = text.getSpans(offset, offset, InlineImageReference::class.java)
+                .firstOrNull { it.name.startsWith(INLINE_FILE_PREFIX) }
+            val fileName = reference?.name?.removePrefix(INLINE_FILE_PREFIX)
+            val file = notallyModel.files.value.firstOrNull { it.localName == fileName }
+            if (file != null && reference != null &&
+                text.subSequence(text.getSpanStart(reference), text.getSpanEnd(reference))
+                    .toString() == reference.name.inlineAttachmentText()
+            ) {
+                if (file.mimeType.startsWith("video/")) showVideoPreview(file)
+                else openFileAttachment(file)
+                true
+            } else false
+        }) { span ->
             val items =
                 if (span.url.isNoteUrl()) {
                     if (canEdit) {
@@ -516,6 +612,57 @@ class EditNoteActivity : EditActivity(Type.NOTE, retainTextHistory = true) {
                 .show()
         }
         binding.EnterBody.movementMethod = movementMethod
+    }
+
+    private fun showVideoPreview(file: FileAttachment) {
+        videoPreview?.dismiss()
+        val video = VideoView(this)
+        val frame = FrameLayout(this).apply {
+            setBackgroundColor(android.graphics.Color.BLACK)
+            minimumHeight = (180 * resources.displayMetrics.density).toInt()
+            addView(
+                video,
+                FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, minimumHeight, Gravity.CENTER,
+                ),
+            )
+        }
+        val dialog = MaterialAlertDialogBuilder(this)
+            .setTitle(file.originalName)
+            .setView(frame)
+            .setPositiveButton(R.string.editor_video_play, null)
+            .setNeutralButton(R.string.editor_open_attachment, null)
+            .setNegativeButton(R.string.cancel, null)
+            .create()
+        videoPreview = dialog
+        dialog.setOnDismissListener {
+            video.stopPlayback()
+            if (videoPreview === dialog) videoPreview = null
+        }
+        dialog.show()
+        val toggle = dialog.getButton(android.content.DialogInterface.BUTTON_POSITIVE)
+        toggle.isEnabled = false
+        video.setOnPreparedListener { toggle.isEnabled = true }
+        video.setOnCompletionListener { toggle.setText(R.string.editor_video_play) }
+        video.setOnErrorListener { _, _, _ ->
+            toggle.isEnabled = false
+            showToast(getString(R.string.editor_video_preview_unavailable))
+            true
+        }
+        toggle.setOnClickListener {
+            if (video.isPlaying) {
+                video.pause()
+                toggle.setText(R.string.editor_video_play)
+            } else {
+                video.start()
+                toggle.setText(R.string.editor_video_pause)
+            }
+        }
+        dialog.getButton(android.content.DialogInterface.BUTTON_NEUTRAL).setOnClickListener {
+            dialog.dismiss()
+            openFileAttachment(file)
+        }
+        video.setVideoURI(attachmentVideoUri(file.localName))
     }
 
     private fun openLink(span: URLSpan) {

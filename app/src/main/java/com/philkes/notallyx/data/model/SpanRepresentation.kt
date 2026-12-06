@@ -13,10 +13,11 @@ data class SpanRepresentation(
     var strikethrough: Boolean = false,
     var underline: Boolean = false,
     var highlight: Boolean = false,
+    var inlineImage: String? = null,
 ) {
 
     fun isNotUseless(): Boolean {
-        return bold || link || italic || monospace || strikethrough || underline || highlight
+        return bold || link || italic || monospace || strikethrough || underline || highlight || inlineImage != null
     }
 
     fun isInsideBounds(): Boolean = start < MAX_BODY_CHAR_LENGTH && end <= MAX_BODY_CHAR_LENGTH

@@ -7,6 +7,7 @@ import android.content.ContextWrapper
 import android.database.Cursor
 import android.net.Uri
 import android.os.ParcelFileDescriptor
+import com.philkes.notallyx.utils.SUBFOLDER_FILES
 import com.philkes.notallyx.utils.SUBFOLDER_IMAGES
 import com.philkes.notallyx.utils.resolveAttachmentFile
 import java.io.FileNotFoundException
@@ -18,18 +19,29 @@ internal fun Context.attachmentImageUri(name: String): Uri =
         .appendPath(name)
         .build()
 
-/** Private, seekable image access for Glide and the tiled image viewer. */
+internal fun Context.attachmentVideoUri(name: String): Uri =
+    attachmentImageUri(name).buildUpon()
+        .path(null)
+        .appendPath("video")
+        .appendPath(name)
+        .build()
+
+/** Private, seekable access for our attachment previews and viewers. */
 class AttachmentProvider : ContentProvider() {
     override fun onCreate() = true
 
     override fun openFile(uri: Uri, mode: String): ParcelFileDescriptor {
-        val name = uri.pathSegments.singleOrNull()
+        val segments = uri.pathSegments
+        val video = segments.size == 2 && segments[0] == "video"
+        val name = if (video) segments[1] else segments.singleOrNull()
         if (mode != "r" || name == null || '/' in name || '\\' in name || name in setOf(".", "..")) {
             throw FileNotFoundException()
         }
         val application = requireNotNull(context).applicationContext as ContextWrapper
         try {
-            val file = application.resolveAttachmentFile(SUBFOLDER_IMAGES, name)
+            val file = application.resolveAttachmentFile(
+                if (video) SUBFOLDER_FILES else SUBFOLDER_IMAGES, name,
+            )
                 ?: throw FileNotFoundException()
             return AttachmentStorage.openDescriptor(application, file)
         } catch (e: Exception) {
@@ -37,7 +49,8 @@ class AttachmentProvider : ContentProvider() {
         }
     }
 
-    override fun getType(uri: Uri) = "image/*"
+    override fun getType(uri: Uri) =
+        if (uri.pathSegments.size == 2 && uri.pathSegments[0] == "video") "video/*" else "image/*"
 
     override fun query(
         uri: Uri,
