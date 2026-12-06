@@ -168,20 +168,22 @@ class NotallyXPreferencesBackupsTest {
     }
 
     @Test
-    fun automaticBackupsPauseWithoutPresetAndKeepExistingArchives() = runBlocking {
-        createFileDatabase().getBaseNoteDao().insert(createSampleNote("First", "Body"))
-        application.createBackup()
-        val previous = periodicBackupZips().single()
-        val contents = previous.readBytes()
+    fun automaticBackupsPauseWithoutPresetAndKeepExistingArchives() {
+        runBlocking {
+            createFileDatabase().getBaseNoteDao().insert(createSampleNote("First", "Body"))
+            application.createBackup()
+            val previous = periodicBackupZips().single()
+            val contents = previous.readBytes()
 
-        preferences.backupPassword.save(PASSWORD_EMPTY)
-        application.createBackup()
-        application.autoBackupOnSave(preferences.backupsFolder.value, PASSWORD_EMPTY, null)
+            preferences.backupPassword.save(PASSWORD_EMPTY)
+            application.createBackup()
+            application.autoBackupOnSave(preferences.backupsFolder.value, PASSWORD_EMPTY, null)
 
-        assertThat(periodicBackupZips()).containsExactly(previous)
-        assertThat(previous.readBytes()).isEqualTo(contents)
-        assertThat(autoBackupZip()).doesNotExist()
-        assertThat(preferences.toJsonString()).doesNotContain("backupPassword", password)
+            assertThat(periodicBackupZips()).containsExactly(previous)
+            assertThat(previous.readBytes()).isEqualTo(contents)
+            assertThat(autoBackupZip()).doesNotExist()
+            assertThat(preferences.toJsonString()).doesNotContain("backupPassword", password)
+        }
     }
 
     @Test
