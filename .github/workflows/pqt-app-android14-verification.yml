@@ -1,0 +1,112 @@
+name: MycNotes backup transport Android 14 verification
+
+# Disposable verification branch only. Do not merge this workflow or its fixture into main.
+on:
+  push:
+    branches: [verify/pqt-app-android14]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pqt-app-android14-verification
+  cancel-in-progress: true
+
+jobs:
+  real-backup-transport:
+    if: >-
+      github.repository == 'C1yLco/MycNotes' &&
+      github.ref == 'refs/heads/verify/pqt-app-android14'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 38
+    env:
+      ANDROID_SERIAL: emulator-5554
+      TEST_CLASS: com.philkes.notallyx.utils.backup.remote.RemoteBackupTlsAndroid14Test
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+
+      - name: Install official SDK and create Android 14 guest
+        shell: bash
+        run: |
+          set -euo pipefail
+          sdk="${ANDROID_HOME:?Android SDK required}"
+          export JAVA_HOME="${JAVA_HOME_17_X64:?Java 17 required}"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          export ANDROID_AVD_HOME="$RUNNER_TEMP/mycnotes-pqt-avd"
+          export ANDROID_USER_HOME="$RUNNER_TEMP/mycnotes-pqt-sdk-home"
+          mkdir -p "$ANDROID_AVD_HOME" "$ANDROID_USER_HOME"
+          printf 'ANDROID_AVD_HOME=%s\nANDROID_USER_HOME=%s\nJAVA_HOME=%s\n' \
+            "$ANDROID_AVD_HOME" "$ANDROID_USER_HOME" "$JAVA_HOME" >> "$GITHUB_ENV"
+          printf '%s\n' "$JAVA_HOME/bin" "$sdk/platform-tools" "$sdk/emulator" >> "$GITHUB_PATH"
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends libpulse0
+          sdkmanager="$sdk/cmdline-tools/latest/bin/sdkmanager"
+          avdmanager="$sdk/cmdline-tools/latest/bin/avdmanager"
+          image='system-images;android-34;google_apis;x86_64'
+          ( set +o pipefail; yes | "$sdkmanager" --licenses ) >/dev/null
+          "$sdkmanager" --install 'platform-tools' 'emulator' 'platforms;android-36' \
+            'build-tools;36.0.0' 'ndk;29.0.13113456' "$image"
+          avd_path="$ANDROID_AVD_HOME/mycnotes-pqt.avd"
+          printf 'no\n' | "$avdmanager" create avd --name mycnotes-pqt \
+            --package "$image" --path "$avd_path" --force
+          test -f "$ANDROID_AVD_HOME/mycnotes-pqt.ini"
+          test -f "$avd_path/config.ini"
+
+      - name: Assemble local-only app and instrumentation
+        shell: bash
+        run: ./gradlew --no-daemon assembleDebug assembleDebugAndroidTest
+
+      - name: Verify real WebDAV and S3 requests inside offline Android 14
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -c /dev/kvm || { echo 'Missing KVM on the test runner'; exit 1; }
+          sudo chmod a+rw /dev/kvm
+          emulator -accel-check
+          adb start-server
+          boot="$RUNNER_TEMP/mycnotes-pqt-boot.log"
+          emulator -avd mycnotes-pqt -port 5554 -accel on -no-window -noaudio \
+            -no-snapshot -no-boot-anim -gpu swiftshader_indirect -feature -Vulkan >"$boot" 2>&1 &
+          emulator_pid=$!
+          function finish() {
+            local code=$?
+            if (( code != 0 )); then
+              timeout 5 adb devices -l || true
+              tail -n 120 "$boot" || true
+              timeout 8 adb logcat -d -t 250 AndroidRuntime:E TestRunner:D '*:S' || true
+            fi
+            kill "$emulator_pid" 2>/dev/null || true
+            for i in $(seq 1 10); do
+              kill -0 "$emulator_pid" 2>/dev/null || break
+              sleep 1
+            done
+            kill -KILL "$emulator_pid" 2>/dev/null || true
+            wait "$emulator_pid" 2>/dev/null || true
+            return "$code"
+          }
+          trap finish EXIT
+          deadline=$((SECONDS + 300))
+          while (( SECONDS < deadline )); do
+            kill -0 "$emulator_pid" || { echo 'Emulator exited during boot'; exit 1; }
+            if [[ "$(timeout 5 adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)" == 1 ]]; then
+              break
+            fi
+            sleep 3
+          done
+          test "$(timeout 5 adb shell getprop sys.boot_completed | tr -d '\r')" = 1
+          test "$(timeout 5 adb shell getprop ro.build.version.sdk | tr -d '\r')" = 34
+          adb shell cmd connectivity airplane-mode enable
+          adb shell svc wifi disable
+          adb shell svc data disable
+          test "$(adb shell settings get global airplane_mode_on | tr -d '\r')" = 1
+          mapfile -t app < <(find app/build/outputs/apk/debug -maxdepth 1 -name '*.apk' -type f)
+          mapfile -t test_apk < <(find app/build/outputs/apk/androidTest/debug -maxdepth 1 -name '*.apk' -type f)
+          test "${#app[@]}" = 1 && test "${#test_apk[@]}" = 1
+          adb install "${app[0]}"
+          adb install -t "${test_apk[0]}"
+          out="$RUNNER_TEMP/pqt-android14-results.txt"
+          timeout 5m adb shell am instrument -w -e class "$TEST_CLASS" \
+            com.c1ylco.mycnotes.debug.test/androidx.test.runner.AndroidJUnitRunner | tee "$out"
+          grep -F 'OK (5 tests)' "$out"
