@@ -10,30 +10,16 @@ import com.philkes.notallyx.R
 import com.philkes.notallyx.data.model.Folder
 import com.philkes.notallyx.presentation.viewmodel.main.fragment.NotesTypeFilter
 import com.philkes.notallyx.presentation.viewmodel.main.fragment.NotesViewModel
-import org.koin.androidx.viewmodel.ext.android.viewModel
+import org.koin.androidx.viewmodel.ext.android.activityViewModel
 
 class NotesOverviewFragment : NotesFragment() {
 
-    private companion object {
-        const val SAVED_TYPE_FILTER = "overview_type_filter"
-    }
-
-    private val notesViewModel: NotesViewModel by viewModel()
+    private val notesViewModel: NotesViewModel by activityViewModel()
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
-        if (savedInstanceState != null) {
-            notesViewModel.selectTypeFilter(
-                NotesTypeFilter.restore(savedInstanceState.getString(SAVED_TYPE_FILTER))
-            )
-        }
         super.onViewCreated(view, savedInstanceState)
         model.setFolder(Folder.NOTES)
         bindNotesTypeFilter()
-    }
-
-    override fun onSaveInstanceState(outState: Bundle) {
-        super.onSaveInstanceState(outState)
-        outState.putString(SAVED_TYPE_FILTER, notesViewModel.selectedTypeFilter.value.name)
     }
 
     private fun bindNotesTypeFilter() {
