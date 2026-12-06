@@ -456,7 +456,6 @@ class SettingsFragment : Fragment() {
                         notesSorting,
                         notesSort,
                         requireContext(),
-                        layoutInflater,
                         model,
                     )
                 }
