@@ -26,7 +26,7 @@ import com.philkes.notallyx.presentation.getContrastFontColor
 import com.philkes.notallyx.presentation.view.note.listitem.findChildrenPositions
 import com.philkes.notallyx.presentation.view.note.listitem.findParentPosition
 import com.philkes.notallyx.presentation.viewmodel.preference.NotallyXPreferences
-import com.philkes.notallyx.presentation.viewmodel.preference.Theme
+import com.philkes.notallyx.presentation.viewmodel.preference.usesDarkPalette
 import com.philkes.notallyx.utils.embedIntentExtras
 import com.philkes.notallyx.utils.getOpenNotePendingIntent
 import com.philkes.notallyx.utils.isSystemInDarkMode
@@ -323,14 +323,11 @@ class WidgetProvider : AppWidgetProvider() {
             val backgroundColor =
                 if (color == BaseNote.COLOR_DEFAULT) {
                     val id =
-                        when (preferences.theme.value) {
-                            Theme.DARK -> R.color.ContainerDark
-                            Theme.SUPER_DARK -> R.color.ContainerSuperDark
-                            Theme.LIGHT -> R.color.ContainerLight
-                            Theme.FOLLOW_SYSTEM -> {
-                                if (isSystemInDarkMode()) R.color.ContainerDark
-                                else R.color.ContainerLight
-                            }
+                        when {
+                            !preferences.theme.value.usesDarkPalette(isSystemInDarkMode()) ->
+                                R.color.ContainerLight
+                            preferences.oledBlack.value -> R.color.ContainerSuperDark
+                            else -> R.color.ContainerDark
                         }
                     ContextCompat.getColor(this, id)
                 } else extractColor(color)

@@ -34,7 +34,12 @@ class NotallyXPreferences private constructor(private val context: ContextWrappe
         )
     }
 
-    val theme = createEnumPreference(preferences, "theme", Theme.FOLLOW_SYSTEM, R.string.theme)
+    init {
+        migrateLegacyOledTheme()
+    }
+
+    val theme = createEnumPreference(preferences, THEME_KEY, Theme.FOLLOW_SYSTEM, R.string.theme)
+    val oledBlack = BooleanPreference(OLED_BLACK_KEY, preferences, false, R.string.theme_oled_black)
     val startupSplashEnabled =
         BooleanPreference("startupSplashEnabled", preferences, true, R.string.startup_splash_enabled)
     val startupSplashStyle =
@@ -354,7 +359,19 @@ class NotallyXPreferences private constructor(private val context: ContextWrappe
     }
 
     fun import(context: Context, uri: Uri) =
-        context.importPreferences(uri, preferences.edit(), importExportIgnored).also { reload() }
+        context.importPreferences(uri, preferences.edit(), importExportIgnored).also {
+            migrateLegacyOledTheme()
+            reload()
+        }
+
+    private fun migrateLegacyOledTheme() {
+        val storedTheme = preferences.all[THEME_KEY] as? String
+        if (!isLegacySuperDark(storedTheme)) return
+        preferences.edit(true) {
+            putString(THEME_KEY, Theme.DARK.name.toCamelCase())
+            putBoolean(OLED_BLACK_KEY, true)
+        }
+    }
 
     fun reset() {
         preferences.edit().clear().commit()
@@ -363,7 +380,6 @@ class NotallyXPreferences private constructor(private val context: ContextWrappe
         } catch (_: Exception) {}
         backupsFolder.refresh()
         dataInPublicFolder.refresh()
-        theme.refresh()
         reload()
         startView.refresh()
     }
@@ -376,6 +392,8 @@ class NotallyXPreferences private constructor(private val context: ContextWrappe
 
     private fun reload() {
         setOf(
+                theme,
+                oledBlack,
                 backupsFolder,
                 textSizeNoteEditor,
                 textSizeOverview,

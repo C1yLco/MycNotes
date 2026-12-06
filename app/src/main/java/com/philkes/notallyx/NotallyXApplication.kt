@@ -5,6 +5,7 @@ import android.app.Application
 import android.content.ContextWrapper
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.res.Configuration
 import android.os.Build
 import android.os.Bundle
 import android.util.Log
@@ -41,6 +42,7 @@ import com.philkes.notallyx.utils.backup.modifiedNoteBackupExists
 import com.philkes.notallyx.utils.backup.remote.RemoteBackupWork
 import com.philkes.notallyx.utils.backup.scheduleAutoBackup
 import com.philkes.notallyx.utils.backup.updateAutoBackup
+import com.philkes.notallyx.utils.isSystemInDarkMode
 import com.philkes.notallyx.utils.log
 import com.philkes.notallyx.utils.security.UnlockReceiver
 import com.philkes.notallyx.utils.security.scheduleAttachmentMigration
@@ -51,6 +53,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -66,6 +69,7 @@ class NotallyXApplication : Application(), Application.ActivityLifecycleCallback
     private val applicationScope = CoroutineScope(Dispatchers.Main + SupervisorJob())
     private lateinit var preferences: NotallyXPreferences
     private var unlockReceiver: UnlockReceiver? = null
+    private var systemDark = false
 
     val locked = MutableStateFlow(true)
 
@@ -82,7 +86,9 @@ class NotallyXApplication : Application(), Application.ActivityLifecycleCallback
         CaocConfig.Builder.create().customCrashDataCollector(PidCrashDataCollector()).apply()
         registerActivityLifecycleCallbacks(this)
         preferences = NotallyXPreferences.getInstance(this)
+        systemDark = isSystemInDarkMode()
         setTheme(R.style.AppTheme)
+        if (!isTestRunner()) setNightMode(preferences.theme.value)
         if (isTestRunner()) return
         applicationScope.launch {
             try {
@@ -103,27 +109,13 @@ class NotallyXApplication : Application(), Application.ActivityLifecycleCallback
         restorePinnedNotifications()
 
         applicationScope.launch {
-            preferences.theme.flow.withPrevious().collect { (oldTheme, theme) ->
-                when (theme) {
-                    Theme.DARK,
-                    Theme.SUPER_DARK ->
-                        AppCompatDelegate.setDefaultNightMode(AppCompatDelegate.MODE_NIGHT_YES)
-
-                    Theme.LIGHT ->
-                        AppCompatDelegate.setDefaultNightMode(AppCompatDelegate.MODE_NIGHT_NO)
-
-                    Theme.FOLLOW_SYSTEM ->
-                        AppCompatDelegate.setDefaultNightMode(
-                            AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM
-                        )
+            combine(preferences.theme.flow, preferences.oledBlack.flow, ::Pair)
+                .withPrevious()
+                .collect { (previous, current) ->
+                    val mode = current.first
+                    if (previous?.first != mode) setNightMode(mode)
+                    if (previous != null) updateThemeWidgets()
                 }
-                if (oldTheme != null) {
-                    WidgetProvider.updateWidgets(
-                        this@NotallyXApplication,
-                        locked = preferences.isLockEnabled && locked.value,
-                    )
-                }
-            }
         }
 
         applicationScope.launch {
@@ -303,6 +295,31 @@ class NotallyXApplication : Application(), Application.ActivityLifecycleCallback
 
     private fun <T> runOnIODispatcher(block: suspend CoroutineScope.() -> T) {
         MainScope().launch { withContext(Dispatchers.IO, block) }
+    }
+
+    private fun setNightMode(theme: Theme) {
+        val mode =
+            when (theme) {
+                Theme.LIGHT -> AppCompatDelegate.MODE_NIGHT_NO
+                Theme.DARK -> AppCompatDelegate.MODE_NIGHT_YES
+                Theme.FOLLOW_SYSTEM -> AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM
+            }
+        AppCompatDelegate.setDefaultNightMode(mode)
+    }
+
+    private fun updateThemeWidgets() {
+        WidgetProvider.updateWidgets(this, locked = preferences.isLockEnabled && locked.value)
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        val dark = newConfig.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
+        if (dark != systemDark) {
+            systemDark = dark
+            if (::preferences.isInitialized && preferences.theme.value == Theme.FOLLOW_SYSTEM && !isTestRunner()) {
+                updateThemeWidgets()
+            }
+        }
     }
 
     override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) {

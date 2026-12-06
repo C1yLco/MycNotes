@@ -20,7 +20,7 @@ import com.philkes.notallyx.data.NotallyDatabase
 import com.philkes.notallyx.presentation.appearance.applyRandomAccent
 import com.philkes.notallyx.presentation.setupProgressDialog
 import com.philkes.notallyx.presentation.viewmodel.preference.NotallyXPreferences
-import com.philkes.notallyx.presentation.viewmodel.preference.Theme
+import com.philkes.notallyx.presentation.viewmodel.preference.applyNotesTheme
 import com.philkes.notallyx.presentation.viewmodel.progress.MigrationProgress
 import com.philkes.notallyx.utils.log
 import com.philkes.notallyx.utils.secondsBetween
@@ -56,10 +56,7 @@ abstract class LockedActivity<T : ViewBinding> : AppCompatActivity() {
         setupGlobalExceptionHandler()
         initViewModel()
         notallyXApplication = (application as NotallyXApplication)
-        when (preferences.theme.value) {
-            Theme.SUPER_DARK -> theme.applyStyle(R.style.AppTheme_SuperDark, true)
-            else -> theme.applyStyle(R.style.AppTheme, true)
-        }
+        applyNotesTheme(preferences)
         biometricAuthenticationActivityResultLauncher =
             registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
                 if (result.resultCode == Activity.RESULT_OK) {

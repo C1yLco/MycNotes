@@ -42,7 +42,6 @@ import com.philkes.notallyx.databinding.DialogImportBinding
 import com.philkes.notallyx.databinding.FragmentSettingsBinding
 import com.philkes.notallyx.presentation.activity.DatabaseAction
 import com.philkes.notallyx.presentation.activity.DatabaseTransitionActivity
-import com.philkes.notallyx.presentation.activity.main.MainActivity
 import com.philkes.notallyx.presentation.dp
 import com.philkes.notallyx.presentation.format
 import com.philkes.notallyx.presentation.getQuantityStringPlain
@@ -64,6 +63,7 @@ import com.philkes.notallyx.presentation.viewmodel.preference.PeriodicBackup
 import com.philkes.notallyx.presentation.viewmodel.preference.PeriodicBackup.Companion.BACKUP_MAX_MIN
 import com.philkes.notallyx.presentation.viewmodel.preference.PeriodicBackup.Companion.BACKUP_PERIOD_DAYS_MIN
 import com.philkes.notallyx.presentation.viewmodel.preference.PeriodicBackupsPreference
+import com.philkes.notallyx.presentation.viewmodel.preference.usesDarkPalette
 import com.philkes.notallyx.scheduleAutoRemoveOldDeletedNotes
 import com.philkes.notallyx.utils.MIME_TYPE_JSON
 import com.philkes.notallyx.utils.MIME_TYPE_ZIP
@@ -75,6 +75,7 @@ import com.philkes.notallyx.utils.getExtraBooleanFromBundleOrIntent
 import com.philkes.notallyx.utils.getLastExceptionLog
 import com.philkes.notallyx.utils.getLogFile
 import com.philkes.notallyx.utils.getUriForFile
+import com.philkes.notallyx.utils.isSystemInDarkMode
 import com.philkes.notallyx.utils.openExternalMediaFolder
 import com.philkes.notallyx.utils.reportBug
 import com.philkes.notallyx.utils.security.ATTACHMENT_MIGRATION
@@ -359,19 +360,29 @@ class SettingsFragment : Fragment() {
                         layoutInflater,
                     ) { newThemeValue ->
                         model.savePreference(theme, newThemeValue)
-                        val packageManager = requireContext().packageManager
-                        val intent =
-                            packageManager.getLaunchIntentForPackage(
-                                requireContext().packageName
-                            )
-                        val componentName = intent!!.component
-                        val mainIntent =
-                            Intent.makeRestartActivityTask(componentName).apply {
-                                putExtra(MainActivity.EXTRA_FRAGMENT_TO_OPEN, R.id.Settings)
+                    }
+                }
+            }
+
+            launch {
+                oledBlack.flow.collect { enabled ->
+                    binding.OledBlack.apply {
+                        setup(oledBlack, enabled, requireContext(), layoutInflater) { checked ->
+                            if (checked != oledBlack.value) {
+                                viewLifecycleOwner.lifecycleScope.launch {
+                                    withContext(Dispatchers.IO) { oledBlack.save(checked) }
+                                    activity?.let { current ->
+                                        if (theme.value.usesDarkPalette(current.isSystemInDarkMode())) {
+                                            current.recreate()
+                                        }
+                                    }
+                                }
                             }
-                        mainIntent.setPackage(requireContext().packageName)
-                        requireContext().startActivity(mainIntent)
-                        Runtime.getRuntime().exit(0)
+                        }
+                        Value.setText(
+                            if (enabled) R.string.theme_oled_black_only_dark else R.string.disabled
+                        )
+                        root.setOnClickListener { Toggle.isChecked = !Toggle.isChecked }
                     }
                 }
             }

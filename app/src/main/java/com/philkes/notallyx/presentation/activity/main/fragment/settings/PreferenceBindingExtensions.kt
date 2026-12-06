@@ -789,10 +789,19 @@ fun PreferenceBinding.setupDateTimeFormat(
             }
         }
 
-        val timeEntries = TimeFormat.entries.map { it.getText(context) }.toTypedArray()
+        val timeEntries =
+            TimeFormat.entries.map { format ->
+                val label =
+                    when (format) {
+                        TimeFormat.NONE -> R.string.none
+                        TimeFormat.TWENTY_FOUR_H -> R.string.time_format_24_hour
+                        TimeFormat.AM_PM -> R.string.time_format_12_hour
+                    }
+                context.getString(label)
+            }.toTypedArray()
         layout.TimeSelectionBox.apply {
             setSimpleItems(timeEntries)
-            select(selectedTime.getText(context))
+            select(timeEntries[selectedTime.ordinal])
             setOnItemClickListener { _, _, position, _ ->
                 selectedTime = TimeFormat.entries[position]
             }

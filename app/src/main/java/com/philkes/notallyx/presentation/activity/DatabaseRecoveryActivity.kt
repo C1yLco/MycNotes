@@ -17,7 +17,7 @@ import com.philkes.notallyx.databinding.DialogDatabaseRecoveryPasswordBinding
 import com.philkes.notallyx.presentation.activity.main.MainActivity
 import com.philkes.notallyx.presentation.showToast
 import com.philkes.notallyx.presentation.viewmodel.preference.NotallyXPreferences
-import com.philkes.notallyx.presentation.viewmodel.preference.Theme
+import com.philkes.notallyx.presentation.viewmodel.preference.applyNotesTheme
 import com.philkes.notallyx.utils.backup.BackupAuthenticationException
 import com.philkes.notallyx.utils.backup.BackupCryptoException
 import com.philkes.notallyx.utils.backup.UnsupportedBackupVersionException
@@ -51,9 +51,7 @@ class DatabaseRecoveryActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        if (NotallyXPreferences.getInstance(this).theme.value == Theme.SUPER_DARK) {
-            theme.applyStyle(R.style.AppTheme_SuperDark, true)
-        }
+        applyNotesTheme(NotallyXPreferences.getInstance(this))
         setContentView(FrameLayout(this))
         applyRandomAccent(NotallyXPreferences.getInstance(this).randomAccent.value)
         if (savedInstanceState == null) {
