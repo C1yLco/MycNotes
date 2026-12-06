@@ -8,13 +8,15 @@ import androidx.core.net.toUri
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.philkes.notallyx.data.NotallyDatabase
-import com.philkes.notallyx.utils.decodeToBitmap
+import com.philkes.notallyx.test.FakeAndroidKeyStore
 import com.philkes.notallyx.utils.getCurrentMediaRoot
+import com.philkes.notallyx.utils.security.AttachmentCipher
+import com.philkes.notallyx.utils.security.AttachmentStorage
 import java.io.File
 import java.nio.file.Files
+import javax.imageio.ImageIO
 import kotlinx.coroutines.runBlocking
 import org.assertj.core.api.Assertions.assertThat
-import org.assertj.core.api.Condition
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -29,6 +31,7 @@ class NotesImporterTest {
 
     @Before
     fun setup() {
+        FakeAndroidKeyStore.setup
         application = ApplicationProvider.getApplicationContext()
         database =
             Room.inMemoryDatabaseBuilder(application, NotallyDatabase::class.java)
@@ -88,24 +91,18 @@ class NotesImporterTest {
             actual.forEach { note ->
                 note.images.forEach {
                     val imageFile = File(importOutputFolder, "Images/${it.localName}")
-                    assertThat(imageFile)
-                        .exists()
-                        .`is`(
-                            Condition(
-                                { file ->
-                                    val bitmap = file.decodeToBitmap()
-                                    bitmap != null && bitmap.width == 1200 && bitmap.height == 1600
-                                },
-                                "Image",
-                            )
-                        )
+                    val bitmap = AttachmentStorage.open(imageFile).use(ImageIO::read)
+                    assertThat(bitmap).isNotNull()
+                    assertThat(bitmap.width).isEqualTo(1200)
+                    assertThat(bitmap.height).isEqualTo(1600)
+                    assertEncryptedAttachment(imageFile)
                 }
                 note.files.forEach {
-                    assertThat(File(importOutputFolder, "Files/${it.localName}")).exists()
+                    assertEncryptedAttachment(File(importOutputFolder, "Files/${it.localName}"))
                 }
                 note.audios.forEach {
                     val audioFile = File(importOutputFolder, "Audios/${it.name}")
-                    assertThat(audioFile).exists()
+                    assertEncryptedAttachment(audioFile)
                     // TODO: Metadata is not properly stored
                     //                        .`is`(
                     //                            Condition(
@@ -126,6 +123,13 @@ class NotesImporterTest {
                 }
             }
         }
+    }
+
+    private fun assertEncryptedAttachment(file: File) {
+        assertThat(file).exists()
+        assertThat(file.inputStream().buffered().use(AttachmentCipher::hasHeader)).isTrue()
+        // Reading through EOF verifies the authenticated end-of-stream marker as well.
+        assertThat(AttachmentStorage.open(file).use { it.readBytes() }).isNotEmpty()
     }
 
     private fun prepareImportSources(importSource: ImportSource, fileName: String? = null): File {
