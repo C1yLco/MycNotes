@@ -11,13 +11,52 @@
         android:paddingHorizontal="@dimen/design_inset"
         android:paddingBottom="@dimen/design_inset">
 
+        <LinearLayout
+            android:id="@+id/SettingsCategories"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/design_gap"
+            android:background="@drawable/design_group"
+            android:clipToOutline="true"
+            android:divider="@drawable/design_hairline"
+            android:orientation="vertical"
+            android:showDividers="middle">
+
+            <include
+                android:id="@+id/OpenAppearanceSettings"
+                layout="@layout/preference" />
+
+            <include
+                android:id="@+id/OpenNotesSettings"
+                layout="@layout/preference" />
+
+            <include
+                android:id="@+id/OpenBackupSettings"
+                layout="@layout/preference" />
+
+            <include
+                android:id="@+id/OpenPrivacySettings"
+                layout="@layout/preference" />
+
+            <include
+                android:id="@+id/OpenDataSettings"
+                layout="@layout/preference" />
+
+            <include
+                android:id="@+id/OpenAboutSettings"
+                layout="@layout/preference" />
+
+        </LinearLayout>
+
         <TextView
+            android:id="@+id/SettingsHeaderAppearance"
             style="@style/PreferenceHeader"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:text="@string/appearance" />
 
         <LinearLayout
+            android:id="@+id/SettingsGroupAppearance"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical"
@@ -65,12 +104,14 @@
         </LinearLayout>
 
         <TextView
+            android:id="@+id/SettingsHeaderStartupSplashTitle"
             style="@style/PreferenceHeader"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:text="@string/startup_splash_title" />
 
         <LinearLayout
+            android:id="@+id/SettingsGroupStartupSplashTitle"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical"
@@ -94,12 +135,14 @@
         </LinearLayout>
 
         <TextView
+            android:id="@+id/SettingsHeaderBehaviour"
           style="@style/PreferenceHeader"
           android:layout_width="match_parent"
           android:layout_height="wrap_content"
           android:text="@string/behaviour" />
 
         <LinearLayout
+            android:id="@+id/SettingsGroupBehaviour"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical"
@@ -139,12 +182,14 @@
         </LinearLayout>
 
         <TextView
+            android:id="@+id/SettingsHeaderContentDensity"
             style="@style/PreferenceHeader"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:text="@string/content_density" />
 
         <LinearLayout
+            android:id="@+id/SettingsGroupContentDensity"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical"
@@ -179,32 +224,16 @@
 
         </LinearLayout>
 
-        <TextView
-            style="@style/PreferenceHeader"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="@string/backup" />
-
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="vertical"
-            android:background="@drawable/design_group"
-            android:clipToOutline="true">
-
-            <include
-                android:id="@+id/BackupAndRestore"
-                layout="@layout/preference" />
-
-        </LinearLayout>
 
         <TextView
+            android:id="@+id/SettingsHeaderNetworkPrivacy"
             style="@style/PreferenceHeader"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:text="@string/network_privacy" />
 
         <LinearLayout
+            android:id="@+id/SettingsGroupNetworkPrivacy"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical"
@@ -224,12 +253,14 @@
         </LinearLayout>
 
         <TextView
+            android:id="@+id/SettingsHeaderSecurity"
             style="@style/PreferenceHeader"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:text="@string/security" />
 
         <LinearLayout
+            android:id="@+id/SettingsGroupSecurity"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical"
@@ -249,12 +280,14 @@
         </LinearLayout>
 
         <TextView
+            android:id="@+id/SettingsHeaderSettings"
           style="@style/PreferenceHeader"
           android:layout_width="match_parent"
           android:layout_height="wrap_content"
           android:text="@string/settings" />
 
         <LinearLayout
+            android:id="@+id/SettingsGroupSettings"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical"
@@ -302,12 +335,14 @@
         </LinearLayout>
 
         <TextView
+            android:id="@+id/SettingsHeaderAbout"
             style="@style/PreferenceHeader"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:text="@string/about" />
 
         <LinearLayout
+            android:id="@+id/SettingsGroupAbout"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical"
@@ -317,46 +352,11 @@
             android:showDividers="middle">
 
             <TextView
-              android:id="@+id/SendFeedback"
-              style="@style/Preference"
-              android:layout_width="match_parent"
-              android:layout_height="wrap_content"
-              android:text="@string/send_feedback" />
-
-            <TextView
-              android:id="@+id/Rate"
-              style="@style/Preference"
-              android:layout_width="match_parent"
-              android:layout_height="wrap_content"
-              android:text="@string/rate" />
-
-            <TextView
-              android:id="@+id/Donate"
-              style="@style/Preference"
-              android:layout_width="match_parent"
-              android:layout_height="wrap_content"
-              android:text="@string/donate" />
-
-            <TextView
               android:id="@+id/ViewLogs"
               style="@style/Preference"
               android:layout_width="match_parent"
               android:layout_height="wrap_content"
-              android:text="@string/view_logs" />
-
-            <TextView
-                android:id="@+id/ViewCrashes"
-                style="@style/Preference"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:text="@string/view_crash_logs" />
-
-            <TextView
-                android:id="@+id/Documentation"
-                style="@style/Preference"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:text="@string/documentation" />
+              android:text="@string/settings_diagnostics" />
 
             <TextView
                 android:id="@+id/SourceCode"
