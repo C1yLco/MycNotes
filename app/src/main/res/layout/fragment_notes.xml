@@ -132,7 +132,8 @@
       app:layout_constraintBottom_toBottomOf="parent"
       app:layout_constraintStart_toStartOf="parent"
       app:layout_constraintEnd_toEndOf="parent"
-      android:contentDescription="Background"
+      android:importantForAccessibility="no"
+      android:visibility="gone"
       app:tint="?attr/colorPrimary" />
 
     <com.google.android.material.progressindicator.CircularProgressIndicator

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="startup_splash_title">Startup animation</string>
+    <string name="startup_splash_enabled">Play startup animation</string>
+    <string name="startup_splash_style">Animation style</string>
+    <string name="startup_splash_speed">Animation speed</string>
+    <string name="startup_splash_paper">Paper Turn</string>
+    <string name="startup_splash_silk">Silk Lift</string>
+    <string name="startup_splash_ink">Ink Fade</string>
+    <string name="startup_splash_fast">Fast</string>
+    <string name="startup_splash_standard">Standard</string>
+    <string name="startup_splash_slow">Slow</string>
+</resources>
