@@ -1,0 +1,120 @@
+name: PQ-T TLS probe on Android 14
+
+on:
+  push:
+    branches: [verify/pqt-android14]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pqt-android14-probe
+  cancel-in-progress: true
+
+jobs:
+  android14-fixture:
+    if: github.repository == 'C1yLco/MycNotes' && github.ref == 'refs/heads/verify/pqt-android14'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@08eba0b27e820071cde6df949e0beb9ba4906955 # v4.3.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@c5195efecf7bdfc987ee8bae7a71cb8b11521c00 # v4.7.1
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Install official emulator and Android SDK packages
+        shell: bash
+        run: |
+          set -euo pipefail
+          sdk="${ANDROID_HOME:-${ANDROID_SDK_ROOT:?Expected the official Android SDK on the runner}}"
+          tools="$sdk/cmdline-tools/latest/bin"
+          test -x "$tools/sdkmanager"
+          test -c /dev/kvm
+          sudo chown "$(id -u):$(id -g)" /dev/kvm
+          image='system-images;android-34;google_apis;x86_64'
+          (set +o pipefail; yes | "$tools/sdkmanager" --licenses >/dev/null)
+          "$tools/sdkmanager" --install 'platform-tools' 'emulator' 'platforms;android-36' 'build-tools;36.0.0' "$image"
+          {
+            echo "ANDROID_HOME=$sdk"
+            echo "ANDROID_AVD_HOME=$RUNNER_TEMP/pqt-avd"
+          } >> "$GITHUB_ENV"
+          {
+            echo "$tools"
+            echo "$sdk/platform-tools"
+            echo "$sdk/emulator"
+          } >> "$GITHUB_PATH"
+
+      - name: Build checksum-pinned OpenSSL fixture library
+        shell: bash
+        run: |
+          set -euo pipefail
+          archive=openssl-3.5.10.tar.gz
+          uri="https://github.com/openssl/openssl/releases/download/openssl-3.5.10/$archive"
+          cd "$RUNNER_TEMP"
+          curl --proto '=https' --fail --silent --show-error --location --retry 4 \
+            --retry-all-errors --retry-max-time 180 --max-time 90 -o "$archive" "$uri"
+          echo "809c73022dfbda5dc7c6c6908cb838d59cbbace61c02f4e6b5cbf0b3c456ca03  $archive" | sha256sum -c -
+          tar xzf "$archive"
+          cd openssl-3.5.10
+          prefix="$RUNNER_TEMP/pqt-openssl"
+          ./Configure no-shared no-tests --prefix="$prefix" --openssldir="$prefix/ssl" --libdir=lib
+          make -j2
+          make install_sw
+          "$prefix/bin/openssl" version
+          {
+            echo "CPATH=$prefix/include"
+            echo "LIBRARY_PATH=$prefix/lib"
+            echo "PKG_CONFIG_PATH=$prefix/lib/pkgconfig"
+          } >> "$GITHUB_ENV"
+          echo "$prefix/bin" >> "$GITHUB_PATH"
+
+      - name: Download and verify pinned Bouncy Castle artifacts
+        working-directory: prototypes/pqt-bc
+        shell: bash
+        run: |
+          set -euo pipefail
+          jars="$RUNNER_TEMP/pqt-jars"
+          mkdir -p "$jars"
+          for module in bcprov bctls bcutil; do
+            artifact="$module-jdk18on"
+            curl --proto '=https' --fail --silent --show-error --location --retry 4 \
+              --retry-all-errors --retry-max-time 180 --max-time 60 \
+              --output "$jars/$module.jar" \
+              "https://repo.maven.apache.org/maven2/org/bouncycastle/$artifact/1.84/$artifact-1.84.jar"
+          done
+          ./verify-dependencies.sh "$jars"
+          echo "PQT_FIXTURE_JARS=$jars" >> "$GITHUB_ENV"
+
+      - name: Verify exact group and Android trust in the disposable API 34 emulator
+        working-directory: prototypes/pqt-bc
+        shell: bash
+        run: |
+          set -euo pipefail
+          ./check-host.sh "$PQT_FIXTURE_JARS"
+          mkdir -p "$ANDROID_AVD_HOME"
+          printf 'no\n' | avdmanager create avd --force --name pqt_probe_api34 \
+            --package 'system-images;android-34;google_apis;x86_64'
+          emulator -avd pqt_probe_api34 -port 5554 -no-window -gpu swiftshader \
+            -no-snapshot -no-boot-anim -no-audio -accel on \
+            >"$RUNNER_TEMP/pqt-emulator.log" 2>&1 &
+          emulator_pid=$!
+          cleanup() {
+            status=$?
+            adb -s emulator-5554 emu kill >/dev/null 2>&1 || true
+            kill "$emulator_pid" >/dev/null 2>&1 || true
+            if ((status != 0)); then
+              tail -100 "$RUNNER_TEMP/pqt-emulator.log" || true
+            fi
+          }
+          trap cleanup EXIT
+          timeout 300 bash -c '
+            adb -s emulator-5554 wait-for-device
+            until [[ "$(adb -s emulator-5554 shell getprop sys.boot_completed | tr -d "\r")" == 1 ]] &&
+                  adb -s emulator-5554 shell pm path android >/dev/null; do
+              sleep 3
+            done
+          '
+          python3 verify-android.py "$PQT_FIXTURE_JARS" emulator-5554

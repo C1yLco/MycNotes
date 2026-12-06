@@ -1,0 +1,15 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="com.c1ylco.mycnotes.pqtprobe">
+    <uses-sdk android:minSdkVersion="24" android:targetSdkVersion="34" />
+    <uses-permission android:name="android.permission.INTERNET" />
+    <application
+        android:allowBackup="false"
+        android:debuggable="true"
+        android:label="MycNotes PQ/T host fixture"
+        android:networkSecurityConfig="@xml/probe_trust"
+        android:testOnly="true"
+        android:usesCleartextTraffic="false" />
+    <instrumentation
+        android:name=".ProbeInstrumentation"
+        android:targetPackage="com.c1ylco.mycnotes.pqtprobe" />
+</manifest>
