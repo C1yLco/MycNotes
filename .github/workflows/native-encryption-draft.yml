@@ -48,25 +48,51 @@ jobs:
           test -c /dev/kvm || { echo 'Missing KVM on the hosted runner'; exit 1; }
           # This is an isolated hosted VM; permit its unprivileged job user to open KVM.
           sudo chmod a+rw /dev/kvm
+          emulator -version
           emulator -accel-check
-          emulator -avd mycnotes-encryption -port 5554 -accel on -no-window -no-audio \
-            -no-snapshot -no-boot-anim -gpu swiftshader > "$RUNNER_TEMP/mycnotes-emulator.log" 2>&1 &
+          adb start-server
+          boot_log="$RUNNER_TEMP/mycnotes-emulator.log"
+          emulator -avd mycnotes-encryption -port 5554 -accel on -no-window -noaudio \
+            -no-snapshot -no-boot-anim -gpu swiftshader_indirect -feature -Vulkan \
+            > "$boot_log" 2>&1 &
           emulator_pid=$!
+          boot_ready=0
           stop_emulator() {
+            local status=$?
+            if (( status != 0 && boot_ready == 0 )); then
+              echo 'Android 14 emulator boot diagnostics:'
+              timeout 5 adb devices -l || true
+              tail -n 100 "$boot_log" || true
+            fi
             kill "$emulator_pid" 2>/dev/null || true
+            for attempt in $(seq 1 10); do
+              kill -0 "$emulator_pid" 2>/dev/null || break
+              sleep 1
+            done
+            kill -KILL "$emulator_pid" 2>/dev/null || true
             wait "$emulator_pid" 2>/dev/null || true
+            return "$status"
           }
           trap stop_emulator EXIT
-          timeout 90 adb wait-for-device
-          for attempt in $(seq 1 60); do
-            kill -0 "$emulator_pid"
-            if [ "$(timeout 5 adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ]; then
+
+          deadline=$((SECONDS + 300))
+          while (( SECONDS < deadline )); do
+            if ! kill -0 "$emulator_pid" 2>/dev/null; then
+              wait "$emulator_pid" || true
+              echo 'Emulator exited before Android boot completed'
+              exit 1
+            fi
+            if [[ "$(timeout 5 adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" == 1 ]]; then
+              test "$(timeout 5 adb shell getprop ro.build.version.sdk | tr -d '\r')" = 34
+              boot_ready=1
               break
             fi
-            sleep 4
+            sleep 3
           done
-          test "$(timeout 5 adb shell getprop sys.boot_completed | tr -d '\r')" = 1
-          test "$(timeout 5 adb shell getprop ro.build.version.sdk | tr -d '\r')" = 34
+          if (( boot_ready != 1 )); then
+            echo 'Timed out waiting for Android 14 to boot'
+            exit 1
+          fi
           adb shell input keyevent 82
           ./gradlew --no-daemon :app:connectedDebugAndroidTest \
             "-Pandroid.testInstrumentationRunnerArguments.class=$DEVICE_TEST_CLASS"
