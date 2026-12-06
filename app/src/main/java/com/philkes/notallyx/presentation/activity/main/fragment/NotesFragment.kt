@@ -80,11 +80,12 @@ abstract class NotesFragment : Fragment(), ItemListener {
     }
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
-        binding?.ImageView?.setImageResource(getBackground())
+        val artwork = getBackground()
+        binding?.ImageView?.setImageResource(artwork)
 
         setupAdapter()
         setupRecyclerView()
-        setupObserver()
+        setupObserver(showEmptyArtwork = artwork != 0)
         setupSearch()
 
         setupActivityResultLaunchers()
@@ -308,7 +309,7 @@ abstract class NotesFragment : Fragment(), ItemListener {
         model.preferences.notesSorting.value.createCallback(adapter)
     }
 
-    private fun setupObserver() {
+    private fun setupObserver(showEmptyArtwork: Boolean) {
         var lastSubmittedList: List<Item>? = null
         var currentAppliedSort = model.preferences.notesSorting.value
 
@@ -319,7 +320,7 @@ abstract class NotesFragment : Fragment(), ItemListener {
                         lastSubmittedList = list
                         notesAdapter?.submitList(list)
                     }
-                    binding?.ImageView?.isVisible = list.isEmpty()
+                    binding?.ImageView?.isVisible = showEmptyArtwork && list.isEmpty()
                 }
             }
             launch {

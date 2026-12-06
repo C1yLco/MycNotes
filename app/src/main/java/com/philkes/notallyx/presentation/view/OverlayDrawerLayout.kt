@@ -2,6 +2,7 @@ package com.philkes.notallyx.presentation.view
 
 import android.animation.ValueAnimator
 import android.content.Context
+import android.graphics.Rect
 import android.graphics.drawable.GradientDrawable
 import android.util.AttributeSet
 import android.view.MotionEvent
@@ -11,13 +12,14 @@ import android.view.ViewGroup
 import android.view.animation.DecelerateInterpolator
 import android.widget.FrameLayout
 import androidx.core.content.ContextCompat
+import androidx.core.graphics.ColorUtils
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.customview.widget.Openable
 import com.philkes.notallyx.R
 import kotlin.math.abs
-import kotlin.math.roundToInt
 
+/** The existing navigation host now reveals its drawer by moving the page alongside it. */
 class OverlayDrawerLayout(context: Context, attrs: AttributeSet? = null) :
     FrameLayout(context, attrs), Openable {
 
@@ -56,6 +58,7 @@ class OverlayDrawerLayout(context: Context, attrs: AttributeSet? = null) :
     private var tracking = false
     private var dragging = false
     private var velocity: VelocityTracker? = null
+    private val scrimBounds = Rect()
 
     override fun onFinishInflate() {
         super.onFinishInflate()
@@ -66,7 +69,7 @@ class OverlayDrawerLayout(context: Context, attrs: AttributeSet? = null) :
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
         val width = MeasureSpec.getSize(widthMeasureSpec)
-        panel.layoutParams.width = minOf((width * 0.8f).toInt(), (360 * density).roundToInt())
+        panel.layoutParams.width = compactDrawerWidth(width, density)
         super.onMeasure(widthMeasureSpec, heightMeasureSpec)
     }
 
@@ -79,8 +82,14 @@ class OverlayDrawerLayout(context: Context, attrs: AttributeSet? = null) :
             GradientDrawable(
                     GradientDrawable.Orientation.TOP_BOTTOM,
                     intArrayOf(
-                        ContextCompat.getColor(context, R.color.design_drawer_gradient_top),
-                        ContextCompat.getColor(context, R.color.design_drawer_gradient_bottom),
+                        ColorUtils.setAlphaComponent(
+                            ContextCompat.getColor(context, R.color.design_drawer_gradient_top),
+                            255,
+                        ),
+                        ColorUtils.setAlphaComponent(
+                            ContextCompat.getColor(context, R.color.design_drawer_gradient_bottom),
+                            255,
+                        ),
                     ),
                 )
                 .apply {
@@ -107,7 +116,12 @@ class OverlayDrawerLayout(context: Context, attrs: AttributeSet? = null) :
     private fun render() {
         val visible = isOpen()
         val visibilityChanged = (panel.visibility == VISIBLE) != visible
-        panel.translationX = direction * (fraction - 1f) * panel.width
+        val frame = drawerPushFrame(fraction, panel.width, width, rtl = direction < 0)
+        panel.translationX = frame.panelOffset.toFloat()
+        content.translationX = frame.pageOffset.toFloat()
+        // Shade only the pushed page. Keep the full scrim hit area to close from any gap.
+        scrimBounds.set(frame.scrimLeft, 0, frame.scrimRight, height)
+        scrim.clipBounds = scrimBounds
         scrim.alpha = fraction
         panel.visibility = if (visible) VISIBLE else INVISIBLE
         scrim.visibility = panel.visibility

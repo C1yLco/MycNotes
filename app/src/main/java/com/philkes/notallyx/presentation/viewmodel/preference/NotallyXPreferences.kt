@@ -11,6 +11,8 @@ import androidx.security.crypto.MasterKey
 import com.philkes.notallyx.R
 import com.philkes.notallyx.data.model.BaseNote
 import com.philkes.notallyx.data.model.Type
+import com.philkes.notallyx.presentation.activity.main.StartupSplashPace
+import com.philkes.notallyx.presentation.activity.main.StartupSplashStyle
 import com.philkes.notallyx.presentation.viewmodel.preference.Constants.PASSWORD_EMPTY
 import com.philkes.notallyx.utils.backup.importPreferences
 import com.philkes.notallyx.utils.getExternalBackupsDirectory
@@ -38,6 +40,22 @@ class NotallyXPreferences private constructor(private val context: ContextWrappe
 
     val theme = createEnumPreference(preferences, THEME_KEY, Theme.FOLLOW_SYSTEM, R.string.theme)
     val oledBlack = BooleanPreference(OLED_BLACK_KEY, preferences, false, R.string.theme_oled_black)
+    val startupSplashEnabled =
+        BooleanPreference("startupSplashEnabled", preferences, true, R.string.startup_splash_enabled)
+    val startupSplashStyle =
+        createEnumPreference(
+            preferences,
+            "startupSplashStyle",
+            StartupSplashStyle.PAPER,
+            R.string.startup_splash_style,
+        )
+    val startupSplashPace =
+        createEnumPreference(
+            preferences,
+            "startupSplashPace",
+            StartupSplashPace.STANDARD,
+            R.string.startup_splash_speed,
+        )
     // Legacy key retained for compatibility with exported settings.
     val useDynamicColors = BooleanPreference("useDynamicColors", preferences, false)
     val textSizeNoteEditor =

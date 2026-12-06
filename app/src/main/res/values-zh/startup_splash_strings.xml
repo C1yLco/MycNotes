@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="startup_splash_title">开屏动画</string>
+    <string name="startup_splash_enabled">播放开屏动画</string>
+    <string name="startup_splash_style">动画样式</string>
+    <string name="startup_splash_speed">动画速度</string>
+    <string name="startup_splash_paper">翻页</string>
+    <string name="startup_splash_silk">丝滑上浮</string>
+    <string name="startup_splash_ink">墨影淡出</string>
+    <string name="startup_splash_fast">快速</string>
+    <string name="startup_splash_standard">标准</string>
+    <string name="startup_splash_slow">慢速</string>
+</resources>
