@@ -11,6 +11,7 @@ import com.philkes.notallyx.data.model.BaseNote
 import com.philkes.notallyx.data.model.FileAttachment
 import com.philkes.notallyx.data.model.Folder
 import com.philkes.notallyx.data.model.Type
+import com.philkes.notallyx.presentation.viewmodel.preference.Constants.PASSWORD_EMPTY
 import com.philkes.notallyx.presentation.viewmodel.preference.NotallyXPreferences
 import com.philkes.notallyx.presentation.viewmodel.preference.PeriodicBackup
 import com.philkes.notallyx.test.FakeAndroidKeyStore
@@ -19,6 +20,7 @@ import com.philkes.notallyx.utils.backup.ON_SAVE_BACKUP_FILE
 import com.philkes.notallyx.utils.backup.PERIODIC_BACKUP_FILE_PREFIX
 import com.philkes.notallyx.utils.backup.autoBackupOnSave
 import com.philkes.notallyx.utils.backup.autoBackupOnSaveFileExists
+import com.philkes.notallyx.utils.backup.BackupCrypto
 import com.philkes.notallyx.utils.backup.createBackup
 import com.philkes.notallyx.utils.backup.deleteModifiedNoteBackup
 import com.philkes.notallyx.utils.backup.modifiedNoteBackupExists
@@ -44,6 +46,7 @@ class NotallyXPreferencesBackupsTest {
 
     private lateinit var application: Application
     private lateinit var preferences: NotallyXPreferences
+    private val password = "A distinct test passphrase"
 
     @Before
     fun setUp() {
@@ -55,6 +58,7 @@ class NotallyXPreferencesBackupsTest {
             .commit()
         NotallyXPreferences.clearInstance()
         preferences = NotallyXPreferences.getInstance(application)
+        preferences.backupPassword.save(password)
         NotallyDatabase.clearInstance()
         ShadowEnvironment.setExternalStorageState(Environment.MEDIA_MOUNTED)
     }
@@ -145,10 +149,12 @@ class NotallyXPreferencesBackupsTest {
             val createdFiles =
                 backupsFolderFile.listFiles()?.filter { it.name.endsWith(".zip") } ?: emptyList()
             assertThat(createdFiles).isNotEmpty
-            assertThat(createdFiles).allMatch { it.length() > 0 }
+            assertThat(createdFiles).allMatch { archive ->
+                archive.inputStream().buffered().use(BackupCrypto::matchesMagic)
+            }
 
             val note = noteDao.getAll().first()
-            application.autoBackupOnSave(preferences.backupsFolder.value, "", note)
+            application.autoBackupOnSave(preferences.backupsFolder.value, password, note)
 
             assertThat(application.autoBackupOnSaveFileExists(preferences.backupsFolder.value))
                 .isTrue()
@@ -159,6 +165,23 @@ class NotallyXPreferencesBackupsTest {
             assertThat(application.modifiedNoteBackupExists(preferences.backupsFolder.value))
                 .isFalse()
         }
+    }
+
+    @Test
+    fun automaticBackupsPauseWithoutPresetAndKeepExistingArchives() = runBlocking {
+        createFileDatabase().getBaseNoteDao().insert(createSampleNote("First", "Body"))
+        application.createBackup()
+        val previous = periodicBackupZips().single()
+        val contents = previous.readBytes()
+
+        preferences.backupPassword.save(PASSWORD_EMPTY)
+        application.createBackup()
+        application.autoBackupOnSave(preferences.backupsFolder.value, PASSWORD_EMPTY, null)
+
+        assertThat(periodicBackupZips()).containsExactly(previous)
+        assertThat(previous.readBytes()).isEqualTo(contents)
+        assertThat(autoBackupZip()).doesNotExist()
+        assertThat(preferences.toJsonString()).doesNotContain("backupPassword", password)
     }
 
     @Test
@@ -239,13 +262,13 @@ class NotallyXPreferencesBackupsTest {
             val noteDao = createFileDatabase().getBaseNoteDao()
             val backupsFolder = preferences.backupsFolder.value
             noteDao.insert(createSampleNote(title = "First", body = "Body"))
-            application.autoBackupOnSave(backupsFolder, "", null)
+            application.autoBackupOnSave(backupsFolder, password, null)
             assertThat(autoBackupZip().exists()).isTrue()
 
             // Empty the database
             noteDao.deleteFrom(Folder.NOTES)
             delay(50)
-            application.autoBackupOnSave(backupsFolder, "", null)
+            application.autoBackupOnSave(backupsFolder, password, null)
 
             // Existing auto backup is preserved when database has 0 notes
             assertThat(autoBackupZip().exists()).isTrue()
@@ -268,7 +291,7 @@ class NotallyXPreferencesBackupsTest {
             val backupsFolder = preferences.backupsFolder.value
 
             // Create valid initial backup
-            application.autoBackupOnSave(backupsFolder, "", null)
+            application.autoBackupOnSave(backupsFolder, password, null)
             assertThat(autoBackupZip().exists()).isTrue()
 
             // Simulate interrupted replace: move auto backup to _previous.zip
@@ -282,7 +305,7 @@ class NotallyXPreferencesBackupsTest {
             assertThat(prevFile.exists()).isTrue()
 
             // Next auto backup run should recover the interrupted backup
-            application.autoBackupOnSave(backupsFolder, "", null)
+            application.autoBackupOnSave(backupsFolder, password, null)
             assertThat(autoBackupZip().exists()).isTrue()
             assertThat(prevFile.exists()).isFalse()
         }

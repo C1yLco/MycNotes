@@ -165,7 +165,7 @@ class SettingsViewModel(
                     app.log(TAG, msg = "Exporting backup to '$uri'...")
                     return@withContext app.exportAsZip(
                             uri,
-                            password = preferences.backupPassword.value,
+                            password = preferences.backupPassword.getFreshValue(),
                             backupProgress = progress,
                         )
                         .also { app.log(TAG, msg = "Finished exporting backup to '$uri'") }

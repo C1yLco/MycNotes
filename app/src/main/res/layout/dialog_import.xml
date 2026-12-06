@@ -14,6 +14,14 @@
       android:textAppearance="@style/TextAppearance.MaterialComponents.Caption"
       android:visibility="gone" />
 
+    <com.google.android.material.checkbox.MaterialCheckBox
+        android:id="@+id/UseBackupPreset"
+        style="@style/Design.MaterialCheckBox"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="@string/restore_use_preset"
+        android:saveEnabled="false" />
+
     <com.google.android.material.textfield.TextInputLayout
       android:id="@+id/InputTextLayout"
       android:layout_width="match_parent"
@@ -32,7 +40,7 @@
           android:singleLine="true"
           android:scrollHorizontally="true"
           android:textSize="16sp"
-          android:contentDescription="Input"/>
+          android:saveEnabled="false"/>
 
     </com.google.android.material.textfield.TextInputLayout>
 
