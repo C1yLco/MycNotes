@@ -1,0 +1,8 @@
+<resources>
+    <string name="project_crash_export_backup_message">選擇「%1$s」嘗試備份。如果資料已損壞，備份可能無法完成。你可以查看並複製當機記錄。</string>
+    <string name="project_crash_export_backup">備份匯出失敗。可透過「%1$s」嘗試匯出原始資料庫。原始資料庫包含筆記資料，但不包含附件。</string>
+    <string name="project_crash_export_backup_failed">備份匯出失敗。你可以在此畫面複製診斷資訊。</string>
+    <string name="project_crash_export_raw_backup_failed">資料庫匯出失敗。原始資料庫檔案的副本位於 %1$s。</string>
+    <string name="project_biometrics_setup_failure_encrypt">資料庫加密失敗。你可以在此畫面複製診斷資訊。</string>
+    <string name="project_biometrics_setup_failure_decrypt">資料庫解密失敗。你可以在此畫面複製診斷資訊。</string>
+</resources>

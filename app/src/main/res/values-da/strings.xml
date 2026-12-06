@@ -221,7 +221,7 @@
     <string name="import_other">Importer noter fra en anden app</string>
     <string name="import_settings">Importindstillinger</string>
     <string name="import_settings_failure">Det lykkedes ikke at importere indstillingerne. Har du valgt den rigtige fil\?</string>
-    <string name="import_settings_message">For at importere indstillinger skal du vælge en gyldig NotallyX-indstillingsfil i JSON-format</string>
+    <string name="import_settings_message">For at importere indstillinger skal du vælge en gyldig MycNotes-indstillingsfil i JSON-format</string>
     <string name="import_settings_success">Indstillingerne er importeret korrekt</string>
     <string name="imported_files">Importerede filer</string>
     <string name="imported_notes">Importerede noter</string>

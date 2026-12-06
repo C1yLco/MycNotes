@@ -16,8 +16,6 @@ import cat.ereza.customactivityoncrash.CustomActivityOnCrash
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.philkes.notallyx.R
 import com.philkes.notallyx.R.string.auto_backup_failed
-import com.philkes.notallyx.R.string.crash_export_backup_failed
-import com.philkes.notallyx.R.string.report_bug
 import com.philkes.notallyx.databinding.ActivityErrorBinding
 import com.philkes.notallyx.presentation.exportedText
 import com.philkes.notallyx.presentation.setCancelButton
@@ -141,9 +139,8 @@ class ErrorActivity : AppCompatActivity() {
             MaterialAlertDialogBuilder(this)
                 .setMessage(
                     getString(
-                        R.string.crash_export_backup_message,
+                        R.string.project_crash_export_backup_message,
                         getString(R.string.continue_),
-                        getString(R.string.report_bug),
                     )
                 )
                 .setPositiveButton(R.string.continue_) { _, _ ->
@@ -164,8 +161,7 @@ class ErrorActivity : AppCompatActivity() {
                                 throwable,
                                 auto_backup_failed,
                                 getString(
-                                    R.string.crash_export_backup,
-                                    getString(report_bug),
+                                    R.string.project_crash_export_backup,
                                     getString(R.string.export_database),
                                 ),
                                 originalStacktrace = stacktrace,
@@ -200,7 +196,7 @@ class ErrorActivity : AppCompatActivity() {
                             showErrorDialog(
                                 throwable,
                                 auto_backup_failed,
-                                getString(crash_export_backup_failed, getString(report_bug)),
+                                getString(R.string.project_crash_export_backup_failed),
                                 originalStacktrace = stacktrace,
                             )
                         }
@@ -224,9 +220,8 @@ class ErrorActivity : AppCompatActivity() {
                                     exportException,
                                     R.string.auto_backup_failed,
                                     getString(
-                                        R.string.crash_export_raw_backup_failed,
-                                        backupPath ?: "null",
-                                        getString(report_bug),
+                                        R.string.project_crash_export_raw_backup_failed,
+                                        backupPath ?: "",
                                     ),
                                 )
                                 return@launch

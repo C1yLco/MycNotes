@@ -16,6 +16,7 @@ import android.text.style.TypefaceSpan
 import android.text.style.URLSpan
 import android.text.style.UnderlineSpan
 import android.view.Gravity
+import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
 import android.widget.VideoView
@@ -39,7 +40,6 @@ import com.philkes.notallyx.databinding.DialogNoteTableSizeBinding
 import com.philkes.notallyx.databinding.EditorFormatButtonBinding
 import com.philkes.notallyx.presentation.INLINE_FILE_PREFIX
 import com.philkes.notallyx.presentation.InlineImageReference
-import com.philkes.notallyx.presentation.addIconButton
 import com.philkes.notallyx.presentation.createBoldSpan
 import com.philkes.notallyx.presentation.createHighlightSpan
 import com.philkes.notallyx.presentation.hideKeyboard
@@ -264,7 +264,7 @@ class EditNoteActivity : EditActivity(Type.NOTE, retainTextHistory = true) {
         super.initBottomMenu()
         binding.BottomAppBarLeft.apply {
             removeAllViews()
-            addIconButton(R.string.add_item, R.drawable.add, colorInt, marginStart = 0) {
+            addEditorIconButton(R.string.add_item, R.drawable.add, colorInt, marginStart = 0) {
                 AddNoteBottomSheet(actionHandler, colorInt)
                     .show(supportFragmentManager, AddNoteBottomSheet.TAG)
             }
@@ -274,23 +274,33 @@ class EditNoteActivity : EditActivity(Type.NOTE, retainTextHistory = true) {
 
     private fun setupFormattingBar() {
         val editor = binding.EnterBody
-        undo = formatButton(R.string.undo, R.drawable.undo) { navigateHistory(undo = true) }.apply {
-            isEnabled = changeHistory.canUndo.value
-            setOnLongClickListener {
-                navigateHistory(undo = true, all = true)
-                true
-            }
-        }
-        redo = formatButton(R.string.redo, R.drawable.redo) { navigateHistory(undo = false) }.apply {
-            isEnabled = changeHistory.canRedo.value
-            setOnLongClickListener {
-                navigateHistory(undo = false, all = true)
-                true
-            }
-        }
+        undo =
+            formatButton(
+                    R.string.undo,
+                    R.drawable.undo,
+                    onLongClick = {
+                        navigateHistory(undo = true, all = true)
+                        true
+                    },
+                ) { navigateHistory(undo = true) }
+                .apply { isEnabled = changeHistory.canUndo.value }
+        redo =
+            formatButton(
+                    R.string.redo,
+                    R.drawable.redo,
+                    onLongClick = {
+                        navigateHistory(undo = false, all = true)
+                        true
+                    },
+                ) { navigateHistory(undo = false) }
+                .apply { isEnabled = changeHistory.canRedo.value }
 
-        formatButton(R.string.editor_table, R.drawable.editor_table, ::showTable)
-        formatButton(R.string.editor_paragraph, R.drawable.text_format, ::showParagraphStyles)
+        formatButton(R.string.editor_table, R.drawable.editor_table, action = ::showTable)
+        formatButton(
+            R.string.editor_paragraph,
+            R.drawable.text_format,
+            action = ::showParagraphStyles,
+        )
 
         fun style(type: TextStyleType, label: Int, icon: Int, apply: () -> Unit) {
             styleButtons[type] = formatButton(label, icon) {
@@ -329,12 +339,18 @@ class EditNoteActivity : EditActivity(Type.NOTE, retainTextHistory = true) {
         refreshFormattingBar()
     }
 
-    private fun formatButton(label: Int, icon: Int, action: () -> Unit): MaterialButton {
+    private fun formatButton(
+        label: Int,
+        icon: Int,
+        onLongClick: View.OnLongClickListener? = null,
+        action: () -> Unit,
+    ): MaterialButton {
         val row = binding.EditorFormatButtons
         return EditorFormatButtonBinding.inflate(layoutInflater, row, false).root.apply {
-            contentDescription = getString(label)
             setIconResource(icon)
+            if (onLongClick != null) setOnLongClickListener(onLongClick)
             setOnClickListener { action() }
+            applyEditorLabel(label, hasLongPressAction = onLongClick != null)
             row.addView(this)
         }
     }

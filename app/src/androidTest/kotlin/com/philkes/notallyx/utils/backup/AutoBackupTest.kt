@@ -52,6 +52,8 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 @FixMethodOrder
 class AutoBackupTest : UiTestBase() {
+    private val password = "Instrumentation backup passphrase"
+
 
     @Test
     fun autoBackupOnNoteSave() {
@@ -59,6 +61,7 @@ class AutoBackupTest : UiTestBase() {
         backupDir.mkdirs()
         preferences.backupsFolder.save(backupDir.toUri().toString())
         preferences.periodicBackups.save(PeriodicBackup(periodInDays = -1, maxBackups = 0))
+        preferences.backupPassword.save(password)
         preferences.backupOnSave.save(true)
 
         // Prepare large attachment file to attach via UI
@@ -100,8 +103,7 @@ class AutoBackupTest : UiTestBase() {
 
             waitUntil(15_000L) { backupZipFile.exists() && backupZipFile.length() > 0 }
             val initialSize = backupZipFile.length()
-            val initialZip = ZipFile(backupZipFile)
-            assertTrue("Initial backup file should be a valid ZIP", initialZip.isValidZipFile)
+            assertTrue(backupZipFile.isEncryptedBackup())
 
             // 2. Go back into the note and add a huge attachment file
             waitUntilSucceeds {
@@ -134,11 +136,7 @@ class AutoBackupTest : UiTestBase() {
                 "Auto backup zip should become larger after adding attachment (was $initialSize, now $sizeWithAttachment)",
                 sizeWithAttachment > initialSize,
             )
-            val zipWithAttachment = ZipFile(backupZipFile)
-            assertTrue(
-                "Backup file with attachment should be a valid ZIP",
-                zipWithAttachment.isValidZipFile,
-            )
+            assertTrue(backupZipFile.isEncryptedBackup())
 
             // 4. Go back into the note and delete the attachment
             waitUntilSucceeds {
@@ -163,8 +161,7 @@ class AutoBackupTest : UiTestBase() {
                 "Auto backup zip should become smaller after removing attachment (was $sizeWithAttachment, now $newSize)",
                 newSize < sizeWithAttachment,
             )
-            val updatedZip = ZipFile(backupZipFile)
-            assertTrue("Updated backup file should be a valid ZIP", updatedZip.isValidZipFile)
+            assertTrue(backupZipFile.isEncryptedBackup())
 
             scenario.close()
         } finally {
@@ -198,22 +195,23 @@ class AutoBackupTest : UiTestBase() {
         assertTrue("Initial ZIP must be valid", zipFile.isValidZipFile)
 
         // 2. Call exportAsZip to overwrite the backup with the current database
-        runBlocking { context.exportAsZip(testZip.toUri()) }
+        runBlocking { context.exportAsZip(testZip.toUri(), password = password) }
 
         // 3. Assert the ZIP on disk actually shrank and did not retain the old larger size
         val newSize = testZip.length()
-        val updatedZip = ZipFile(testZip)
+        assertTrue(testZip.isEncryptedBackup())
         assertTrue(
             "Exported zip should become smaller after export (was $initialSize, now $newSize)",
             newSize < initialSize / 2,
         )
-        assertTrue("Updated backup file should be a valid ZIP", updatedZip.isValidZipFile)
 
         // 4. Verify the database exists in the updated ZIP
         val extractDir = File(context.cacheDir, "extracted_shrink_${System.currentTimeMillis()}")
         extractDir.mkdirs()
         try {
-            updatedZip.extractAll(extractDir.absolutePath)
+            val staged = File(extractDir, "payload.zip")
+            stageBackupZip(testZip.inputStream(), staged, password, requireEncrypted = true)
+            ZipFile(staged).extractAll(extractDir.absolutePath)
             val extractedDb = File(extractDir, DATABASE_NAME)
             assertTrue("Database should exist in ZIP", extractedDb.exists())
             val extractedData = File(extractDir, "$SUBFOLDER_FILES/data.bin")
@@ -223,4 +221,6 @@ class AutoBackupTest : UiTestBase() {
             testZip.delete()
         }
     }
+    private fun File.isEncryptedBackup(): Boolean =
+        inputStream().buffered().use(BackupCrypto::matchesMagic)
 }

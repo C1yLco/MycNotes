@@ -5,6 +5,8 @@ import com.philkes.notallyx.utils.backup.BackupCrypto
 import com.philkes.notallyx.utils.network.BackupNetworkAccess
 import com.philkes.notallyx.utils.network.BackupNetworkPurpose
 import com.philkes.notallyx.utils.network.BackupNetworkRequest
+import com.philkes.notallyx.utils.network.BackupRequestTransport
+import com.philkes.notallyx.utils.network.BackupTlsOutcome
 import java.io.File
 import java.io.IOException
 import java.io.InputStream
@@ -15,12 +17,8 @@ import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
 import java.util.UUID
-import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
-import kotlinx.coroutines.awaitCancellation
-import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import okhttp3.Credentials
@@ -75,11 +73,17 @@ internal class RemoteHttpException(val status: Int) : IOException("Remote storag
 }
 
 internal class RemoteBackupDestination(
-    context: Context,
     private val config: RemoteBackupConfig,
     private val purpose: BackupNetworkPurpose,
+    private val transport: BackupRequestTransport,
 ) {
-    private val client = BackupNetworkAccess.get(context).client
+    constructor(context: Context, config: RemoteBackupConfig, purpose: BackupNetworkPurpose) :
+        this(config, purpose, BackupNetworkAccess.get(context).transport)
+
+    var usedTlsFallback: Boolean = false
+        private set
+    var lastTlsOutcome: BackupTlsOutcome? = null
+        private set
     private val s3 = config.protocol == RemoteProtocol.S3
     private val folder = config.url().let { endpoint ->
         val builder = endpoint.newBuilder()
@@ -91,14 +95,17 @@ internal class RemoteBackupDestination(
             else builder.host("${config.bucket}.${endpoint.host}")
             builder.build()
         } else {
-            if (endpoint.pathSize > 1) builder.addPathSegment("")
+            // A bare single-segment DAV URL ("/dav") is a collection too; without the
+            // trailing slash objectUrl() replaces "dav" and writes into the server root.
+            if (endpoint.pathSegments.any { it.isNotEmpty() }) builder.addPathSegment("")
             builder.build()
         }
     }
     private val prefix = config.prefix.takeIf { it.isNotEmpty() }?.plus('/').orEmpty()
 
-    suspend fun testConnection() {
+    suspend fun testConnection(): BackupTlsOutcome {
         if (s3) listS3Page(null, 1) else listWebDav(depth = 0)
+        return checkNotNull(lastTlsOutcome)
     }
 
     suspend fun list(): List<RemoteBackup> {
@@ -300,25 +307,13 @@ internal class RemoteBackupDestination(
                 Credentials.basic(config.username, config.secret, Charsets.UTF_8),
             )
         }
-        val call = client.newCall(request.build())
-        coroutineScope {
-            val cancellation = launch(Dispatchers.Default, start = CoroutineStart.UNDISPATCHED) {
-                try {
-                    awaitCancellation()
-                } finally {
-                    call.cancel()
-                }
+        transport.execute(request.build(), config.tlsMode) { response, outcome ->
+            lastTlsOutcome = outcome
+            usedTlsFallback = usedTlsFallback || outcome == BackupTlsOutcome.STANDARD_FALLBACK
+            if (!response.isSuccessful && !(allowMissing && response.code == 404)) {
+                throw RemoteHttpException(response.code)
             }
-            try {
-                call.execute().use { response ->
-                    if (!response.isSuccessful && !(allowMissing && response.code == 404)) {
-                        throw RemoteHttpException(response.code)
-                    }
-                    read(response)
-                }
-            } finally {
-                cancellation.cancel()
-            }
+            read(response)
         }
     }
 

@@ -1,0 +1,12 @@
+<resources>
+    <string name="remote_tls_title">连接保护</string>
+    <string name="remote_tls_standard">标准 HTTPS（默认）</string>
+    <string name="remote_tls_prefer">优先使用混合抗量子 TLS</string>
+    <string name="remote_tls_require">必须使用混合抗量子 TLS</string>
+    <string name="remote_tls_explanation">混合模式使用 X25519MLKEM768。优先模式只在服务器提前拒绝握手时允许改用标准 HTTPS。证书或域名校验失败时不会回退。实际连接方式可在“最近联网记录”中查看。</string>
+    <string name="remote_tls_used_hybrid">已验证混合抗量子 TLS</string>
+    <string name="remote_tls_used_standard_fallback">本次使用标准 HTTPS，未验证混合抗量子 TLS</string>
+    <string name="remote_tls_unavailable">无法建立经过验证的混合抗量子 TLS 连接。未通过未认证的连接发送备份凭据。</string>
+    <string name="remote_backup_verified_fallback">备份已验证；本次使用标准 HTTPS 回退</string>
+    <string name="remote_backup_verified_hybrid">已通过混合抗量子 TLS 完成备份，备份已验证</string>
+</resources>

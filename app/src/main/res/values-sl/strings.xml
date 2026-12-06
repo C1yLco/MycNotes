@@ -223,7 +223,7 @@
     <string name="import_other">Uvoz opomb iz druge aplikacije</string>
     <string name="import_settings">Uvoz nastavitev</string>
     <string name="import_settings_failure">Uvoz nastavitev ni uspel. Ali ste izbrali pravo datoteko\?</string>
-    <string name="import_settings_message">Če želite uvoziti nastavitve, izberite veljavno datoteko JSON z nastavitvami NotallyX</string>
+    <string name="import_settings_message">Če želite uvoziti nastavitve, izberite veljavno datoteko JSON z nastavitvami MycNotes</string>
     <string name="import_settings_success">Nastavitve so bile uspešno uvožene</string>
     <string name="imported_files">Uvožene datoteke</string>
     <string name="imported_notes">Uvožene opombe</string>

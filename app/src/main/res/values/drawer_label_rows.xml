@@ -1,0 +1,5 @@
+<resources>
+    <dimen name="drawer_label_child_indent">20dp</dimen>
+    <dimen name="drawer_label_child_text_size">13sp</dimen>
+    <string name="drawer_label_destination">Label: %1$s</string>
+</resources>

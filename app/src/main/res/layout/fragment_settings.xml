@@ -11,13 +11,52 @@
         android:paddingHorizontal="@dimen/design_inset"
         android:paddingBottom="@dimen/design_inset">
 
+        <LinearLayout
+            android:id="@+id/SettingsCategories"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/design_gap"
+            android:background="@drawable/design_group"
+            android:clipToOutline="true"
+            android:divider="@drawable/design_hairline"
+            android:orientation="vertical"
+            android:showDividers="middle">
+
+            <include
+                android:id="@+id/OpenAppearanceSettings"
+                layout="@layout/preference" />
+
+            <include
+                android:id="@+id/OpenNotesSettings"
+                layout="@layout/preference" />
+
+            <include
+                android:id="@+id/OpenBackupSettings"
+                layout="@layout/preference" />
+
+            <include
+                android:id="@+id/OpenPrivacySettings"
+                layout="@layout/preference" />
+
+            <include
+                android:id="@+id/OpenDataSettings"
+                layout="@layout/preference" />
+
+            <include
+                android:id="@+id/OpenAboutSettings"
+                layout="@layout/preference" />
+
+        </LinearLayout>
+
         <TextView
+            android:id="@+id/SettingsHeaderAppearance"
             style="@style/PreferenceHeader"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:text="@string/appearance" />
 
         <LinearLayout
+            android:id="@+id/SettingsGroupAppearance"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical"
@@ -32,6 +71,10 @@
 
             <include
                 android:id="@+id/Theme"
+                layout="@layout/preference" />
+
+            <include
+                android:id="@+id/OledBlack"
                 layout="@layout/preference" />
 
             <include
@@ -54,15 +97,52 @@
                 android:id="@+id/ShowSearchInTopBar"
                 layout="@layout/preference" />
 
+            <include
+                android:id="@+id/RandomAccent"
+                layout="@layout/preference" />
+
         </LinearLayout>
 
         <TextView
+            android:id="@+id/SettingsHeaderStartupSplashTitle"
+            style="@style/PreferenceHeader"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/startup_splash_title" />
+
+        <LinearLayout
+            android:id="@+id/SettingsGroupStartupSplashTitle"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:background="@drawable/design_group"
+            android:clipToOutline="true"
+            android:divider="@drawable/design_hairline"
+            android:showDividers="middle">
+
+            <include
+                android:id="@+id/StartupSplashEnabled"
+                layout="@layout/preference" />
+
+            <include
+                android:id="@+id/StartupSplashStyle"
+                layout="@layout/preference" />
+
+            <include
+                android:id="@+id/StartupSplashPace"
+                layout="@layout/preference" />
+
+        </LinearLayout>
+
+        <TextView
+            android:id="@+id/SettingsHeaderBehaviour"
           style="@style/PreferenceHeader"
           android:layout_width="match_parent"
           android:layout_height="wrap_content"
           android:text="@string/behaviour" />
 
         <LinearLayout
+            android:id="@+id/SettingsGroupBehaviour"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical"
@@ -102,12 +182,14 @@
         </LinearLayout>
 
         <TextView
+            android:id="@+id/SettingsHeaderContentDensity"
             style="@style/PreferenceHeader"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:text="@string/content_density" />
 
         <LinearLayout
+            android:id="@+id/SettingsGroupContentDensity"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical"
@@ -142,106 +224,16 @@
 
         </LinearLayout>
 
-        <TextView
-            style="@style/PreferenceHeader"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="@string/backup" />
-
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="vertical"
-            android:background="@drawable/design_group"
-            android:clipToOutline="true"
-            android:divider="@drawable/design_hairline"
-            android:showDividers="middle">
-
-            <TextView
-                android:id="@+id/ImportBackup"
-                style="@style/Preference"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:text="@string/import_backup" />
-
-            <TextView
-              android:id="@+id/ImportOther"
-              style="@style/Preference"
-              android:layout_width="match_parent"
-              android:layout_height="wrap_content"
-              android:text="@string/import_other" />
-
-            <TextView
-                android:id="@+id/ExportBackup"
-                style="@style/Preference"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:text="@string/export_backup" />
-
-        </LinearLayout>
 
         <TextView
-          style="@style/PreferenceHeader"
-          android:layout_width="match_parent"
-          android:layout_height="wrap_content"
-          android:text="@string/auto_backup" />
-
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="vertical"
-            android:background="@drawable/design_group"
-            android:clipToOutline="true"
-            android:divider="@drawable/design_hairline"
-            android:showDividers="middle">
-
-            <TextView
-                android:id="@+id/BackupVerificationStatus"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:paddingStart="@dimen/design_inset"
-                android:paddingTop="@dimen/design_gap"
-                android:paddingEnd="@dimen/design_inset"
-                android:paddingBottom="@dimen/design_gap"
-                android:textAppearance="@style/DesignText.Small" />
-
-            <include
-              android:id="@+id/BackupsFolder"
-              layout="@layout/preference" />
-
-            <include
-              android:id="@+id/BackupOnSave"
-              layout="@layout/preference" />
-
-            <include
-              android:id="@+id/PeriodicBackups"
-              layout="@layout/preference" />
-
-            <TextView
-              android:id="@+id/PeriodicBackupLastExecution"
-              android:textAppearance="?attr/textAppearanceBodySmall"
-              android:paddingStart="16dp"
-              android:paddingEnd="16dp"
-              android:layout_width="match_parent"
-              android:layout_height="wrap_content" />
-
-            <include
-              android:id="@+id/PeriodicBackupsPeriodInDays"
-              layout="@layout/preference_stepper" />
-
-            <include
-              android:id="@+id/PeriodicBackupsMax"
-              layout="@layout/preference_stepper" />
-
-        </LinearLayout>
-
-        <TextView
+            android:id="@+id/SettingsHeaderNetworkPrivacy"
             style="@style/PreferenceHeader"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:text="@string/network_privacy" />
 
         <LinearLayout
+            android:id="@+id/SettingsGroupNetworkPrivacy"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical"
@@ -261,41 +253,14 @@
         </LinearLayout>
 
         <TextView
-            style="@style/PreferenceHeader"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="@string/remote_backup" />
-
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="vertical"
-            android:background="@drawable/design_group"
-            android:clipToOutline="true"
-            android:divider="@drawable/design_hairline"
-            android:showDividers="middle">
-
-            <include
-                android:id="@+id/RemoteDestination"
-                layout="@layout/preference" />
-
-            <include
-                android:id="@+id/RemoteBackupNow"
-                layout="@layout/preference" />
-
-            <include
-                android:id="@+id/RemoteRestore"
-                layout="@layout/preference" />
-
-        </LinearLayout>
-
-        <TextView
+            android:id="@+id/SettingsHeaderSecurity"
             style="@style/PreferenceHeader"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:text="@string/security" />
 
         <LinearLayout
+            android:id="@+id/SettingsGroupSecurity"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical"
@@ -309,22 +274,20 @@
                 layout="@layout/preference" />
 
             <include
-              android:id="@+id/BackupPassword"
-              layout="@layout/preference" />
-
-            <include
               android:id="@+id/SecureFlag"
               layout="@layout/preference" />
 
         </LinearLayout>
 
         <TextView
+            android:id="@+id/SettingsHeaderSettings"
           style="@style/PreferenceHeader"
           android:layout_width="match_parent"
           android:layout_height="wrap_content"
           android:text="@string/settings" />
 
         <LinearLayout
+            android:id="@+id/SettingsGroupSettings"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical"
@@ -372,12 +335,14 @@
         </LinearLayout>
 
         <TextView
+            android:id="@+id/SettingsHeaderAbout"
             style="@style/PreferenceHeader"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:text="@string/about" />
 
         <LinearLayout
+            android:id="@+id/SettingsGroupAbout"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical"
@@ -387,46 +352,11 @@
             android:showDividers="middle">
 
             <TextView
-              android:id="@+id/SendFeedback"
-              style="@style/Preference"
-              android:layout_width="match_parent"
-              android:layout_height="wrap_content"
-              android:text="@string/send_feedback" />
-
-            <TextView
-              android:id="@+id/Rate"
-              style="@style/Preference"
-              android:layout_width="match_parent"
-              android:layout_height="wrap_content"
-              android:text="@string/rate" />
-
-            <TextView
-              android:id="@+id/Donate"
-              style="@style/Preference"
-              android:layout_width="match_parent"
-              android:layout_height="wrap_content"
-              android:text="@string/donate" />
-
-            <TextView
               android:id="@+id/ViewLogs"
               style="@style/Preference"
               android:layout_width="match_parent"
               android:layout_height="wrap_content"
-              android:text="@string/view_logs" />
-
-            <TextView
-                android:id="@+id/ViewCrashes"
-                style="@style/Preference"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:text="@string/view_crash_logs" />
-
-            <TextView
-                android:id="@+id/Documentation"
-                style="@style/Preference"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:text="@string/documentation" />
+              android:text="@string/settings_diagnostics" />
 
             <TextView
                 android:id="@+id/SourceCode"

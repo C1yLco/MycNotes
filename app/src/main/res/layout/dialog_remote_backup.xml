@@ -23,7 +23,7 @@
                 android:layout_height="48dp"
                 android:text="@string/remote_s3"
                 android:textAppearance="@style/DesignText.Body"
-                app:buttonTint="@color/design_action" />
+                app:buttonTint="?attr/notesAccentAction" />
 
             <androidx.appcompat.widget.AppCompatRadioButton
                 android:id="@+id/WebDav"
@@ -31,7 +31,7 @@
                 android:layout_height="48dp"
                 android:text="@string/remote_webdav"
                 android:textAppearance="@style/DesignText.Body"
-                app:buttonTint="@color/design_action" />
+                app:buttonTint="?attr/notesAccentAction" />
         </RadioGroup>
 
         <com.google.android.material.textfield.TextInputLayout
@@ -170,6 +170,50 @@
                 android:saveEnabled="false"
                 android:singleLine="true" />
         </com.google.android.material.textfield.TextInputLayout>
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/design_gap"
+            android:text="@string/remote_tls_title"
+            android:textAppearance="@style/DesignText.Body" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/remote_tls_explanation"
+            android:textAppearance="@style/DesignText.Small" />
+
+        <RadioGroup
+            android:id="@+id/TlsMode"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical">
+
+            <androidx.appcompat.widget.AppCompatRadioButton
+                android:id="@+id/TlsStandard"
+                android:layout_width="match_parent"
+                android:layout_height="48dp"
+                android:text="@string/remote_tls_standard"
+                android:textAppearance="@style/DesignText.Body"
+                app:buttonTint="?attr/notesAccentAction" />
+
+            <androidx.appcompat.widget.AppCompatRadioButton
+                android:id="@+id/TlsPrefer"
+                android:layout_width="match_parent"
+                android:layout_height="48dp"
+                android:text="@string/remote_tls_prefer"
+                android:textAppearance="@style/DesignText.Body"
+                app:buttonTint="?attr/notesAccentAction" />
+
+            <androidx.appcompat.widget.AppCompatRadioButton
+                android:id="@+id/TlsRequire"
+                android:layout_width="match_parent"
+                android:layout_height="48dp"
+                android:text="@string/remote_tls_require"
+                android:textAppearance="@style/DesignText.Body"
+                app:buttonTint="?attr/notesAccentAction" />
+        </RadioGroup>
 
         <androidx.appcompat.widget.SwitchCompat
             android:id="@+id/Enabled"

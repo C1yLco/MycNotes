@@ -1,0 +1,174 @@
+<?xml version="1.0" encoding="utf-8"?>
+<androidx.core.widget.NestedScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:id="@+id/NestedScrollView">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:paddingHorizontal="@dimen/design_inset"
+        android:paddingBottom="@dimen/design_inset">
+
+        <TextView
+            style="@style/PreferenceHeader"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/backup_encryption" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:background="@drawable/design_group"
+            android:clipToOutline="true"
+            android:divider="@drawable/design_hairline"
+            android:showDividers="middle">
+
+            <include
+                android:id="@+id/BackupPassword"
+                layout="@layout/preference" />
+
+            <TextView
+                android:id="@+id/BackupPasswordRequired"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:padding="@dimen/design_inset"
+                android:text="@string/backup_preset_required"
+                android:textAppearance="@style/DesignText.Small" />
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:padding="@dimen/design_inset"
+                android:text="@string/backup_encryption_details"
+                android:textAppearance="@style/DesignText.Small" />
+
+        </LinearLayout>
+
+        <TextView
+            style="@style/PreferenceHeader"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/backup" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:background="@drawable/design_group"
+            android:clipToOutline="true"
+            android:divider="@drawable/design_hairline"
+            android:showDividers="middle">
+
+            <TextView
+                android:id="@+id/ImportBackup"
+                style="@style/Preference"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/import_backup" />
+
+            <TextView
+              android:id="@+id/ImportOther"
+              style="@style/Preference"
+              android:layout_width="match_parent"
+              android:layout_height="wrap_content"
+              android:text="@string/import_other" />
+
+            <TextView
+                android:id="@+id/ExportBackup"
+                style="@style/Preference"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/export_backup" />
+
+        </LinearLayout>
+
+        <TextView
+          style="@style/PreferenceHeader"
+          android:layout_width="match_parent"
+          android:layout_height="wrap_content"
+          android:text="@string/auto_backup" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:background="@drawable/design_group"
+            android:clipToOutline="true"
+            android:divider="@drawable/design_hairline"
+            android:showDividers="middle">
+
+            <TextView
+                android:id="@+id/BackupVerificationStatus"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:paddingStart="@dimen/design_inset"
+                android:paddingTop="@dimen/design_gap"
+                android:paddingEnd="@dimen/design_inset"
+                android:paddingBottom="@dimen/design_gap"
+                android:textAppearance="@style/DesignText.Small" />
+
+            <include
+              android:id="@+id/BackupsFolder"
+              layout="@layout/preference" />
+
+            <include
+              android:id="@+id/BackupOnSave"
+              layout="@layout/preference" />
+
+            <include
+              android:id="@+id/PeriodicBackups"
+              layout="@layout/preference" />
+
+            <TextView
+              android:id="@+id/PeriodicBackupLastExecution"
+              android:textAppearance="?attr/textAppearanceBodySmall"
+              android:paddingStart="16dp"
+              android:paddingEnd="16dp"
+              android:layout_width="match_parent"
+              android:layout_height="wrap_content" />
+
+            <include
+              android:id="@+id/PeriodicBackupsPeriodInDays"
+              layout="@layout/preference_stepper" />
+
+            <include
+              android:id="@+id/PeriodicBackupsMax"
+              layout="@layout/preference_stepper" />
+
+        </LinearLayout>
+
+        <TextView
+            style="@style/PreferenceHeader"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/remote_backup" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:background="@drawable/design_group"
+            android:clipToOutline="true"
+            android:divider="@drawable/design_hairline"
+            android:showDividers="middle">
+
+            <include
+                android:id="@+id/RemoteDestination"
+                layout="@layout/preference" />
+
+            <include
+                android:id="@+id/RemoteBackupNow"
+                layout="@layout/preference" />
+
+            <include
+                android:id="@+id/RemoteRestore"
+                layout="@layout/preference" />
+
+        </LinearLayout>
+
+    </LinearLayout>
+
+</androidx.core.widget.NestedScrollView>

@@ -279,7 +279,7 @@ suspend fun ContextWrapper.importZip(
                                 )
                                 val renamedImages = originalImageNames.zip(
                                     baseNote.images.map { it.localName }
-                                ).toMap()
+                                ).filter { (old, new) -> old != new }.toMap()
                                 val originalFileNames = baseNote.files.map { it.localName }
                                 importFiles(
                                     baseNote.files,
@@ -293,9 +293,11 @@ suspend fun ContextWrapper.importZip(
                                 )
                                 val renamedFiles = originalFileNames.zip(
                                     baseNote.files.map { it.localName }
-                                ).toMap()
-                                baseNote.spans.forEach { span ->
-                                    val key = span.inlineImage ?: return@forEach
+                                ).filter { (old, new) -> old != new }.toMap()
+                                baseNote.spans.forEach spans@{ span ->
+                                    // A legacy ZIP may list a file without actually storing it.
+                                    // Do not keep a reference to an unrelated same-name local file.
+                                    val key = span.inlineImage ?: return@spans
                                     span.inlineImage = if (key.startsWith(INLINE_FILE_PREFIX)) {
                                         renamedFiles[key.removePrefix(INLINE_FILE_PREFIX)]?.let {
                                             INLINE_FILE_PREFIX + it

@@ -223,7 +223,7 @@
     <string name="import_other">Import Notes from other App</string>
     <string name="import_settings">Import Settings</string>
     <string name="import_settings_failure">Failed to import settings, did you choose the correct file\?</string>
-    <string name="import_settings_message">In order to import settings, please choose a valid NotallyX settings JSON file</string>
+    <string name="import_settings_message">In order to import settings, please choose a valid MycNotes settings JSON file</string>
     <string name="import_settings_success">Successfully imported settings</string>
     <string name="imported_files">Files imported</string>
     <string name="imported_notes">Notes imported</string>
@@ -293,7 +293,7 @@
     <string name="none">None</string>
     <string name="not_exists">\'%1$s\' does not exist</string>
     <string name="notally" translatable="false">Notally</string>
-    <string name="notallyx_raw_database" translatable="false">NotallyX Raw Database</string>
+    <string name="notallyx_raw_database" translatable="false">MycNotes Raw Database</string>
     <string name="note">Note</string>
     <string name="note_text_too_long_truncated">Text too long, truncated to %1$d characters</string>
     <string name="note_too_big_truncating">Note is too big to save, it was truncated to %1$s characters (was: %2$s)</string>
