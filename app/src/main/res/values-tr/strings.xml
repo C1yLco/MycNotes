@@ -221,7 +221,7 @@
     <string name="import_other">Diğer Uygulamadan Notları İçe Aktar</string>
     <string name="import_settings">Ayarları İçe Aktar</string>
     <string name="import_settings_failure">Ayarlar içe aktarılamadı; doğru dosyayı seçtiniz mi\?</string>
-    <string name="import_settings_message">Ayarları içe aktarmak için lütfen geçerli bir NotallyX ayarları JSON dosyası seçin</string>
+    <string name="import_settings_message">Ayarları içe aktarmak için lütfen geçerli bir MycNotes ayarları JSON dosyası seçin</string>
     <string name="import_settings_success">Ayarlar başarıyla içe aktarıldı</string>
     <string name="imported_files">İçe aktarılan dosyalar</string>
     <string name="imported_notes">İçe aktarılan notlar</string>

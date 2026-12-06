@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="overview_glass_highlight">#F7FFFFFF</color>
+    <color name="overview_glass_surface">#BCE3E6EF</color>
+    <color name="overview_glass_edge">#EDFFFFFF</color>
+    <color name="overview_glass_selected">#F2FFFFFF</color>
+    <color name="overview_glass_selected_edge">#9CD4DAE5</color>
+    <style name="Design.OverviewGlassSegment" parent="FilterChip">
+        <item name="chipMinHeight">48dp</item>
+        <item name="chipBackgroundColor">@color/overview_glass_segment</item>
+        <item name="chipStrokeWidth">1dp</item>
+        <item name="chipStrokeColor">@color/overview_glass_segment_edge</item>
+    </style>
+</resources>

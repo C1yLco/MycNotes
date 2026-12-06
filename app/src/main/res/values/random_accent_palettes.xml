@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="AccentPaletteBlue">
+        <item name="notesAccentAction">#2354A4</item>
+        <item name="notesAccentFill">#74A7FC</item>
+        <item name="notesAccentOnFill">#091B38</item>
+        <item name="notesAccentOnAction">#FFFFFF</item>
+        <item name="notesAccentSelection">#DAE8FF</item>
+        <item name="notesAccentHighlight">#4574A7FC</item>
+    </style>
+    <style name="AccentPaletteTeal">
+        <item name="notesAccentAction">#006858</item>
+        <item name="notesAccentFill">#5FD6BC</item>
+        <item name="notesAccentOnFill">#032B22</item>
+        <item name="notesAccentOnAction">#FFFFFF</item>
+        <item name="notesAccentSelection">#C9F3E9</item>
+        <item name="notesAccentHighlight">#455FD6BC</item>
+    </style>
+    <style name="AccentPaletteLeaf">
+        <item name="notesAccentAction">#316218</item>
+        <item name="notesAccentFill">#95CC6B</item>
+        <item name="notesAccentOnFill">#13270B</item>
+        <item name="notesAccentOnAction">#FFFFFF</item>
+        <item name="notesAccentSelection">#E0F0D5</item>
+        <item name="notesAccentHighlight">#4595CC6B</item>
+    </style>
+    <style name="AccentPaletteViolet">
+        <item name="notesAccentAction">#65428C</item>
+        <item name="notesAccentFill">#BA9CEE</item>
+        <item name="notesAccentOnFill">#26183E</item>
+        <item name="notesAccentOnAction">#FFFFFF</item>
+        <item name="notesAccentSelection">#EDE2FF</item>
+        <item name="notesAccentHighlight">#45BA9CEE</item>
+    </style>
+    <style name="AccentPaletteRose">
+        <item name="notesAccentAction">#8F3157</item>
+        <item name="notesAccentFill">#EC96B6</item>
+        <item name="notesAccentOnFill">#3C1124</item>
+        <item name="notesAccentOnAction">#FFFFFF</item>
+        <item name="notesAccentSelection">#F8DEEA</item>
+        <item name="notesAccentHighlight">#45EC96B6</item>
+    </style>
+    <style name="AccentPaletteIndigo">
+        <item name="notesAccentAction">#424E97</item>
+        <item name="notesAccentFill">#9DA9F5</item>
+        <item name="notesAccentOnFill">#14214B</item>
+        <item name="notesAccentOnAction">#FFFFFF</item>
+        <item name="notesAccentSelection">#E1E5FF</item>
+        <item name="notesAccentHighlight">#459DA9F5</item>
+    </style>
+</resources>

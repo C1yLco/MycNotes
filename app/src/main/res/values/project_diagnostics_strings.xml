@@ -1,0 +1,8 @@
+<resources>
+    <string name="project_crash_export_backup_message">Choose %1$s to try to create a backup. If the data is damaged, the backup may fail. You can review and copy the crash log.</string>
+    <string name="project_crash_export_backup">The backup could not be exported. Use %1$s to try exporting the raw database instead. It contains note data but not attachments.</string>
+    <string name="project_crash_export_backup_failed">The backup could not be exported. You can copy the diagnostics from this screen.</string>
+    <string name="project_crash_export_raw_backup_failed">The database could not be exported. A copy of the raw database files is available at %1$s.</string>
+    <string name="project_biometrics_setup_failure_encrypt">The database could not be encrypted. You can copy the diagnostics from this screen.</string>
+    <string name="project_biometrics_setup_failure_decrypt">The database could not be decrypted. You can copy the diagnostics from this screen.</string>
+</resources>

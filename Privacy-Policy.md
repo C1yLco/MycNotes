@@ -12,8 +12,10 @@ MycNotes retains Android's `INTERNET` permission to support these optional backu
 
 When you use remote backup, your chosen storage provider receives your connection details and encrypted backup files. The provider can see metadata such as your IP address, backup size, and time of access. If you open a link in another app or choose a document provider to import, export, or store files, that app or provider may use its own network connection and privacy policy. Android's system backup is managed separately by Android.
 
-The recent network activity log keeps the last 50 authorized request attempts on this device. Each entry includes the time, destination host, and purpose. The log omits paths, credentials, and note contents. Entries record attempts and can include failed connections.
+The recent network activity log keeps the last 50 authorized request attempts on this device. Each entry includes the time, destination host and port, and purpose. If HTTPS is authenticated, it also records whether the request used standard HTTPS, verified hybrid PQ/T, or permitted standard HTTPS fallback. The log omits paths, credentials, and note contents. Entries record attempts and can include failed connections.
 
-### Contact Us
+### Project information
 
-The upstream NotallyX privacy policy, effective 2024-10-30, lists philkeyplaystore@gmail.com as the contact for NotallyX privacy questions.
+See the [MycNotes source repository](https://github.com/C1yLco/MycNotes). The
+upstream [NotallyX privacy policy](https://github.com/Crustack/NotallyX/blob/main/Privacy-Policy.md)
+describes a different app.

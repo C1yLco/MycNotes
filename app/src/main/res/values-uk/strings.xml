@@ -225,7 +225,7 @@
     <string name="import_other">Імпортувати нотатки з іншого додатка</string>
     <string name="import_settings">Імпорт налаштувань</string>
     <string name="import_settings_failure">Не вдалося імпортувати налаштування. Можливо, вибрано некоректний файл.</string>
-    <string name="import_settings_message">Щоб імпортувати налаштування, виберіть коректний JSON-файл налаштувань NotallyX.</string>
+    <string name="import_settings_message">Щоб імпортувати налаштування, виберіть коректний JSON-файл налаштувань MycNotes.</string>
     <string name="import_settings_success">Налаштування успішно імпортовано</string>
     <string name="imported_files">Файли імпортовано</string>
     <string name="imported_notes">Нотатки імпортовано</string>

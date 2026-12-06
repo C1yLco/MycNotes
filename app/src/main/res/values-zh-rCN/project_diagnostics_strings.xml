@@ -1,0 +1,8 @@
+<resources>
+    <string name="project_crash_export_backup_message">选择“%1$s”尝试备份。如果数据已损坏，备份可能无法完成。你可以查看并复制崩溃日志。</string>
+    <string name="project_crash_export_backup">备份导出失败。可以通过“%1$s”尝试导出原始数据库。原始数据库包含笔记数据，但不包含附件。</string>
+    <string name="project_crash_export_backup_failed">备份导出失败。你可以在此界面复制诊断信息。</string>
+    <string name="project_crash_export_raw_backup_failed">数据库导出失败。原始数据库文件的副本位于 %1$s。</string>
+    <string name="project_biometrics_setup_failure_encrypt">数据库加密失败。你可以在此界面复制诊断信息。</string>
+    <string name="project_biometrics_setup_failure_decrypt">数据库解密失败。你可以在此界面复制诊断信息。</string>
+</resources>

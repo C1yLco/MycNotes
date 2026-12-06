@@ -2,9 +2,12 @@ package com.philkes.notallyx.presentation.activity.main
 
 import android.content.DialogInterface
 import android.content.Intent
+import android.graphics.Rect
 import android.os.SystemClock
 import android.view.View
 import android.view.ViewGroup
+import android.widget.CheckBox
+import android.widget.EditText
 import androidx.annotation.IdRes
 import androidx.appcompat.app.AlertDialog
 import androidx.core.view.children
@@ -47,6 +50,7 @@ import com.philkes.notallyx.databinding.DialogDatabaseRecoveryPasswordBinding
 import com.philkes.notallyx.databinding.DialogRemoteBackupBinding
 import com.philkes.notallyx.presentation.activity.main.MainActivity.Companion.EXTRA_FRAGMENT_TO_OPEN
 import com.philkes.notallyx.presentation.activity.main.fragment.settings.createRemoteBackupDialog
+import com.philkes.notallyx.presentation.activity.main.fragment.settings.showRestorePasswordDialog
 import com.philkes.notallyx.presentation.activity.note.EditActivity.Companion.EXTRA_SELECTED_BASE_NOTE
 import com.philkes.notallyx.presentation.activity.note.EditListActivity
 import com.philkes.notallyx.presentation.activity.note.EditNoteActivity
@@ -75,6 +79,7 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
 import org.hamcrest.Matchers.allOf
 import org.hamcrest.Matchers.containsString
+import org.hamcrest.Matchers.not
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -352,6 +357,7 @@ class ScreenshotTests {
 
                 scenario.onActivity { it.navigateWithAnimation(R.id.Settings) }
                 onView(withContentDescription(R.string.notes_sorted_by)).check(doesNotExist())
+                onView(withId(R.id.OpenNotesSettings)).perform(scrollTo(), click())
                 onView(withId(R.id.NotesSortOrder)).perform(scrollTo(), click())
                 onView(withText(R.string.title)).inRoot(isDialog()).check(matches(isChecked()))
                 onView(withText(R.string.ascending)).inRoot(isDialog()).check(matches(isChecked()))
@@ -376,20 +382,29 @@ class ScreenshotTests {
                 putExtra(EXTRA_FRAGMENT_TO_OPEN, R.id.Settings)
             }
         ActivityScenario.launch<MainActivity>(intent).use { scenario ->
+            onView(withId(R.id.OpenAppearanceSettings)).perform(scrollTo(), click())
+            onView(withId(R.id.OledBlack)).perform(scrollTo()).check(matches(isDisplayed()))
+            onView(withId(R.id.RandomAccent)).perform(scrollTo()).check(matches(isDisplayed()))
+            androidx.test.espresso.Espresso.pressBack()
+            onView(withId(R.id.OpenNotesSettings)).perform(scrollTo(), click())
+            onView(withId(R.id.MaxTitle)).perform(scrollTo()).check(matches(isDisplayed()))
+            androidx.test.espresso.Espresso.pressBack()
+            onView(withId(R.id.OpenPrivacySettings)).perform(scrollTo(), click())
             onView(withId(R.id.BackupNetwork))
                 .check(matches(hasDescendant(withText(R.string.network_backup_access))))
             onView(withId(R.id.NetworkActivity))
                 .check(matches(hasDescendant(withText(R.string.network_activity))))
-            onView(withId(R.id.RemoteDestination))
-                .check(matches(hasDescendant(withText(R.string.remote_destination))))
+            androidx.test.espresso.Espresso.pressBack()
+            onView(withId(R.id.OpenDataSettings)).perform(scrollTo(), click())
             onView(withId(R.id.AttachmentEncryption))
                 .check(matches(hasDescendant(withText(R.string.attachment_encryption))))
-            onView(withId(R.id.BackupVerificationStatus))
-                .check(
-                    matches(
-                        withText(containsString(context.getString(R.string.backup_verification_pending)))
-                    )
-                )
+            androidx.test.espresso.Espresso.pressBack()
+            onView(withId(R.id.OpenAboutSettings)).perform(scrollTo(), click())
+            onView(withId(R.id.ViewLogs)).check(matches(withText(R.string.settings_diagnostics)))
+            onView(withId(R.id.SourceCode)).check(matches(withText(R.string.source_code)))
+            androidx.test.espresso.Espresso.pressBack()
+            onView(withId(R.id.RemoteDestination)).check(doesNotExist())
+            onView(withId(R.id.BackupVerificationStatus)).check(doesNotExist())
             onView(isRoot())
                 .captureRoboImage(
                     "${ScreenshotTests::class.java.simpleName}/settings/00_initial.png"
@@ -400,6 +415,126 @@ class ScreenshotTests {
                     "${ScreenshotTests::class.java.simpleName}/settings/${"%02d".format(it)}_settings_scroll.png"
                 },
             )
+            onView(withId(R.id.OpenBackupSettings)).perform(scrollTo(), click())
+            onView(withId(R.id.RemoteDestination))
+                .check(matches(hasDescendant(withText(R.string.remote_destination))))
+            onView(withId(R.id.BackupPassword))
+                .check(matches(hasDescendant(withText(R.string.backup_password))))
+            onView(withId(R.id.BackupVerificationStatus))
+                .check(
+                    matches(
+                        withText(containsString(context.getString(R.string.backup_verification_pending)))
+                    )
+                )
+
+        }
+    }
+
+    @Test
+    fun backupRestoreCanUsePresetOrSeparateManualPassword() {
+        val preset = "Preset used to create later backups"
+        val earlierPassword = "Original password from an older backup"
+        val credentials = mutableListOf<Pair<String, Boolean>>()
+        val intent =
+            Intent(context, MainActivity::class.java).apply {
+                putExtra(EXTRA_FRAGMENT_TO_OPEN, R.id.BackupSettings)
+            }
+        ActivityScenario.launch<MainActivity>(intent).use { scenario ->
+            scenario.onActivity { activity ->
+                fun prompt(requirePassword: Boolean) =
+                    showRestorePasswordDialog(
+                        activity,
+                        activity.layoutInflater,
+                        preset,
+                        requirePassword,
+                    ) { password, checkDuplicates ->
+                        credentials.add(password to checkDuplicates)
+                    }
+
+                val presetDialog = prompt(requirePassword = false)
+                assertTrue(presetDialog.findViewById<CheckBox>(R.id.UseBackupPreset)!!.isChecked)
+                assertTrue(presetDialog.findViewById<EditText>(R.id.InputText)!!.text.isEmpty())
+                presetDialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick()
+
+                val manualDialog = prompt(requirePassword = true)
+                manualDialog.findViewById<CheckBox>(R.id.UseBackupPreset)!!.isChecked = false
+                val input = manualDialog.findViewById<EditText>(R.id.InputText)!!
+                assertFalse(input.isSaveEnabled)
+                manualDialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick()
+                assertTrue(manualDialog.isShowing)
+                input.setText(earlierPassword)
+                manualDialog.findViewById<CheckBox>(R.id.CheckDuplicates)!!.isChecked = false
+                manualDialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick()
+                assertTrue(input.text.isEmpty())
+
+                val plaintextDialog = prompt(requirePassword = false)
+                plaintextDialog.findViewById<CheckBox>(R.id.UseBackupPreset)!!.isChecked = false
+                plaintextDialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick()
+            }
+        }
+        assertEquals(
+            listOf(preset to true, earlierPassword to false, "" to true),
+            credentials,
+        )
+    }
+
+    @Test
+    fun overviewGlassFilterSitsBelowTheListAndAwayFromCreateButtons() {
+        val intent =
+            Intent(context, MainActivity::class.java).putExtra(EXTRA_FRAGMENT_TO_OPEN, R.id.Notes)
+        ActivityScenario.launch<MainActivity>(intent).use { scenario ->
+            onView(withId(R.id.OverviewTypeFilter)).check(matches(isDisplayed()))
+            onView(withId(R.id.overview_filter_all)).check(matches(isChecked()))
+            onView(withId(R.id.TakeNote)).check(matches(isDisplayed()))
+            onView(withId(R.id.MakeList)).check(matches(isDisplayed()))
+            var normalFabBottom = 0
+            scenario.onActivity { activity ->
+                val selector = activity.findViewById<ViewGroup>(R.id.OverviewTypeFilter)
+                val notes = activity.findViewById<View>(R.id.MainListView)
+                normalFabBottom = activity.findViewById<View>(R.id.TakeNote).bottom
+                assertTrue(notes.height > 0)
+                assertTrue(notes.bottom <= selector.top)
+                assertEquals(
+                    listOf(
+                        R.id.overview_filter_tasks,
+                        R.id.overview_filter_notes,
+                        R.id.overview_filter_all,
+                    ),
+                    selector.children.map { it.id }.toList(),
+                )
+                val selectorBounds = Rect()
+                assertTrue(selector.getGlobalVisibleRect(selectorBounds))
+                for (id in listOf(R.id.TakeNote, R.id.MakeList)) {
+                    val bounds = Rect()
+                    if (activity.findViewById<View>(id).getGlobalVisibleRect(bounds)) {
+                        assertFalse(Rect.intersects(selectorBounds, bounds))
+                    }
+                }
+            }
+            onView(withId(R.id.overview_filter_tasks)).perform(click()).check(matches(isChecked()))
+            onView(withId(R.id.TakeNote)).check(matches(not(isDisplayed())))
+            onView(withId(R.id.MakeList)).check(matches(isDisplayed()))
+            scenario.onActivity { activity ->
+                assertEquals(normalFabBottom, activity.findViewById<View>(R.id.MakeList).bottom)
+            }
+
+            scenario.recreate()
+            onView(withId(R.id.overview_filter_tasks)).check(matches(isChecked()))
+            onView(withId(R.id.TakeNote)).check(matches(not(isDisplayed())))
+            onView(withId(R.id.MakeList)).check(matches(isDisplayed()))
+
+            scenario.onActivity { it.navigateWithAnimation(R.id.Unlabeled) }
+            onView(withId(R.id.TakeNote)).check(matches(isDisplayed()))
+            onView(withId(R.id.MakeList)).check(matches(isDisplayed()))
+            scenario.onActivity { it.navigateWithAnimation(R.id.Notes) }
+            onView(withId(R.id.overview_filter_tasks)).check(matches(isChecked()))
+
+            onView(withId(R.id.overview_filter_notes)).perform(click()).check(matches(isChecked()))
+            onView(withId(R.id.TakeNote)).check(matches(isDisplayed()))
+            onView(withId(R.id.MakeList)).check(matches(not(isDisplayed())))
+            onView(withId(R.id.overview_filter_all)).perform(click()).check(matches(isChecked()))
+            onView(withId(R.id.TakeNote)).check(matches(isDisplayed()))
+            onView(withId(R.id.MakeList)).check(matches(isDisplayed()))
         }
     }
 

@@ -221,7 +221,7 @@
     <string name="import_other">Nhập ghi chú từ các ứng dụng khác</string>
     <string name="import_settings">Nhập thiết lập cài đặt</string>
     <string name="import_settings_failure">Nhập thiết lập cài đặt thất bại, bại chọn đúng tệp chứ\?</string>
-    <string name="import_settings_message">Để nhập thiết lập cài đặt, hãy chọn tệp cài đặt NotallyX JSON hợp lệ</string>
+    <string name="import_settings_message">Để nhập thiết lập cài đặt, hãy chọn tệp cài đặt MycNotes JSON hợp lệ</string>
     <string name="import_settings_success">Nhập thiết lập cài đặt thành công</string>
     <string name="imported_files">Tệp đã nhập</string>
     <string name="imported_notes">Ghi chú đã nhập</string>

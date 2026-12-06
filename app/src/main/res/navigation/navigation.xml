@@ -71,6 +71,66 @@
         android:label="@string/settings" />
 
     <fragment
+        android:id="@+id/AppearanceSettings"
+        android:name="com.philkes.notallyx.presentation.activity.main.fragment.settings.SettingsFragment"
+        android:label="@string/appearance">
+        <argument
+            android:name="settingsPage"
+            android:defaultValue="Appearance"
+            app:argType="string" />
+    </fragment>
+
+    <fragment
+        android:id="@+id/NotesSettings"
+        android:name="com.philkes.notallyx.presentation.activity.main.fragment.settings.SettingsFragment"
+        android:label="@string/settings_notes_and_lists">
+        <argument
+            android:name="settingsPage"
+            android:defaultValue="Notes"
+            app:argType="string" />
+    </fragment>
+
+    <fragment
+        android:id="@+id/PrivacySettings"
+        android:name="com.philkes.notallyx.presentation.activity.main.fragment.settings.SettingsFragment"
+        android:label="@string/settings_privacy_and_security">
+        <argument
+            android:name="settingsPage"
+            android:defaultValue="Privacy"
+            app:argType="string" />
+    </fragment>
+
+    <fragment
+        android:id="@+id/DataSettings"
+        android:name="com.philkes.notallyx.presentation.activity.main.fragment.settings.SettingsFragment"
+        android:label="@string/settings_data_management">
+        <argument
+            android:name="settingsPage"
+            android:defaultValue="Data"
+            app:argType="string" />
+    </fragment>
+
+    <fragment
+        android:id="@+id/AboutSettings"
+        android:name="com.philkes.notallyx.presentation.activity.main.fragment.settings.SettingsFragment"
+        android:label="@string/about">
+        <argument
+            android:name="settingsPage"
+            android:defaultValue="About"
+            app:argType="string" />
+    </fragment>
+
+    <fragment
+        android:id="@+id/BackupSettings"
+        android:name="com.philkes.notallyx.presentation.activity.main.fragment.settings.SettingsFragment"
+        android:label="@string/backup_and_restore">
+        <argument
+            android:name="isBackupSettings"
+            android:defaultValue="true"
+            app:argType="boolean" />
+    </fragment>
+
+    <fragment
         android:id="@+id/Search"
         android:name="com.philkes.notallyx.presentation.activity.main.fragment.SearchFragment">
         <argument

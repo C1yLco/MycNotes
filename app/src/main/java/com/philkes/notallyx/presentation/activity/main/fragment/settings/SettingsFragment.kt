@@ -1,8 +1,6 @@
 package com.philkes.notallyx.presentation.activity.main.fragment.settings
 
 import android.Manifest
-import android.app.Application
-import android.content.ActivityNotFoundException
 import android.content.ContextWrapper
 import android.content.Intent
 import android.content.Intent.ACTION_OPEN_DOCUMENT_TREE
@@ -12,8 +10,6 @@ import android.os.Build
 import android.os.Bundle
 import android.provider.DocumentsContract
 import android.provider.Settings
-import android.text.InputType
-import android.text.method.PasswordTransformationMethod
 import android.util.Log
 import android.view.LayoutInflater
 import android.view.View
@@ -25,21 +21,21 @@ import androidx.core.net.toUri
 import androidx.core.view.isVisible
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.lifecycleScope
+import androidx.navigation.fragment.findNavController
 import androidx.work.ExistingWorkPolicy
 import androidx.work.WorkManager
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
-import com.google.android.material.textfield.TextInputLayout.END_ICON_PASSWORD_TOGGLE
 import com.philkes.notallyx.R
 import com.philkes.notallyx.cancelAutoRemoveOldDeletedNotes
 import com.philkes.notallyx.data.imports.Display
 import com.philkes.notallyx.data.imports.FOLDER_OR_FILE_MIMETYPE
 import com.philkes.notallyx.data.imports.ImportSource
 import com.philkes.notallyx.data.imports.txt.APPLICATION_TEXT_MIME_TYPES
-import com.philkes.notallyx.databinding.DialogImportBinding
+import com.philkes.notallyx.databinding.FragmentBackupSettingsBinding
 import com.philkes.notallyx.databinding.FragmentSettingsBinding
+import com.philkes.notallyx.databinding.PreferenceBinding
 import com.philkes.notallyx.presentation.activity.DatabaseAction
 import com.philkes.notallyx.presentation.activity.DatabaseTransitionActivity
-import com.philkes.notallyx.presentation.activity.main.MainActivity
 import com.philkes.notallyx.presentation.format
 import com.philkes.notallyx.presentation.getQuantityStringPlain
 import com.philkes.notallyx.presentation.repeatOnLifecycleScope
@@ -52,7 +48,6 @@ import com.philkes.notallyx.presentation.showToast
 import com.philkes.notallyx.presentation.view.misc.TextWithIconAdapter
 import com.philkes.notallyx.presentation.viewmodel.main.fragment.SettingsViewModel
 import com.philkes.notallyx.presentation.viewmodel.preference.BiometricLock
-import com.philkes.notallyx.presentation.viewmodel.preference.Constants.PASSWORD_EMPTY
 import com.philkes.notallyx.presentation.viewmodel.preference.LongPreference
 import com.philkes.notallyx.presentation.viewmodel.preference.NotallyXPreferences
 import com.philkes.notallyx.presentation.viewmodel.preference.NotallyXPreferences.Companion.EMPTY_PATH
@@ -60,19 +55,18 @@ import com.philkes.notallyx.presentation.viewmodel.preference.PeriodicBackup
 import com.philkes.notallyx.presentation.viewmodel.preference.PeriodicBackup.Companion.BACKUP_MAX_MIN
 import com.philkes.notallyx.presentation.viewmodel.preference.PeriodicBackup.Companion.BACKUP_PERIOD_DAYS_MIN
 import com.philkes.notallyx.presentation.viewmodel.preference.PeriodicBackupsPreference
+import com.philkes.notallyx.presentation.viewmodel.preference.usesDarkPalette
 import com.philkes.notallyx.scheduleAutoRemoveOldDeletedNotes
 import com.philkes.notallyx.utils.MIME_TYPE_JSON
 import com.philkes.notallyx.utils.MIME_TYPE_ZIP
 import com.philkes.notallyx.utils.backup.exportPreferences
+import com.philkes.notallyx.utils.backup.isBackupPasswordSet
 import com.philkes.notallyx.utils.catchNoBrowserInstalled
-import com.philkes.notallyx.utils.copyToClipBoard
 import com.philkes.notallyx.utils.getExternalCrashesDirectory
 import com.philkes.notallyx.utils.getExtraBooleanFromBundleOrIntent
-import com.philkes.notallyx.utils.getLastExceptionLog
-import com.philkes.notallyx.utils.getLogFile
 import com.philkes.notallyx.utils.getUriForFile
+import com.philkes.notallyx.utils.isSystemInDarkMode
 import com.philkes.notallyx.utils.openExternalMediaFolder
-import com.philkes.notallyx.utils.reportBug
 import com.philkes.notallyx.utils.security.ATTACHMENT_MIGRATION
 import com.philkes.notallyx.utils.security.AttachmentStorage
 import com.philkes.notallyx.utils.security.AuthenticatorProvider
@@ -91,6 +85,8 @@ import org.koin.androidx.viewmodel.ext.android.viewModel
 class SettingsFragment : Fragment() {
 
     private val model: SettingsViewModel by viewModel()
+    private val settingsPage get() = arguments?.getString("settingsPage")
+    private val isBackupSettings get() = arguments?.getBoolean("isBackupSettings") == true
 
     private lateinit var importBackupActivityResultLauncher: ActivityResultLauncher<Intent>
     private lateinit var importRawDatabaseActivityResultLauncher: ActivityResultLauncher<Intent>
@@ -109,28 +105,32 @@ class SettingsFragment : Fragment() {
         container: ViewGroup?,
         savedInstanceState: Bundle?,
     ): View {
-        val binding = FragmentSettingsBinding.inflate(inflater)
-        model.preferences.apply {
-            setupAppearance(binding)
-            setupStartupSplash(binding)
-            setupContentDensity(binding)
-            setupBackup(binding)
-            setupAutoBackups(binding)
-            setupSecurity(binding)
-            setupSettings(binding)
+        return if (isBackupSettings) {
+            FragmentBackupSettingsBinding.inflate(inflater, container, false).root
+        } else {
+            FragmentSettingsBinding.inflate(inflater, container, false).root
         }
-        setupAbout(binding)
-        return binding.root
     }
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
-        setupRemoteBackup(FragmentSettingsBinding.bind(view), model.preferences) { config, backup ->
-            promptBackupPassword { password, checkDuplicates ->
-                model.importRemoteBackup(config, backup, password, checkDuplicates)
-            }
-        }
         setupActivityResultLaunchers()
+        if (isBackupSettings) {
+            val binding = FragmentBackupSettingsBinding.bind(view)
+            model.preferences.apply {
+                setupBackup(binding)
+                setupAutoBackups(binding)
+                setupBackupEncryption(binding)
+            }
+            setupRemoteBackup(binding, model.preferences) { config, backup ->
+                promptBackupPassword(requirePassword = true) { password, checkDuplicates ->
+                    model.importRemoteBackup(config, backup, password, checkDuplicates)
+                }
+            }
+        } else {
+            val binding = FragmentSettingsBinding.bind(view)
+            setupSettingsSections(binding)
+        }
         val showImportBackupsFolder =
             getExtraBooleanFromBundleOrIntent(
                 savedInstanceState,
@@ -143,6 +143,60 @@ class SettingsFragment : Fragment() {
                     requireContext(),
                     askForUriPermissions = ::askForUriPermissions,
                 )
+            }
+        }
+    }
+
+
+    private fun setupSettingsSections(binding: FragmentSettingsBinding) {
+        val page = settingsPage
+        binding.SettingsCategories.isVisible = page == null
+        binding.SettingsHeaderAppearance.isVisible = page == "Appearance"
+        binding.SettingsGroupAppearance.isVisible = page == "Appearance"
+        binding.SettingsHeaderStartupSplashTitle.isVisible = page == "Appearance"
+        binding.SettingsGroupStartupSplashTitle.isVisible = page == "Appearance"
+        binding.SettingsHeaderBehaviour.isVisible = page == "Notes"
+        binding.SettingsGroupBehaviour.isVisible = page == "Notes"
+        binding.SettingsHeaderContentDensity.isVisible = page == "Notes"
+        binding.SettingsGroupContentDensity.isVisible = page == "Notes"
+        binding.SettingsHeaderNetworkPrivacy.isVisible = page == "Privacy"
+        binding.SettingsGroupNetworkPrivacy.isVisible = page == "Privacy"
+        binding.SettingsHeaderSecurity.isVisible = page == "Privacy"
+        binding.SettingsGroupSecurity.isVisible = page == "Privacy"
+        binding.SettingsHeaderSettings.isVisible = page == "Data"
+        binding.SettingsGroupSettings.isVisible = page == "Data"
+        binding.SettingsHeaderAbout.isVisible = page == "About"
+        binding.SettingsGroupAbout.isVisible = page == "About"
+
+        if (page == null) {
+            fun open(row: PreferenceBinding, title: Int, summary: Int, destination: Int) {
+                row.Title.setText(title)
+                row.Value.setText(summary)
+                row.root.setOnClickListener { findNavController().navigate(destination) }
+            }
+            open(binding.OpenAppearanceSettings, R.string.appearance, R.string.settings_appearance_summary, R.id.AppearanceSettings)
+            open(binding.OpenNotesSettings, R.string.settings_notes_and_lists, R.string.settings_notes_summary, R.id.NotesSettings)
+            open(binding.OpenBackupSettings, R.string.backup_and_restore, R.string.settings_backup_summary, R.id.BackupSettings)
+            open(binding.OpenPrivacySettings, R.string.settings_privacy_and_security, R.string.settings_privacy_summary, R.id.PrivacySettings)
+            open(binding.OpenDataSettings, R.string.settings_data_management, R.string.settings_data_summary, R.id.DataSettings)
+            open(binding.OpenAboutSettings, R.string.about, R.string.settings_about_summary, R.id.AboutSettings)
+
+        } else {
+            when (page) {
+                "Appearance" -> model.preferences.apply {
+                    setupAppearance(binding)
+                    setupStartupSplash(binding)
+                }
+                "Notes" -> model.preferences.apply {
+                    setupNotesBehaviour(binding)
+                    setupContentDensity(binding)
+                }
+                "Privacy" -> {
+                    model.preferences.setupSecurity(binding)
+                    setupNetworkPrivacy(binding)
+                }
+                "Data" -> model.preferences.setupSettings(binding)
+                "About" -> setupAbout(binding)
             }
         }
     }
@@ -275,35 +329,17 @@ class SettingsFragment : Fragment() {
         }
     }
 
-    private fun promptBackupPassword(onImport: (String, Boolean) -> Unit) {
-        val layout = DialogImportBinding.inflate(layoutInflater, null, false)
-        val password = model.preferences.backupPassword.value
-        layout.InputText.apply {
-            isSaveEnabled = false
-            if (password != PASSWORD_EMPTY) {
-                setText(password)
-            }
-            setRawInputType(
-                InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
-            )
-            transformationMethod = PasswordTransformationMethod.getInstance()
-        }
-        layout.InputTextLayout.endIconMode = END_ICON_PASSWORD_TOGGLE
-        layout.Message.apply {
-            setText(R.string.import_backup_password_hint)
-            visibility = View.VISIBLE
-        }
-        MaterialAlertDialogBuilder(requireContext())
-            .setTitle(R.string.backup_password)
-            .setView(layout.root)
-            .setPositiveButton(R.string.import_backup) { dialog, _ ->
-                dialog.cancel()
-                val usedPassword = layout.InputText.text.toString()
-                val checkDuplicates = layout.CheckDuplicates.isChecked
-                onImport(usedPassword, checkDuplicates)
-            }
-            .setCancelButton()
-            .show()
+    private fun promptBackupPassword(
+        requirePassword: Boolean = false,
+        onImport: (String, Boolean) -> Unit,
+    ) {
+        showRestorePasswordDialog(
+            requireContext(),
+            layoutInflater,
+            model.preferences.backupPassword.value,
+            requirePassword,
+            onImport,
+        )
     }
 
     private fun NotallyXPreferences.setupStartupSplash(binding: FragmentSettingsBinding) {
@@ -355,19 +391,29 @@ class SettingsFragment : Fragment() {
                         layoutInflater,
                     ) { newThemeValue ->
                         model.savePreference(theme, newThemeValue)
-                        val packageManager = requireContext().packageManager
-                        val intent =
-                            packageManager.getLaunchIntentForPackage(
-                                requireContext().packageName
-                            )
-                        val componentName = intent!!.component
-                        val mainIntent =
-                            Intent.makeRestartActivityTask(componentName).apply {
-                                putExtra(MainActivity.EXTRA_FRAGMENT_TO_OPEN, R.id.Settings)
+                    }
+                }
+            }
+
+            launch {
+                oledBlack.flow.collect { enabled ->
+                    binding.OledBlack.apply {
+                        setup(oledBlack, enabled, requireContext(), layoutInflater) { checked ->
+                            if (checked != oledBlack.value) {
+                                viewLifecycleOwner.lifecycleScope.launch {
+                                    withContext(Dispatchers.IO) { oledBlack.save(checked) }
+                                    activity?.let { current ->
+                                        if (theme.value.usesDarkPalette(current.isSystemInDarkMode())) {
+                                            current.recreate()
+                                        }
+                                    }
+                                }
                             }
-                        mainIntent.setPackage(requireContext().packageName)
-                        requireContext().startActivity(mainIntent)
-                        Runtime.getRuntime().exit(0)
+                        }
+                        Value.setText(
+                            if (enabled) R.string.theme_oled_black_only_dark else R.string.disabled
+                        )
+                        root.setOnClickListener { Toggle.isChecked = !Toggle.isChecked }
                     }
                 }
             }
@@ -433,6 +479,25 @@ class SettingsFragment : Fragment() {
             }
 
             launch {
+                randomAccent.flow.collect { enabled ->
+                    binding.RandomAccent.apply {
+                        setup(randomAccent, enabled, requireContext(), layoutInflater) { checked ->
+                            if (checked != randomAccent.value) {
+                                viewLifecycleOwner.lifecycleScope.launch {
+                                    withContext(Dispatchers.IO) { randomAccent.save(checked) }
+                                    activity?.recreate()
+                                }
+                            }
+                        }
+                        Value.setText(
+                            if (enabled) R.string.random_accent_summary else R.string.disabled
+                        )
+                        root.setOnClickListener { Toggle.isChecked = !Toggle.isChecked }
+                    }
+                }
+            }
+
+            launch {
                 alwaysShowSearchBar.flow.collect { value ->
                     binding.ShowSearchInTopBar.setup(
                         alwaysShowSearchBar,
@@ -446,6 +511,11 @@ class SettingsFragment : Fragment() {
                 }
             }
 
+        }
+    }
+
+    private fun NotallyXPreferences.setupNotesBehaviour(binding: FragmentSettingsBinding) {
+        viewLifecycleOwner.repeatOnLifecycleScope {
             launch {
                 notesSorting.flow.collect { notesSort ->
                     binding.NotesSortOrder.setup(
@@ -581,7 +651,7 @@ class SettingsFragment : Fragment() {
         }
     }
 
-    private fun NotallyXPreferences.setupBackup(binding: FragmentSettingsBinding) {
+    private fun NotallyXPreferences.setupBackup(binding: FragmentBackupSettingsBinding) {
         binding.apply {
             ImportBackup.setOnClickListener {
                 val intent =
@@ -603,16 +673,12 @@ class SettingsFragment : Fragment() {
                 importBackupActivityResultLauncher.launch(intent)
             }
             ImportOther.setOnClickListener { importFromOtherApp() }
-            ExportBackup.setOnClickListener {
-                val intent =
-                    Intent(Intent.ACTION_OPEN_DOCUMENT_TREE)
-                exportBackupActivityResultLauncher.launch(intent)
-            }
+            ExportBackup.setOnClickListener { startBackupExport() }
         }
         model.importProgress.setupImportProgressDialog(this@SettingsFragment)
     }
 
-    private fun NotallyXPreferences.setupAutoBackups(binding: FragmentSettingsBinding) {
+    private fun NotallyXPreferences.setupAutoBackups(binding: FragmentBackupSettingsBinding) {
         viewLifecycleOwner.repeatOnLifecycleScope {
             launch {
                 combine(backupStatus.flow, periodicBackupLastExecution.flow) { status, periodic ->
@@ -814,7 +880,7 @@ class SettingsFragment : Fragment() {
     }
 
     private fun setupPeriodicBackup(
-        binding: FragmentSettingsBinding,
+        binding: FragmentBackupSettingsBinding,
         value: PeriodicBackup,
         backupFolder: String,
         preference: PeriodicBackupsPreference,
@@ -892,6 +958,24 @@ class SettingsFragment : Fragment() {
         }
     }
 
+    private fun NotallyXPreferences.setupBackupEncryption(binding: FragmentBackupSettingsBinding) {
+        viewLifecycleOwner.repeatOnLifecycleScope {
+            launch {
+                backupPassword.flow.collect { value ->
+                    binding.BackupPasswordRequired.isVisible = !isBackupPasswordSet(value)
+                    binding.BackupPassword.setupBackupPassword(
+                        backupPassword,
+                        value,
+                        requireContext(),
+                        layoutInflater,
+                    ) { newValue ->
+                        model.savePreference(backupPassword, newValue)
+                    }
+                }
+            }
+        }
+    }
+
     private fun NotallyXPreferences.setupSecurity(binding: FragmentSettingsBinding) {
         viewLifecycleOwner.repeatOnLifecycleScope {
             launch {
@@ -907,18 +991,6 @@ class SettingsFragment : Fragment() {
                             ::showBiometricsNotSetupDialog,
                         )
                     }
-            }
-            launch {
-                backupPassword.flow.collect { value ->
-                    binding.BackupPassword.setupBackupPassword(
-                        backupPassword,
-                        value,
-                        requireContext(),
-                        layoutInflater,
-                    ) { newValue ->
-                        model.savePreference(backupPassword, newValue)
-                    }
-                }
             }
             launch {
                 secureFlag.flow.collect { value ->
@@ -945,7 +1017,7 @@ class SettingsFragment : Fragment() {
                                 .apply {
                                     type = MIME_TYPE_JSON
                                     addCategory(Intent.CATEGORY_OPENABLE)
-                                    putExtra(Intent.EXTRA_TITLE, "NotallyX_Settings.json")
+                                    putExtra(Intent.EXTRA_TITLE, "MycNotes_Settings.json")
                                 }
                                 .wrapWithChooser(requireContext())
                         importSettingsActivityResultLauncher.launch(intent)
@@ -962,7 +1034,7 @@ class SettingsFragment : Fragment() {
                                 .apply {
                                     type = MIME_TYPE_JSON
                                     addCategory(Intent.CATEGORY_OPENABLE)
-                                    putExtra(Intent.EXTRA_TITLE, "NotallyX_Settings.json")
+                                    putExtra(Intent.EXTRA_TITLE, "MycNotes_Settings.json")
                                 }
                                 .wrapWithChooser(requireContext())
                         exportSettingsActivityResultLauncher.launch(intent)
@@ -1108,93 +1180,23 @@ class SettingsFragment : Fragment() {
 
     private fun setupAbout(binding: FragmentSettingsBinding) {
         binding.apply {
-            SendFeedback.setOnClickListener {
-                val options =
-                    arrayOf(
-                        getString(R.string.report_bug),
-                        getString(R.string.make_feature_request),
-                        getString(R.string.send_feedback),
-                    )
-                MaterialAlertDialogBuilder(requireContext())
-                    .setTitle(R.string.send_feedback)
-                    .setItems(options) { _, which ->
-                        when (which) {
-                            0 -> {
-                                val app = requireContext().applicationContext as Application
-                                val logs = app.getLastExceptionLog()
-                                reportBug(logs)
-                            }
-
-                            1 ->
-                                requireContext().catchNoBrowserInstalled {
-                                    startActivity(
-                                        Intent(
-                                                Intent.ACTION_VIEW,
-                                                Uri.parse(
-                                                    "https://github.com/Crustack/NotallyX/issues/new?labels=enhancement&template=feature_request.md"
-                                                ),
-                                            )
-                                            .wrapWithChooser(requireContext())
-                                    )
-                                }
-                            2 -> {
-                                val intent =
-                                    Intent(Intent.ACTION_SEND)
-                                        .apply {
-                                            selector =
-                                                Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:"))
-                                            putExtra(
-                                                Intent.EXTRA_EMAIL,
-                                                arrayOf("notallyx@yahoo.com"),
-                                            )
-                                            putExtra(
-                                                Intent.EXTRA_SUBJECT,
-                                                getString(
-                                                    R.string.feedback_email_subject,
-                                                    getString(R.string.app_name),
-                                                ),
-                                            )
-                                            val app =
-                                                requireContext().applicationContext as Application
-                                            val log = app.getLogFile()
-                                            if (log.exists()) {
-                                                val uri = app.getUriForFile(log)
-                                                putExtra(Intent.EXTRA_STREAM, uri)
-                                            }
-                                        }
-                                        .wrapWithChooser(requireContext())
-                                try {
-                                    startActivity(intent)
-                                } catch (exception: ActivityNotFoundException) {
-                                    showToast(R.string.install_an_email)
-                                }
-                            }
+            SourceCode.setOnClickListener { openLink("https://github.com/C1yLco/MycNotes") }
+            ViewLogs.setOnClickListener {
+                val context = requireContext() as ContextWrapper
+                MaterialAlertDialogBuilder(context)
+                    .setTitle(R.string.settings_diagnostics)
+                    .setItems(
+                        arrayOf(getString(R.string.view_logs), getString(R.string.view_crash_logs))
+                    ) { _, which ->
+                        if (which == 0) {
+                            context.viewLogs()
+                        } else {
+                            val directory = context.getExternalCrashesDirectory()
+                            context.openExternalMediaFolder(directory)
                         }
                     }
                     .setCancelButton()
                     .show()
-            }
-            Rate.setOnClickListener {
-                openLink("https://play.google.com/store/apps/details?id=com.philkes.notallyx")
-            }
-            Documentation.setOnClickListener { openLink("https://crustack.github.io/NotallyX") }
-            SourceCode.setOnClickListener { openLink("https://github.com/Crustack/NotallyX") }
-            Donate.setOnClickListener { openLink("https://ko-fi.com/crustack") }
-            ViewLogs.setOnClickListener { (requireContext() as ContextWrapper).viewLogs() }
-            ViewCrashes.setOnClickListener {
-                (requireContext() as ContextWrapper).let { context ->
-                    val externalCrashesDirectory = context.getExternalCrashesDirectory()
-                    MaterialAlertDialogBuilder(context)
-                        .setMessage(
-                            "${getString(R.string.view_crash_logs)}: ${externalCrashesDirectory.absolutePath}"
-                        )
-                        .setPositiveButton(android.R.string.ok, null)
-                        .setNeutralButton(R.string.copy) { _, _ ->
-                            context.copyToClipBoard(externalCrashesDirectory.absolutePath)
-                        }
-                        .show()
-                    context.openExternalMediaFolder(externalCrashesDirectory)
-                }
             }
 
             try {
@@ -1207,12 +1209,7 @@ class SettingsFragment : Fragment() {
     }
 
     private fun displayChooseBackupFolderDialog() {
-        val hintText =
-            try {
-                getString(R.string.auto_backups_folder_hint, getString(R.string.documentation))
-            } catch (_: Exception) {
-                getString(R.string.auto_backups_folder_hint)
-            }
+        val hintText = getString(R.string.settings_backup_folder_explanation)
         showDialog(
             hintText,
             R.string.choose_folder,
@@ -1220,8 +1217,6 @@ class SettingsFragment : Fragment() {
                 val intent = Intent(ACTION_OPEN_DOCUMENT_TREE).wrapWithChooser(requireContext())
                 chooseBackupFolderActivityResultLauncher.launch(intent)
             },
-            R.string.documentation,
-            { _, _ -> openDocsLink("features/backups#using-cloud-storagewebdav") },
             fullSize = true,
         )
     }
@@ -1265,15 +1260,32 @@ class SettingsFragment : Fragment() {
         }
     }
 
+    private fun startBackupExport(onComplete: (() -> Unit)? = null) {
+        if (!isBackupPasswordSet(model.preferences.backupPassword.value)) {
+            val dialog = MaterialAlertDialogBuilder(requireContext())
+                .setMessage(R.string.backup_preset_required)
+                .setCancelButton()
+            if (isBackupSettings) {
+                dialog.setPositiveButton(R.string.tap_to_set_up) { _, _ ->
+                    view?.findViewById<View>(R.id.BackupPassword)?.performClick()
+                }
+            } else {
+                dialog.setPositiveButton(R.string.backup_and_restore) { _, _ ->
+                    findNavController().navigate(R.id.BackupSettings)
+                }
+            }
+            dialog.show()
+            return
+        }
+        pendingBiometricContinuation = onComplete
+        exportBackupActivityResultLauncher.launch(Intent(Intent.ACTION_OPEN_DOCUMENT_TREE))
+    }
+
     private fun showBiometricBackupAdvice(onContinue: () -> Unit) {
         MaterialAlertDialogBuilder(requireContext())
             .setMessage(R.string.biometric_backup_advice)
             .setPositiveButton(R.string.export) { _, _ ->
-                // After export finishes, continue with biometric action
-                pendingBiometricContinuation = onContinue
-                val intent =
-                    Intent(Intent.ACTION_OPEN_DOCUMENT_TREE)
-                exportBackupActivityResultLauncher.launch(intent)
+                startBackupExport(onContinue)
             }
             .setNeutralButton(R.string.continue_) { _, _ -> onContinue() }
             .setNegativeButton(R.string.cancel, null)
@@ -1304,9 +1316,6 @@ class SettingsFragment : Fragment() {
         startActivity(intent)
     }
 
-    private fun openDocsLink(docPath: String) {
-        openLink("https://crustack.github.io/NotallyX/docs/$docPath")
-    }
 
     private fun askForUriPermissions(uri: Uri) {
         chooseBackupFolderActivityResultLauncher.launch(

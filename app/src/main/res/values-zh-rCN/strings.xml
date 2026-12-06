@@ -112,7 +112,7 @@
     <string name="creation_date">创建时间</string>
     <string name="custom">自定义</string>
     <string name="daily">每天</string>
-    <string name="dark">深</string>
+    <string name="dark">深色</string>
     <string name="data_in_public">在公共文件夹中存储数据</string>
     <string name="data_in_public_message">启用此项，应用程序的内部数据库和附件将被移动到应用程序的外部存储（Android/media/%1$s）中。与文件同步应用组合，这可用于同步多个设备之间的数据。</string>
     <string name="database">数据库</string>
@@ -206,7 +206,7 @@
     <string name="extracted_files">已提取文件</string>
     <string name="filter">过滤</string>
     <string name="folder">文件夹</string>
-    <string name="follow_system">系统主题</string>
+    <string name="follow_system">跟随系统</string>
     <string name="google_keep">Google Keep</string>
     <string name="google_keep_help">为了从 Google Keep 导入笔记，你必须下载 Google Takeout ZIP 文件。只选中”Keep\"数据即可。单击“帮助”获取更多信息。如果你已经有 Takeout ZIP 文件，单击“导入”并选中 这个 ZIP 文件</string>
     <string name="grid">网格</string>
@@ -222,7 +222,7 @@
     <string name="import_other">从其它APP导入笔记</string>
     <string name="import_settings">导入设置</string>
     <string name="import_settings_failure">导入设置失败，选对文件了吗？</string>
-    <string name="import_settings_message">为了导入设置，请选择有效的 NotallyX 设置 JSON 文件</string>
+    <string name="import_settings_message">为了导入设置，请选择有效的 MycNotes 设置 JSON 文件</string>
     <string name="import_settings_success">成功地导入了设置</string>
     <string name="imported_files">已导入文件</string>
     <string name="imported_notes">已导入笔记</string>
@@ -256,7 +256,7 @@
     <string name="large">大</string>
     <string name="last_used">上次使用</string>
     <string name="libraries">库</string>
-    <string name="light">浅</string>
+    <string name="light">浅色</string>
     <string name="link">链接</string>
     <string name="link_note">关联笔记</string>
     <string name="list">列表</string>
@@ -394,7 +394,7 @@
     <string name="text_size_overview">文本大小（概述）</string>
     <string name="text_size_preview">乱数假文</string>
     <string name="theme">主题</string>
-    <string name="time">使用系统壁纸颜色</string>
+    <string name="time">时间</string>
     <string name="time_24h">24 小时</string>
     <string name="time_am_pm">时间</string>
     <string name="time_format_note_view">时间格式笔记视图</string>

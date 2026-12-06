@@ -221,7 +221,7 @@
     <string name="import_other">Jegyzetek importálása egy másik alkalmazásból</string>
     <string name="import_settings">Beállítások importálása</string>
     <string name="import_settings_failure">A beállítások importálása nem sikerült. Biztosan a megfelelő fájlt választotta ki\?</string>
-    <string name="import_settings_message">A beállítások importálásához kérjük, válasszon ki egy érvényes NotallyX beállítási JSON-fájlt</string>
+    <string name="import_settings_message">A beállítások importálásához kérjük, válasszon ki egy érvényes MycNotes beállítási JSON-fájlt</string>
     <string name="import_settings_success">A beállítások importálása sikeresen megtörtént</string>
     <string name="imported_files">Importált fájlok</string>
     <string name="imported_notes">Importált jegyzetek</string>

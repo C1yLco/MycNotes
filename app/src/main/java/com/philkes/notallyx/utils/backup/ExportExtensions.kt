@@ -117,6 +117,8 @@ suspend fun ContextWrapper.createBackup(): Result = withContext(Dispatchers.IO) 
         val preferences = NotallyXPreferences.getInstance(this@createBackup)
         val path = preferences.backupsFolder.value
         if (path == EMPTY_PATH) return@withLock Result.success()
+        val password = preferences.backupPassword.getFreshValue()
+        if (!isBackupPasswordSet(password)) return@withLock Result.success()
         val folder = requireBackupFolder(path)
             ?: return@withLock Result.success()
         try {
@@ -127,11 +129,10 @@ suspend fun ContextWrapper.createBackup(): Result = withContext(Dispatchers.IO) 
                             contentResolver.openInputStream(candidate.uri)?.use { it.read() == -1 }
                         }.getOrNull() == true
                 }
-            val password = preferences.backupPassword.value
             val name = "$PERIODIC_BACKUP_FILE_PREFIX${backupTimestamp()}_${UUID.randomUUID()}.zip"
             val committed = withBackupArchive(password = password) { archive, counts ->
                 if (counts.first == 0 && previous.isNotEmpty()) return@withBackupArchive null
-                publishBackup(folder, name, archive) { verifyBackupArchive(it, password) }
+                publishBackup(folder, name, archive) { verifyBackupArchive(it, password, requireEncrypted = true) }
             } ?: return@withLock Result.success()
             recordBackupSuccess(preferences)
             preferences.periodicBackupLastExecution.save(System.currentTimeMillis())
@@ -161,6 +162,7 @@ suspend fun ContextWrapper.autoBackupOnSave(
     previousPassword: String = password,
 ) = withContext(Dispatchers.IO) {
     backupMutex.withLock {
+        if (!isBackupPasswordSet(password)) return@withLock
         val preferences = NotallyXPreferences.getInstance(this@autoBackupOnSave)
         val folder = requireBackupFolder(backupPath)
             ?: return@withLock
@@ -172,7 +174,7 @@ suspend fun ContextWrapper.autoBackupOnSave(
                 if (counts.first == 0 && (existing != null || interrupted.isNotEmpty())) {
                     return@withBackupArchive false
                 }
-                publishBackup(folder, name, archive, existing) { verifyBackupArchive(it, password) }
+                publishBackup(folder, name, archive, existing) { verifyBackupArchive(it, password, requireEncrypted = true) }
                 true
             }
             if (written) {
@@ -370,7 +372,7 @@ suspend fun ContextWrapper.exportRawDatabase(folderUri: Uri) {
         snapshot.databaseVersionAndCount()
         publishBackup(
             folder,
-            "NotallyX_Raw_Database_${backupTimestamp()}_${UUID.randomUUID()}.sqlite",
+            manualRawDatabaseName(backupTimestamp(), UUID.randomUUID()),
             snapshot,
         )
     } finally {
@@ -381,24 +383,25 @@ suspend fun ContextWrapper.exportRawDatabase(folderUri: Uri) {
 suspend fun ContextWrapper.exportAsZip(
     fileUri: Uri,
     compress: Boolean = false,
-    password: String = PASSWORD_EMPTY,
+    password: String,
     backupProgress: MutableStateFlow<Progress?>? = null,
 ): NotesAndAttachments = withContext(Dispatchers.IO) {
+    check(isBackupPasswordSet(password)) { getString(R.string.backup_preset_required) }
     backupMutex.withLock {
         val preferences = NotallyXPreferences.getInstance(this@exportAsZip)
         try {
             val counts = withBackupArchive(compress, password, backupProgress) { archive, counts ->
                 val path = requireNotNull(fileUri.path)
                 if (fileUri.scheme == "file") {
-                    commitLocalBackup(File(path), archive) { verifyBackupArchive(it, password) }
+                    commitLocalBackup(File(path), archive) { verifyBackupArchive(it, password, requireEncrypted = true) }
                 } else {
                     val folder = requireNotNull(getDocumentFolder(fileUri))
                     check(folder.isDirectory) { "Select a folder to export a backup" }
                     publishBackup(
                         folder,
-                        "NotallyX Backup ${backupTimestamp()}_${UUID.randomUUID()}.zip",
+                        manualBackupZipName(backupTimestamp(), UUID.randomUUID()),
                         archive,
-                    ) { verifyBackupArchive(it, password) }
+                    ) { verifyBackupArchive(it, password, requireEncrypted = true) }
                 }
                 counts
             }
@@ -874,24 +877,7 @@ private fun ContextWrapper.tryPostErrorNotification(e: Throwable) {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 manager.createChannelIfNotExists(NOTIFICATION_CHANNEL_ID)
             }
-            val bugIntent =
-                try {
-                    createReportBugIntent(
-                        e.stackTraceToString(),
-                        title = "Auto Backup failed",
-                        body = "Error occurred during auto backup, see logs below",
-                    )
-                } catch (e: IllegalArgumentException) {
-                    createReportBugIntent(
-                        stackTrace =
-                            getString(
-                                R.string.auto_backup_bug_report_log_prompt,
-                                getString(R.string.app_name),
-                            ),
-                        title = "Auto Backup failed",
-                        body = "Error occurred during auto backup, see logs below.",
-                    )
-                }
+            val projectSourceIntent = createReportBugIntent(null)
             val notificationBuilder =
                 NotificationCompat.Builder(this, NOTIFICATION_CHANNEL_ID)
                     .setSmallIcon(R.drawable.error)
@@ -920,11 +906,11 @@ private fun ContextWrapper.tryPostErrorNotification(e: Throwable) {
                     )
                     .addAction(
                         R.drawable.error,
-                        getString(R.string.report_bug),
+                        getString(R.string.source_code),
                         PendingIntent.getActivity(
                             this,
                             0,
-                            bugIntent,
+                            projectSourceIntent,
                             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
                         ),
                     )

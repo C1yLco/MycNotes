@@ -1,5 +1,7 @@
 # Changelog
 
+The entries below are inherited NotallyX release history, not MycNotes releases.
+
 ## [v7.11.4](https://github.com/Crustack/NotallyX/tree/v7.11.4) (2026-10-28)
 
 [Full Changelog](https://github.com/Crustack/NotallyX/compare/v7.11.3...v7.11.4)

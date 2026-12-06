@@ -221,7 +221,7 @@
     <string name="import_other">Impor Catatan dari Aplikasi Lain</string>
     <string name="import_settings">Impor Pengaturan</string>
     <string name="import_settings_failure">Gagal mengimpor pengaturan, apakah Anda sudah memilih file yang benar\?</string>
-    <string name="import_settings_message">Untuk mengimpor pengaturan, silakan pilih berkas JSON pengaturan NotallyX yang valid</string>
+    <string name="import_settings_message">Untuk mengimpor pengaturan, silakan pilih berkas JSON pengaturan MycNotes yang valid</string>
     <string name="import_settings_success">Pengaturan telah berhasil diimpor</string>
     <string name="imported_files">File yang diimpor</string>
     <string name="imported_notes">Catatan yang diimpor</string>

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="random_accent">随机取色</string>
+    <string name="random_accent_summary">每次冷启动换一个主题色</string>
+</resources>
