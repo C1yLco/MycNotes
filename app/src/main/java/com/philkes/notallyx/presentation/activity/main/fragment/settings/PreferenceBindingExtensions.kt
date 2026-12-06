@@ -432,6 +432,7 @@ fun PreferenceSeekbarBinding.setup(
     enabled: Boolean = true,
     tooltipResId: Int? = null,
     formatValue: (Int) -> String = Int::toString,
+    rangeMessageResId: Int = R.string.slider_input_range,
     onChange: (newValue: Int) -> Unit,
 ) {
     Title.apply {
@@ -440,21 +441,44 @@ fun PreferenceSeekbarBinding.setup(
             tooltipResId?.let { tooltipText = context.getString(tooltipResId) }
         }
     }
-    val valueInBoundaries = (if (value < min) min else if (value > max) max else value).toFloat()
-    CurrentValue.text = formatValue(valueInBoundaries.toInt())
+    var committedValue = value.coerceIn(min, max)
+    fun commit(newValue: Int) {
+        if (newValue != committedValue) {
+            committedValue = newValue
+            onChange(newValue)
+        }
+    }
+    CurrentValue.apply {
+        text = formatValue(committedValue)
+        isEnabled = enabled
+        setOnClickListener(
+            if (enabled) View.OnClickListener {
+                showSliderValueInput(
+                    context, titleResId, min, max, Slider.value.toInt(), rangeMessageResId,
+                ) { newValue ->
+                    // Programmatic Slider updates refresh the label and preview without persisting
+                    // by themselves. Only the commit below calls the preference callback.
+                    Slider.value = newValue.toFloat()
+                    commit(newValue)
+                }
+            } else null
+        )
+        isClickable = enabled
+        isFocusable = enabled
+    }
     Slider.apply {
         clearOnChangeListeners()
         isEnabled = enabled
         valueTo = max.toFloat()
         valueFrom = min.toFloat()
-        this@apply.value = valueInBoundaries
+        this@apply.value = committedValue.toFloat()
         clearOnSliderTouchListeners()
         addOnSliderTouchListener(
             object : Slider.OnSliderTouchListener {
                 override fun onStartTrackingTouch(slider: Slider) {}
 
                 override fun onStopTrackingTouch(slider: Slider) {
-                    onChange(slider.value.toInt())
+                    commit(slider.value.toInt())
                 }
             }
         )
@@ -499,6 +523,7 @@ fun PreferenceSeekbarBinding.setupTextSizePreference(
         context,
         tooltipResId = tooltipResId,
         formatValue = { context.getString(R.string.text_size_current_value, it) },
+        rangeMessageResId = R.string.text_size_input_range,
     ) { newValue ->
         onChange(newValue.toFloat())
     }
@@ -507,37 +532,27 @@ fun PreferenceSeekbarBinding.setupTextSizePreference(
         setTextSizeSp(Slider.value)
     }
     Slider.addOnChangeListener { _, newValue, _ -> PreviewText.setTextSizeSp(newValue) }
-    CurrentValue.apply {
-        isFocusable = true
-        setOnClickListener {
-            showFontSizeInput(context, preference, Slider.value.toInt()) { size ->
-                val target = size.toFloat()
-                if (target != Slider.value) {
-                    Slider.value = target
-                    onChange(target)
-                }
-            }
-        }
-    }
 }
 
-private fun showFontSizeInput(
+private fun showSliderValueInput(
     context: Context,
-    preference: FloatPreference,
+    title: Int,
+    minimum: Int,
+    maximum: Int,
     current: Int,
+    rangeMessageResId: Int,
     onSave: (Int) -> Unit,
 ) {
-    val title = checkNotNull(preference.titleResId)
-    val minimum = preference.min.toInt()
-    val maximum = preference.max.toInt()
+    val rangeMessage = context.getString(rangeMessageResId, minimum, maximum)
     val layout = DialogTextInputBinding.inflate(LayoutInflater.from(context))
     layout.InputTextLayout.hint = context.getString(title)
     layout.Message.apply {
-        text = context.getString(R.string.text_size_input_range, minimum, maximum)
+        text = rangeMessage
         isVisible = true
     }
     layout.InputText.apply {
-        inputType = InputType.TYPE_CLASS_NUMBER
+        inputType = InputType.TYPE_CLASS_NUMBER or
+            (if (minimum < 0) InputType.TYPE_NUMBER_FLAG_SIGNED else 0)
         imeOptions = EditorInfo.IME_ACTION_DONE
         contentDescription = layout.InputTextLayout.hint
         setText(current.toString())
@@ -550,13 +565,15 @@ private fun showFontSizeInput(
             .setCancelButton()
             .showAndFocus(viewToFocus = layout.InputText, selectAll = true)
 
+    var submitted = false
     fun save() {
-        val size = parseFontSizeInput(layout.InputText.text?.toString(), minimum, maximum)
-        if (size == null) {
-            layout.InputTextLayout.error =
-                context.getString(R.string.text_size_input_range, minimum, maximum)
+        if (submitted) return
+        val number = parseSliderValueInput(layout.InputText.text?.toString(), minimum, maximum)
+        if (number == null) {
+            layout.InputTextLayout.error = rangeMessage
         } else {
-            onSave(size)
+            submitted = true
+            onSave(number)
             dialog.dismiss()
         }
     }
