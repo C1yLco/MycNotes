@@ -2,6 +2,7 @@ package com.philkes.notallyx.presentation.activity.main
 
 import android.content.DialogInterface
 import android.content.Intent
+import android.graphics.Rect
 import android.os.SystemClock
 import android.view.View
 import android.view.ViewGroup
@@ -75,6 +76,7 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
 import org.hamcrest.Matchers.allOf
 import org.hamcrest.Matchers.containsString
+import org.hamcrest.Matchers.not
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -400,6 +402,66 @@ class ScreenshotTests {
                     "${ScreenshotTests::class.java.simpleName}/settings/${"%02d".format(it)}_settings_scroll.png"
                 },
             )
+        }
+    }
+
+    @Test
+    fun overviewGlassFilterSitsBelowTheListAndAwayFromCreateButtons() {
+        val intent =
+            Intent(context, MainActivity::class.java).putExtra(EXTRA_FRAGMENT_TO_OPEN, R.id.Notes)
+        ActivityScenario.launch<MainActivity>(intent).use { scenario ->
+            onView(withId(R.id.OverviewTypeFilter)).check(matches(isDisplayed()))
+            onView(withId(R.id.overview_filter_all)).check(matches(isChecked()))
+            onView(withId(R.id.TakeNote)).check(matches(isDisplayed()))
+            onView(withId(R.id.MakeList)).check(matches(isDisplayed()))
+            var normalFabBottom = 0
+            scenario.onActivity { activity ->
+                val selector = activity.findViewById<ViewGroup>(R.id.OverviewTypeFilter)
+                val notes = activity.findViewById<View>(R.id.MainListView)
+                normalFabBottom = activity.findViewById<View>(R.id.TakeNote).bottom
+                assertTrue(notes.height > 0)
+                assertTrue(notes.bottom <= selector.top)
+                assertEquals(
+                    listOf(
+                        R.id.overview_filter_tasks,
+                        R.id.overview_filter_notes,
+                        R.id.overview_filter_all,
+                    ),
+                    selector.children.map { it.id }.toList(),
+                )
+                val selectorBounds = Rect()
+                assertTrue(selector.getGlobalVisibleRect(selectorBounds))
+                for (id in listOf(R.id.TakeNote, R.id.MakeList)) {
+                    val bounds = Rect()
+                    if (activity.findViewById<View>(id).getGlobalVisibleRect(bounds)) {
+                        assertFalse(Rect.intersects(selectorBounds, bounds))
+                    }
+                }
+            }
+            onView(withId(R.id.overview_filter_tasks)).perform(click()).check(matches(isChecked()))
+            onView(withId(R.id.TakeNote)).check(matches(not(isDisplayed())))
+            onView(withId(R.id.MakeList)).check(matches(isDisplayed()))
+            scenario.onActivity { activity ->
+                assertEquals(normalFabBottom, activity.findViewById<View>(R.id.MakeList).bottom)
+            }
+
+            scenario.recreate()
+            onView(withId(R.id.overview_filter_tasks)).check(matches(isChecked()))
+            onView(withId(R.id.TakeNote)).check(matches(not(isDisplayed())))
+            onView(withId(R.id.MakeList)).check(matches(isDisplayed()))
+
+            scenario.onActivity { it.navigateWithAnimation(R.id.Unlabeled) }
+            onView(withId(R.id.TakeNote)).check(matches(isDisplayed()))
+            onView(withId(R.id.MakeList)).check(matches(isDisplayed()))
+            scenario.onActivity { it.navigateWithAnimation(R.id.Notes) }
+            onView(withId(R.id.overview_filter_tasks)).check(matches(isChecked()))
+
+            onView(withId(R.id.overview_filter_notes)).perform(click()).check(matches(isChecked()))
+            onView(withId(R.id.TakeNote)).check(matches(isDisplayed()))
+            onView(withId(R.id.MakeList)).check(matches(not(isDisplayed())))
+            onView(withId(R.id.overview_filter_all)).perform(click()).check(matches(isChecked()))
+            onView(withId(R.id.TakeNote)).check(matches(isDisplayed()))
+            onView(withId(R.id.MakeList)).check(matches(isDisplayed()))
         }
     }
 
