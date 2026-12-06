@@ -2,6 +2,7 @@ package com.philkes.notallyx.presentation.activity.main
 
 import android.content.DialogInterface
 import android.content.Intent
+import android.graphics.Rect
 import android.os.SystemClock
 import android.view.View
 import android.view.ViewGroup
@@ -23,6 +24,7 @@ import androidx.test.espresso.assertion.ViewAssertions.doesNotExist
 import androidx.test.espresso.assertion.ViewAssertions.matches
 import androidx.test.espresso.matcher.RootMatchers.isDialog
 import androidx.test.espresso.matcher.ViewMatchers.hasDescendant
+import androidx.test.espresso.matcher.ViewMatchers.isChecked
 import androidx.test.espresso.matcher.ViewMatchers.isDisplayed
 import androidx.test.espresso.matcher.ViewMatchers.isRoot
 import androidx.test.espresso.matcher.ViewMatchers.withContentDescription
@@ -326,6 +328,41 @@ class ScreenshotTests {
                     "${ScreenshotTests::class.java.simpleName}/settings/${"%02d".format(it)}_settings_scroll.png"
                 },
             )
+        }
+    }
+
+    @Test
+    fun overviewGlassFilterSitsBelowTheListAndAwayFromCreateButtons() {
+        val intent =
+            Intent(context, MainActivity::class.java).putExtra(EXTRA_FRAGMENT_TO_OPEN, R.id.Notes)
+        ActivityScenario.launch<MainActivity>(intent).use { scenario ->
+            onView(withId(R.id.OverviewTypeFilter)).check(matches(isDisplayed()))
+            onView(withId(R.id.overview_filter_all)).check(matches(isChecked()))
+            scenario.onActivity { activity ->
+                val selector = activity.findViewById<ViewGroup>(R.id.OverviewTypeFilter)
+                val notes = activity.findViewById<View>(R.id.MainListView)
+                assertTrue(notes.height > 0)
+                assertTrue(notes.bottom <= selector.top)
+                assertEquals(
+                    listOf(
+                        R.id.overview_filter_tasks,
+                        R.id.overview_filter_notes,
+                        R.id.overview_filter_all,
+                    ),
+                    selector.children.map { it.id }.toList(),
+                )
+                val selectorBounds = Rect()
+                assertTrue(selector.getGlobalVisibleRect(selectorBounds))
+                for (id in listOf(R.id.TakeNote, R.id.MakeList)) {
+                    val bounds = Rect()
+                    if (activity.findViewById<View>(id).getGlobalVisibleRect(bounds)) {
+                        assertFalse(Rect.intersects(selectorBounds, bounds))
+                    }
+                }
+            }
+            onView(withId(R.id.overview_filter_tasks)).perform(click()).check(matches(isChecked()))
+            scenario.recreate()
+            onView(withId(R.id.overview_filter_tasks)).check(matches(isChecked()))
         }
     }
 
