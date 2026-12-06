@@ -221,7 +221,7 @@
     <string name="import_other">Importeer vanuit andere app</string>
     <string name="import_settings">Instellingen importeren</string>
     <string name="import_settings_failure">Het importeren van de instellingen is mislukt. Heb je het juiste bestand gekozen\?</string>
-    <string name="import_settings_message">Om instellingen te importeren, kiest u een geldig NotallyX-instellingenbestand in JSON-formaat</string>
+    <string name="import_settings_message">Om instellingen te importeren, kiest u een geldig MycNotes-instellingenbestand in JSON-formaat</string>
     <string name="import_settings_success">Instellingen succesvol geïmporteerd</string>
     <string name="imported_files">Bestanden geïmporteerd</string>
     <string name="imported_notes">Notities geïmporteerd</string>

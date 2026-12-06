@@ -221,7 +221,7 @@
     <string name="import_other">Importă note din altă aplicație</string>
     <string name="import_settings">Importă Setările</string>
     <string name="import_settings_failure">Importarea setărilor a eșuat. Ai ales fișierul corect\?</string>
-    <string name="import_settings_message">Pentru a importa setările, alege un fișier JSON de setări NotallyX valid.</string>
+    <string name="import_settings_message">Pentru a importa setările, alege un fișier JSON de setări MycNotes valid.</string>
     <string name="import_settings_success">Setările au fost importate cu succes</string>
     <string name="imported_files">Fișiere importate</string>
     <string name="imported_notes">Note importate</string>

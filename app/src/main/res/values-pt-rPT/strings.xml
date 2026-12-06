@@ -221,7 +221,7 @@
     <string name="import_other">Importar notas de outra aplicação</string>
     <string name="import_settings">Importar definições</string>
     <string name="import_settings_failure">Não foi possível importar as definições. Escolheu o ficheiro correto\?</string>
-    <string name="import_settings_message">Para importar as definições, selecione um ficheiro JSON válido com as definições do NotallyX</string>
+    <string name="import_settings_message">Para importar as definições, selecione um ficheiro JSON válido com as definições do MycNotes</string>
     <string name="import_settings_success">As definições foram importadas com sucesso</string>
     <string name="imported_files">Ficheiros importados</string>
     <string name="imported_notes">Notas importadas</string>

@@ -1,4 +1,4 @@
-NotallyX ist eine minimalistische Notiz-App mit einfachen Design und nützlichen Funktionen.
+MycNotes ist eine minimalistische Notiz-App mit einfachen Design und nützlichen Funktionen.
 
 <b>Organisation</b>
 
@@ -32,7 +32,7 @@ NotallyX ist eine minimalistische Notiz-App mit einfachen Design und nützlichen
 
 <b>Datenschutz</b>
 
-Es gibt keine Werbung, Tracker oder Analytics jeglicher Art. Alle Notizen werden vollständig auf deinem Gerät gespeichert und verlassen es nie.
+Es gibt keine Werbung, Tracker oder Nutzungsanalyse. Notizen werden auf deinem Gerät gespeichert. Wenn du die Fernsicherung aktivierst, werden nur verschlüsselte Sicherungen an das gewählte WebDAV- oder S3-Ziel gesendet.
 
 <b>Optionale Berechtigungen</b>
 
@@ -50,5 +50,5 @@ Es gibt keine Werbung, Tracker oder Analytics jeglicher Art. Alle Notizen werden
 
 Aufgrund eines Bugs seitens Xiaomi könnten einige MiUI-Geräte möglicherweise nicht auf die Textformatierungsoptionen zugreifen.
 
-https://github.com/Crustack/NotallyX
+https://github.com/C1yLco/MycNotes
 

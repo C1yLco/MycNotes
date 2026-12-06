@@ -235,7 +235,7 @@
     <string name="import_other">Importuj notatki z innej aplikacji</string>
     <string name="import_settings">Przywróć kopię zapasową ustawień</string>
     <string name="import_settings_failure">Nie udało się przywrócić ustawień. Wybrano właściwy plik\?</string>
-    <string name="import_settings_message">Aby przywrócić ustawienia, wybierz właściwy plik JSON ustawień NotallyX</string>
+    <string name="import_settings_message">Aby przywrócić ustawienia, wybierz właściwy plik JSON ustawień MycNotes</string>
     <string name="import_settings_success">Przywrócono ustawienia</string>
     <string name="imported_files">Przywrócono pliki</string>
     <string name="imported_notes">Przywrócono notatki</string>

@@ -221,7 +221,7 @@
     <string name="import_other">Notizen von anderer App importieren</string>
     <string name="import_settings">Einstellungen Importieren</string>
     <string name="import_settings_failure">Import der Einstellungen fehlgeschlagen, wurde die richtige Datei ausgewählt\?</string>
-    <string name="import_settings_message">Um Einstellungen zu importieren, wähle eine valide NotallyX JSON Datei aus </string>
+    <string name="import_settings_message">Um Einstellungen zu importieren, wähle eine valide MycNotes JSON Datei aus </string>
     <string name="import_settings_success">Einstellungen erfolgreich importiert</string>
     <string name="imported_files">Dateien importiert</string>
     <string name="imported_notes">Notizen importiert</string>

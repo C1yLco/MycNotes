@@ -224,7 +224,7 @@
     <string name="import_other">Importar notes des d\'una altra aplicació</string>
     <string name="import_settings">Importar configuració</string>
     <string name="import_settings_failure">S\'ha produït un error en importar la configuració. Heu seleccionat el fitxer correcte\?</string>
-    <string name="import_settings_message">Per importar la configuració, si us plau, trieu un fitxer JSON de configuració de NotallyX vàlid.</string>
+    <string name="import_settings_message">Per importar la configuració, si us plau, trieu un fitxer JSON de configuració de MycNotes vàlid.</string>
     <string name="import_settings_success">Configuració importada correctament</string>
     <string name="imported_files">Fitxers importats</string>
     <string name="imported_notes">Notes importades</string>

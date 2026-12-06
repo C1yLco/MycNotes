@@ -221,7 +221,7 @@
     <string name="import_other">အခြားအက်ပ်မှ မှတ်စုများ တင်သွင်းပါ</string>
     <string name="import_settings">တင်သွင်းဆက်တင်များ</string>
     <string name="import_settings_failure">ဆက်တင်များ တင်သွင်းရာတွင် မအောင်မြင်ပါ၊ မှန်ကန်သော ဖိုင်ကို ရွေးထားပါသလား\?</string>
-    <string name="import_settings_message">ဆက်တင်များကို တင်သွင်းရန်၊ အသုံးပြုနိုင်သော NotallyX ဆက်တင် JSON ဖိုင်ကို ရွေးချယ်ပါ။</string>
+    <string name="import_settings_message">ဆက်တင်များကို တင်သွင်းရန်၊ အသုံးပြုနိုင်သော MycNotes ဆက်တင် JSON ဖိုင်ကို ရွေးချယ်ပါ။</string>
     <string name="import_settings_success">ဆက်တင်များကို အောင်မြင်စွာ တင်သွင်းပြီးပါပြီ။</string>
     <string name="imported_files">ဖိုင်များ တင်သွင်းပြီးပါပြီ။</string>
     <string name="imported_notes">မှတ်စုများ တင်သွင်းပြီးပါပြီ။</string>

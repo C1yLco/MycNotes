@@ -1,8 +1,8 @@
-# AGENTS.md - NotallyX Development Guidelines for AI Agents
+# AGENTS.md - MycNotes Development Guidelines for AI Agents
 
 ## Project Overview & Purpose
 
-**NotallyX** is an open-source, minimalistic, yet feature-rich note-taking Android application built with Kotlin. It provides users with a distraction-free experience for creating text notes, task lists, rich-text formatting, media attachments (images, audio, files), labels, reminders, and encrypted backups.
+**MycNotes** is an open-source, minimalistic, yet feature-rich note-taking Android application built with Kotlin. It provides users with a distraction-free experience for creating text notes, task lists, rich-text formatting, media attachments (images, audio, files), labels, reminders, and encrypted backups.
 
 - **Target Platform**: Android (Min SDK: 24, Compile/Target SDK: 36, JVM Target: 17).
 - **Core Architecture**: MVVM (Model-View-ViewModel) architecture backed by Android Jetpack components (Room, Kotlin Coroutines Flow/StateFlow, ViewModel, Navigation Component, WorkManager), Koin Dependency Injection, with ViewBinding and DataBinding.
@@ -50,7 +50,7 @@
 ## Repository Directory Map
 
 ```
-NotallyX/
+MycNotes/
 ├── app/
 │   ├── schemas/                                       # Room schema exports
 │   ├── src/

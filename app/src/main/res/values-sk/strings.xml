@@ -221,7 +221,7 @@
     <string name="import_other">Importovať poznámky z inej aplikácie</string>
     <string name="import_settings">Nastavenia importu</string>
     <string name="import_settings_failure">Import nastavení sa nepodaril. Vybrali ste správny súbor\?</string>
-    <string name="import_settings_message">Ak chcete načítať nastavenia, vyberte prosím platný súbor JSON s nastaveniami NotallyX</string>
+    <string name="import_settings_message">Ak chcete načítať nastavenia, vyberte prosím platný súbor JSON s nastaveniami MycNotes</string>
     <string name="import_settings_success">Nastavenia boli úspešne importované</string>
     <string name="imported_files">Importované súbory</string>
     <string name="imported_notes">Importované poznámky</string>

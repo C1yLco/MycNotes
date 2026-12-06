@@ -56,7 +56,6 @@ import java.io.IOException
 import java.io.InputStreamReader
 import java.io.OutputStreamWriter
 import java.io.PrintWriter
-import java.net.URLEncoder
 import java.text.DateFormat
 import java.util.Date
 
@@ -199,7 +198,7 @@ fun Fragment.showErrorDialog(
     MaterialAlertDialogBuilder(requireContext())
         .setTitle(titleResId)
         .setView(layout.root)
-        .setPositiveButton(R.string.report_bug) { dialog, _ ->
+        .setPositiveButton(R.string.source_code) { dialog, _ ->
             dialog.cancel()
             reportBug(originalStacktrace ?: throwable.stackTraceToString())
         }
@@ -240,7 +239,7 @@ fun Activity.showErrorDialog(
         .apply {
             setTitle(titleResId)
             setView(layout.root)
-            setPositiveButton(R.string.report_bug) { dialog, _ ->
+            setPositiveButton(R.string.source_code) { dialog, _ ->
                 dialog.cancel()
                 reportBug(originalStacktrace ?: throwable.stackTraceToString())
             }
@@ -331,25 +330,8 @@ fun Fragment.getExtraBooleanFromBundleOrIntent(
     )
 }
 
-private fun Context.showConfirmCrashLogTooLong() {
-    MaterialAlertDialogBuilder(this)
-        .setMessage(
-            getString(R.string.report_bug_stacktrace_too_long, getString(R.string.continue_))
-        )
-        .setPositiveButton(R.string.continue_) { _, _ -> reportBug("<PASTE CRASH LOGS HERE>") }
-        .setCancelButton()
-        .show()
-}
-
 fun Context.reportBug(stackTrace: String?) {
-    catchNoBrowserInstalled {
-        try {
-            startActivity(createReportBugIntent(stackTrace))
-        } catch (_: IllegalArgumentException) {
-            copyToClipBoard(stackTrace!!)
-            showConfirmCrashLogTooLong()
-        }
-    }
+    catchNoBrowserInstalled { startActivity(createReportBugIntent(stackTrace)) }
 }
 
 fun Fragment.reportBug(stackTrace: String?) {
@@ -364,28 +346,15 @@ fun Context.catchNoBrowserInstalled(callback: () -> Unit) {
     }
 }
 
+// No issue tracker is currently enabled. Preserve callers but open only the project
+// source; never put diagnostics or report text in the browser URL.
+@Suppress("UNUSED_PARAMETER")
 fun Context.createReportBugIntent(
     stackTrace: String?,
     title: String? = null,
     body: String? = null,
-): Intent {
-    fun String?.asQueryParam(paramName: String): String {
-        return this?.let { "&$paramName=${URLEncoder.encode(this, "UTF-8")}" } ?: ""
-    }
-
-    val url =
-        "https://github.com/Crustack/NotallyX/issues/new?labels=bug&projects=&template=bug_report.yml${
-            title.asQueryParam("title")
-        }&version=${BuildConfig.VERSION_NAME}&android-version=${Build.VERSION.SDK_INT}${
-            stackTrace.asQueryParam("logs")
-        }${
-            body.asQueryParam("what-happened")
-        }"
-    if (url.length > 2000) {
-        throw IllegalArgumentException("Given stacktrace is too long to build a valid URL!")
-    }
-    return Intent(Intent.ACTION_VIEW, url.toUri()).wrapWithChooser(this)
-}
+): Intent =
+    Intent(Intent.ACTION_VIEW, "https://github.com/C1yLco/MycNotes".toUri()).wrapWithChooser(this)
 
 fun Context.viewFile(uri: Uri, mimeType: String) {
     val intent =
