@@ -12,8 +12,6 @@ import android.os.Build
 import android.os.Bundle
 import android.provider.DocumentsContract
 import android.provider.Settings
-import android.text.InputType
-import android.text.method.PasswordTransformationMethod
 import android.util.Log
 import android.view.LayoutInflater
 import android.view.View
@@ -26,11 +24,11 @@ import androidx.core.net.toUri
 import androidx.core.view.isVisible
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.lifecycleScope
+import androidx.navigation.fragment.findNavController
 import androidx.work.ExistingWorkPolicy
 import androidx.work.WorkManager
 import com.google.android.material.checkbox.MaterialCheckBox
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
-import com.google.android.material.textfield.TextInputLayout.END_ICON_PASSWORD_TOGGLE
 import com.google.android.material.textview.MaterialTextView
 import com.philkes.notallyx.R
 import com.philkes.notallyx.cancelAutoRemoveOldDeletedNotes
@@ -38,7 +36,7 @@ import com.philkes.notallyx.data.imports.Display
 import com.philkes.notallyx.data.imports.FOLDER_OR_FILE_MIMETYPE
 import com.philkes.notallyx.data.imports.ImportSource
 import com.philkes.notallyx.data.imports.txt.APPLICATION_TEXT_MIME_TYPES
-import com.philkes.notallyx.databinding.DialogImportBinding
+import com.philkes.notallyx.databinding.FragmentBackupSettingsBinding
 import com.philkes.notallyx.databinding.FragmentSettingsBinding
 import com.philkes.notallyx.presentation.activity.DatabaseAction
 import com.philkes.notallyx.presentation.activity.DatabaseTransitionActivity
@@ -55,7 +53,6 @@ import com.philkes.notallyx.presentation.showToast
 import com.philkes.notallyx.presentation.view.misc.TextWithIconAdapter
 import com.philkes.notallyx.presentation.viewmodel.main.fragment.SettingsViewModel
 import com.philkes.notallyx.presentation.viewmodel.preference.BiometricLock
-import com.philkes.notallyx.presentation.viewmodel.preference.Constants.PASSWORD_EMPTY
 import com.philkes.notallyx.presentation.viewmodel.preference.LongPreference
 import com.philkes.notallyx.presentation.viewmodel.preference.NotallyXPreferences
 import com.philkes.notallyx.presentation.viewmodel.preference.NotallyXPreferences.Companion.EMPTY_PATH
@@ -68,6 +65,7 @@ import com.philkes.notallyx.scheduleAutoRemoveOldDeletedNotes
 import com.philkes.notallyx.utils.MIME_TYPE_JSON
 import com.philkes.notallyx.utils.MIME_TYPE_ZIP
 import com.philkes.notallyx.utils.backup.exportPreferences
+import com.philkes.notallyx.utils.backup.isBackupPasswordSet
 import com.philkes.notallyx.utils.catchNoBrowserInstalled
 import com.philkes.notallyx.utils.copyToClipBoard
 import com.philkes.notallyx.utils.getExternalCrashesDirectory
@@ -96,6 +94,7 @@ import org.koin.androidx.viewmodel.ext.android.viewModel
 class SettingsFragment : Fragment() {
 
     private val model: SettingsViewModel by viewModel()
+    private val isBackupSettings get() = arguments?.getBoolean("isBackupSettings") == true
 
     private lateinit var importBackupActivityResultLauncher: ActivityResultLauncher<Intent>
     private lateinit var importRawDatabaseActivityResultLauncher: ActivityResultLauncher<Intent>
@@ -114,28 +113,45 @@ class SettingsFragment : Fragment() {
         container: ViewGroup?,
         savedInstanceState: Bundle?,
     ): View {
-        val binding = FragmentSettingsBinding.inflate(inflater)
-        model.preferences.apply {
-            setupAppearance(binding)
-            setupStartupSplash(binding)
-            setupContentDensity(binding)
-            setupBackup(binding)
-            setupAutoBackups(binding)
-            setupSecurity(binding)
-            setupSettings(binding)
+        return if (isBackupSettings) {
+            FragmentBackupSettingsBinding.inflate(inflater, container, false).root
+        } else {
+            FragmentSettingsBinding.inflate(inflater, container, false).root
         }
-        setupAbout(binding)
-        return binding.root
     }
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
-        setupRemoteBackup(FragmentSettingsBinding.bind(view), model.preferences) { config, backup ->
-            promptBackupPassword { password, checkDuplicates ->
-                model.importRemoteBackup(config, backup, password, checkDuplicates)
-            }
-        }
         setupActivityResultLaunchers()
+        if (isBackupSettings) {
+            val binding = FragmentBackupSettingsBinding.bind(view)
+            model.preferences.apply {
+                setupBackup(binding)
+                setupAutoBackups(binding)
+                setupBackupEncryption(binding)
+            }
+            setupRemoteBackup(binding, model.preferences) { config, backup ->
+                promptBackupPassword(requirePassword = true) { password, checkDuplicates ->
+                    model.importRemoteBackup(config, backup, password, checkDuplicates)
+                }
+            }
+        } else {
+            val binding = FragmentSettingsBinding.bind(view)
+            model.preferences.apply {
+                setupAppearance(binding)
+                setupStartupSplash(binding)
+                setupContentDensity(binding)
+                setupSecurity(binding)
+                setupSettings(binding)
+            }
+            binding.BackupAndRestore.apply {
+                Title.setText(R.string.backup_and_restore)
+                Value.isVisible = false
+                root.setOnClickListener { findNavController().navigate(R.id.BackupSettings) }
+            }
+            setupNetworkPrivacy(binding)
+            setupAbout(binding)
+        }
         val showImportBackupsFolder =
             getExtraBooleanFromBundleOrIntent(
                 savedInstanceState,
@@ -280,35 +296,17 @@ class SettingsFragment : Fragment() {
         }
     }
 
-    private fun promptBackupPassword(onImport: (String, Boolean) -> Unit) {
-        val layout = DialogImportBinding.inflate(layoutInflater, null, false)
-        val password = model.preferences.backupPassword.value
-        layout.InputText.apply {
-            isSaveEnabled = false
-            if (password != PASSWORD_EMPTY) {
-                setText(password)
-            }
-            setRawInputType(
-                InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
-            )
-            transformationMethod = PasswordTransformationMethod.getInstance()
-        }
-        layout.InputTextLayout.endIconMode = END_ICON_PASSWORD_TOGGLE
-        layout.Message.apply {
-            setText(R.string.import_backup_password_hint)
-            visibility = View.VISIBLE
-        }
-        MaterialAlertDialogBuilder(requireContext())
-            .setTitle(R.string.backup_password)
-            .setView(layout.root)
-            .setPositiveButton(R.string.import_backup) { dialog, _ ->
-                dialog.cancel()
-                val usedPassword = layout.InputText.text.toString()
-                val checkDuplicates = layout.CheckDuplicates.isChecked
-                onImport(usedPassword, checkDuplicates)
-            }
-            .setCancelButton()
-            .show()
+    private fun promptBackupPassword(
+        requirePassword: Boolean = false,
+        onImport: (String, Boolean) -> Unit,
+    ) {
+        showRestorePasswordDialog(
+            requireContext(),
+            layoutInflater,
+            model.preferences.backupPassword.value,
+            requirePassword,
+            onImport,
+        )
     }
 
     private fun NotallyXPreferences.setupStartupSplash(binding: FragmentSettingsBinding) {
@@ -615,7 +613,7 @@ class SettingsFragment : Fragment() {
         }
     }
 
-    private fun NotallyXPreferences.setupBackup(binding: FragmentSettingsBinding) {
+    private fun NotallyXPreferences.setupBackup(binding: FragmentBackupSettingsBinding) {
         binding.apply {
             ImportBackup.setOnClickListener {
                 val intent =
@@ -637,16 +635,12 @@ class SettingsFragment : Fragment() {
                 importBackupActivityResultLauncher.launch(intent)
             }
             ImportOther.setOnClickListener { importFromOtherApp() }
-            ExportBackup.setOnClickListener {
-                val intent =
-                    Intent(Intent.ACTION_OPEN_DOCUMENT_TREE)
-                exportBackupActivityResultLauncher.launch(intent)
-            }
+            ExportBackup.setOnClickListener { startBackupExport() }
         }
         model.importProgress.setupImportProgressDialog(this@SettingsFragment)
     }
 
-    private fun NotallyXPreferences.setupAutoBackups(binding: FragmentSettingsBinding) {
+    private fun NotallyXPreferences.setupAutoBackups(binding: FragmentBackupSettingsBinding) {
         viewLifecycleOwner.repeatOnLifecycleScope {
             launch {
                 combine(backupStatus.flow, periodicBackupLastExecution.flow) { status, periodic ->
@@ -848,7 +842,7 @@ class SettingsFragment : Fragment() {
     }
 
     private fun setupPeriodicBackup(
-        binding: FragmentSettingsBinding,
+        binding: FragmentBackupSettingsBinding,
         value: PeriodicBackup,
         backupFolder: String,
         preference: PeriodicBackupsPreference,
@@ -926,6 +920,24 @@ class SettingsFragment : Fragment() {
         }
     }
 
+    private fun NotallyXPreferences.setupBackupEncryption(binding: FragmentBackupSettingsBinding) {
+        viewLifecycleOwner.repeatOnLifecycleScope {
+            launch {
+                backupPassword.flow.collect { value ->
+                    binding.BackupPasswordRequired.isVisible = !isBackupPasswordSet(value)
+                    binding.BackupPassword.setupBackupPassword(
+                        backupPassword,
+                        value,
+                        requireContext(),
+                        layoutInflater,
+                    ) { newValue ->
+                        model.savePreference(backupPassword, newValue)
+                    }
+                }
+            }
+        }
+    }
+
     private fun NotallyXPreferences.setupSecurity(binding: FragmentSettingsBinding) {
         viewLifecycleOwner.repeatOnLifecycleScope {
             launch {
@@ -941,18 +953,6 @@ class SettingsFragment : Fragment() {
                             ::showBiometricsNotSetupDialog,
                         )
                     }
-            }
-            launch {
-                backupPassword.flow.collect { value ->
-                    binding.BackupPassword.setupBackupPassword(
-                        backupPassword,
-                        value,
-                        requireContext(),
-                        layoutInflater,
-                    ) { newValue ->
-                        model.savePreference(backupPassword, newValue)
-                    }
-                }
             }
             launch {
                 secureFlag.flow.collect { value ->
@@ -1339,15 +1339,32 @@ class SettingsFragment : Fragment() {
         }
     }
 
+    private fun startBackupExport(onComplete: (() -> Unit)? = null) {
+        if (!isBackupPasswordSet(model.preferences.backupPassword.value)) {
+            val dialog = MaterialAlertDialogBuilder(requireContext())
+                .setMessage(R.string.backup_preset_required)
+                .setCancelButton()
+            if (isBackupSettings) {
+                dialog.setPositiveButton(R.string.tap_to_set_up) { _, _ ->
+                    view?.findViewById<View>(R.id.BackupPassword)?.performClick()
+                }
+            } else {
+                dialog.setPositiveButton(R.string.backup_and_restore) { _, _ ->
+                    findNavController().navigate(R.id.BackupSettings)
+                }
+            }
+            dialog.show()
+            return
+        }
+        pendingBiometricContinuation = onComplete
+        exportBackupActivityResultLauncher.launch(Intent(Intent.ACTION_OPEN_DOCUMENT_TREE))
+    }
+
     private fun showBiometricBackupAdvice(onContinue: () -> Unit) {
         MaterialAlertDialogBuilder(requireContext())
             .setMessage(R.string.biometric_backup_advice)
             .setPositiveButton(R.string.export) { _, _ ->
-                // After export finishes, continue with biometric action
-                pendingBiometricContinuation = onContinue
-                val intent =
-                    Intent(Intent.ACTION_OPEN_DOCUMENT_TREE)
-                exportBackupActivityResultLauncher.launch(intent)
+                startBackupExport(onContinue)
             }
             .setNeutralButton(R.string.continue_) { _, _ -> onContinue() }
             .setNegativeButton(R.string.cancel, null)

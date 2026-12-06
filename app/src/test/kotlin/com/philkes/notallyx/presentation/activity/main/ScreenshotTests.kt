@@ -6,6 +6,8 @@ import android.graphics.Rect
 import android.os.SystemClock
 import android.view.View
 import android.view.ViewGroup
+import android.widget.CheckBox
+import android.widget.EditText
 import androidx.annotation.IdRes
 import androidx.appcompat.app.AlertDialog
 import androidx.core.view.children
@@ -48,6 +50,7 @@ import com.philkes.notallyx.databinding.DialogDatabaseRecoveryPasswordBinding
 import com.philkes.notallyx.databinding.DialogRemoteBackupBinding
 import com.philkes.notallyx.presentation.activity.main.MainActivity.Companion.EXTRA_FRAGMENT_TO_OPEN
 import com.philkes.notallyx.presentation.activity.main.fragment.settings.createRemoteBackupDialog
+import com.philkes.notallyx.presentation.activity.main.fragment.settings.showRestorePasswordDialog
 import com.philkes.notallyx.presentation.activity.note.EditActivity.Companion.EXTRA_SELECTED_BASE_NOTE
 import com.philkes.notallyx.presentation.activity.note.EditListActivity
 import com.philkes.notallyx.presentation.activity.note.EditNoteActivity
@@ -382,16 +385,10 @@ class ScreenshotTests {
                 .check(matches(hasDescendant(withText(R.string.network_backup_access))))
             onView(withId(R.id.NetworkActivity))
                 .check(matches(hasDescendant(withText(R.string.network_activity))))
-            onView(withId(R.id.RemoteDestination))
-                .check(matches(hasDescendant(withText(R.string.remote_destination))))
             onView(withId(R.id.AttachmentEncryption))
                 .check(matches(hasDescendant(withText(R.string.attachment_encryption))))
-            onView(withId(R.id.BackupVerificationStatus))
-                .check(
-                    matches(
-                        withText(containsString(context.getString(R.string.backup_verification_pending)))
-                    )
-                )
+            onView(withId(R.id.RemoteDestination)).check(doesNotExist())
+            onView(withId(R.id.BackupVerificationStatus)).check(doesNotExist())
             onView(isRoot())
                 .captureRoboImage(
                     "${ScreenshotTests::class.java.simpleName}/settings/00_initial.png"
@@ -402,7 +399,67 @@ class ScreenshotTests {
                     "${ScreenshotTests::class.java.simpleName}/settings/${"%02d".format(it)}_settings_scroll.png"
                 },
             )
+            onView(withId(R.id.BackupAndRestore)).perform(scrollTo(), click())
+            onView(withId(R.id.RemoteDestination))
+                .check(matches(hasDescendant(withText(R.string.remote_destination))))
+            onView(withId(R.id.BackupPassword))
+                .check(matches(hasDescendant(withText(R.string.backup_password))))
+            onView(withId(R.id.BackupVerificationStatus))
+                .check(
+                    matches(
+                        withText(containsString(context.getString(R.string.backup_verification_pending)))
+                    )
+                )
+
         }
+    }
+
+    @Test
+    fun backupRestoreCanUsePresetOrSeparateManualPassword() {
+        val preset = "Preset used to create later backups"
+        val earlierPassword = "Original password from an older backup"
+        val credentials = mutableListOf<Pair<String, Boolean>>()
+        val intent =
+            Intent(context, MainActivity::class.java).apply {
+                putExtra(EXTRA_FRAGMENT_TO_OPEN, R.id.BackupSettings)
+            }
+        ActivityScenario.launch<MainActivity>(intent).use { scenario ->
+            scenario.onActivity { activity ->
+                fun prompt(requirePassword: Boolean) =
+                    showRestorePasswordDialog(
+                        activity,
+                        activity.layoutInflater,
+                        preset,
+                        requirePassword,
+                    ) { password, checkDuplicates ->
+                        credentials.add(password to checkDuplicates)
+                    }
+
+                val presetDialog = prompt(requirePassword = false)
+                assertTrue(presetDialog.findViewById<CheckBox>(R.id.UseBackupPreset)!!.isChecked)
+                assertTrue(presetDialog.findViewById<EditText>(R.id.InputText)!!.text.isEmpty())
+                presetDialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick()
+
+                val manualDialog = prompt(requirePassword = true)
+                manualDialog.findViewById<CheckBox>(R.id.UseBackupPreset)!!.isChecked = false
+                val input = manualDialog.findViewById<EditText>(R.id.InputText)!!
+                assertFalse(input.isSaveEnabled)
+                manualDialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick()
+                assertTrue(manualDialog.isShowing)
+                input.setText(earlierPassword)
+                manualDialog.findViewById<CheckBox>(R.id.CheckDuplicates)!!.isChecked = false
+                manualDialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick()
+                assertTrue(input.text.isEmpty())
+
+                val plaintextDialog = prompt(requirePassword = false)
+                plaintextDialog.findViewById<CheckBox>(R.id.UseBackupPreset)!!.isChecked = false
+                plaintextDialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick()
+            }
+        }
+        assertEquals(
+            listOf(preset to true, earlierPassword to false, "" to true),
+            credentials,
+        )
     }
 
     @Test

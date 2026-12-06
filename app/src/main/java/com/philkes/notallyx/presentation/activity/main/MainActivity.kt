@@ -790,6 +790,6 @@ class MainActivity : LockedActivity<ActivityMainBinding>() {
         private const val STATE_OVERVIEW_TYPE_FILTER = "overview_type_filter"
         private val NOTE_LIST_DESTINATIONS =
             setOf(R.id.Notes, R.id.DisplayLabel, R.id.Unlabeled, R.id.Archived, R.id.Deleted)
-        val ACTIVITES_WITHOUT_SEARCH = setOf(R.id.Settings, R.id.Reminders, R.id.Labels)
+        val ACTIVITES_WITHOUT_SEARCH = setOf(R.id.Settings, R.id.BackupSettings, R.id.Reminders, R.id.Labels)
     }
 }

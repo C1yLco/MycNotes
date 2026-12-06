@@ -14,6 +14,7 @@ import androidx.work.WorkManager
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.philkes.notallyx.R
 import com.philkes.notallyx.databinding.DialogRemoteBackupBinding
+import com.philkes.notallyx.databinding.FragmentBackupSettingsBinding
 import com.philkes.notallyx.databinding.FragmentSettingsBinding
 import com.philkes.notallyx.presentation.repeatOnLifecycleScope
 import com.philkes.notallyx.presentation.showToast
@@ -34,13 +35,12 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 internal fun Fragment.setupRemoteBackup(
-    binding: FragmentSettingsBinding,
+    binding: FragmentBackupSettingsBinding,
     preferences: NotallyXPreferences,
     restore: (RemoteBackupConfig, RemoteBackup) -> Unit,
 ) {
     val context = requireContext()
     val network = BackupNetworkAccess.get(context)
-    setupNetworkPrivacy(binding, network)
     val destination = binding.RemoteDestination
     val backupNow = binding.RemoteBackupNow
     val restoreRow = binding.RemoteRestore
@@ -149,11 +149,9 @@ internal fun Fragment.setupRemoteBackup(
     }
 }
 
-private fun Fragment.setupNetworkPrivacy(
-    binding: FragmentSettingsBinding,
-    network: BackupNetworkAccess,
-) {
+internal fun Fragment.setupNetworkPrivacy(binding: FragmentSettingsBinding) {
     val context = requireContext()
+    val network = BackupNetworkAccess.get(context)
     val access = binding.BackupNetwork
     access.Title.setText(R.string.network_backup_access)
     access.Value.setText(R.string.network_backup_explanation)

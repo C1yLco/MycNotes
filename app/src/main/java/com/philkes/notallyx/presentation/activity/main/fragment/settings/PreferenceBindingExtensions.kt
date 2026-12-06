@@ -9,11 +9,11 @@ import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.text.InputType
-import android.text.method.PasswordTransformationMethod
 import android.view.LayoutInflater
 import android.view.MotionEvent
 import android.view.View
 import android.view.inputmethod.EditorInfo
+import androidx.appcompat.app.AlertDialog
 import androidx.core.view.isVisible
 import androidx.core.widget.doAfterTextChanged
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
@@ -56,6 +56,7 @@ import com.philkes.notallyx.presentation.viewmodel.preference.StringPreference
 import com.philkes.notallyx.presentation.viewmodel.preference.TextProvider
 import com.philkes.notallyx.presentation.viewmodel.preference.Theme
 import com.philkes.notallyx.presentation.viewmodel.preference.TimeFormat
+import com.philkes.notallyx.utils.backup.isBackupPasswordSet
 import com.philkes.notallyx.utils.getDocumentFolder
 import com.philkes.notallyx.utils.security.AuthenticatorProvider
 import com.philkes.notallyx.utils.toReadablePath
@@ -317,38 +318,43 @@ fun PreferenceBinding.setupBackupPassword(
 ) {
     Title.setText(preference.titleResId!!)
 
-    Value.transformationMethod =
-        if (password != PASSWORD_EMPTY) PasswordTransformationMethod.getInstance() else null
-    Value.text =
-        if (password != PASSWORD_EMPTY) password else context.getText(R.string.tap_to_set_up)
+    val hasPreset = isBackupPasswordSet(password)
+    Value.setText(if (hasPreset) R.string.backup_preset_set else R.string.tap_to_set_up)
     root.setOnClickListener {
-        val layout = DialogTextInputBinding.inflate(layoutInflater, null, false)
-        layout.InputText.apply {
-            if (password != PASSWORD_EMPTY) {
-                setText(password)
-            }
-            setRawInputType(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD)
-            transformationMethod = PasswordTransformationMethod.getInstance()
-        }
+        val layout = DialogTextInputBinding.inflate(layoutInflater)
+        layout.InputText.configureBackupPasswordInput()
+        layout.InputText.contentDescription = context.getString(R.string.backup_password)
         layout.InputTextLayout.endIconMode = END_ICON_PASSWORD_TOGGLE
         layout.Message.apply {
-            setText(R.string.backup_password_hint)
+            setText(R.string.backup_preset_hint)
             visibility = View.VISIBLE
         }
-        MaterialAlertDialogBuilder(context)
-            .setTitle(preference.titleResId)
-            .setView(layout.root)
-            .setPositiveButton(R.string.save) { dialog, _ ->
-                dialog.cancel()
-                val updatedPassword = layout.InputText.text.toString()
+        val builder =
+            MaterialAlertDialogBuilder(context)
+                .setTitle(preference.titleResId)
+                .setView(layout.root)
+                .setPositiveButton(R.string.save, null)
+                .setCancelButton()
+        if (hasPreset) {
+            builder.setNeutralButton(R.string.clear) { _, _ ->
+                MaterialAlertDialogBuilder(context)
+                    .setMessage(R.string.backup_clear_preset_confirm)
+                    .setPositiveButton(R.string.clear) { _, _ -> onSave(PASSWORD_EMPTY) }
+                    .setCancelButton()
+                    .show()
+            }
+        }
+        val dialog = builder.showAndFocus(viewToFocus = layout.InputText, allowFullSize = true)
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+            val updatedPassword = layout.InputText.text.toString()
+            if (!isBackupPasswordSet(updatedPassword)) {
+                layout.InputTextLayout.error = context.getString(R.string.backup_preset_required)
+            } else {
+                dialog.dismiss()
                 onSave(updatedPassword)
             }
-            .setCancelButton()
-            .setNeutralButton(R.string.clear) { dialog, _ ->
-                dialog.cancel()
-                onSave(PASSWORD_EMPTY)
-            }
-            .showAndFocus(allowFullSize = true)
+        }
+        dialog.setOnDismissListener { layout.InputText.text.clear() }
     }
 }
 
