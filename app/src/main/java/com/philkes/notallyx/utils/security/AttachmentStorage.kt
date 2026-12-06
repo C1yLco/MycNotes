@@ -26,6 +26,7 @@ internal object AttachmentStorage {
     private const val KEY_ALIAS = "mycnotes-attachment-master-v1"
     private const val ENABLED = "enabled"
     private const val PREFERENCES = "attachment_encryption"
+    private const val KEY_INITIALIZED = "key_initialized"
     private val keyLock = Any()
     private val activeCacheEntries = ConcurrentHashMap<File, Boolean>()
 
@@ -36,12 +37,11 @@ internal object AttachmentStorage {
     private fun preferences(context: Context) =
         context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
 
-    fun isEnabled(context: Context) = preferences(context).getBoolean(ENABLED, false)
-
-    fun isConfigured(context: Context) = preferences(context).contains(ENABLED)
+    // Writes protect new files immediately; existing files are upgraded by the maintenance worker.
+    fun isEnabled(context: Context) = preferences(context).getBoolean(ENABLED, true)
 
     fun setEnabled(context: Context, enabled: Boolean) = synchronized(mutationLock) {
-        if (enabled) masterKey(create = true)
+        if (enabled) keyForWriting(context)
         check(preferences(context).edit().putBoolean(ENABLED, enabled).commit())
     }
 
@@ -62,6 +62,18 @@ internal object AttachmentStorage {
             )
             generateKey()
         }
+    }
+
+    private fun keyForWriting(context: Context): SecretKey {
+        val settings = preferences(context)
+        val initialized = settings.getBoolean(KEY_INITIALIZED, false)
+        val key = masterKey(create = !initialized)
+        if (!initialized) {
+            check(settings.edit().putBoolean(KEY_INITIALIZED, true).commit()) {
+                "Could not record the attachment encryption key"
+            }
+        }
+        return key
     }
 
     fun open(file: File): InputStream {
@@ -89,7 +101,7 @@ internal object AttachmentStorage {
                     check(open(candidate).sha256Hash().contentEquals(expectedHash))
                 }
             }) { output ->
-                storePayload(source, output, encrypt)
+                storePayload(context, source, output, encrypt)
             }
         }
     }
@@ -109,7 +121,7 @@ internal object AttachmentStorage {
                 "Attachment migration verification failed"
             }
         }) { output ->
-            open(file).use { storePayload(it, output, wanted) }
+            open(file).use { storePayload(context, it, output, wanted) }
         }
     }
 
@@ -125,15 +137,20 @@ internal object AttachmentStorage {
             replace(target, verify = { candidate ->
                 check(open(candidate).sha256Hash().contentEquals(expected))
             }) { output ->
-                open(source).use { storePayload(it, output, isEnabled(context)) }
+                open(source).use { storePayload(context, it, output, isEnabled(context)) }
             }
         }
         syncDirectory(target.parentFile!!)
         source.delete()
     }
 
-    private fun storePayload(source: InputStream, output: OutputStream, encrypt: Boolean) {
-        if (encrypt) AttachmentCipher.encrypt(source, output, masterKey(create = false))
+    private fun storePayload(
+        context: Context,
+        source: InputStream,
+        output: OutputStream,
+        encrypt: Boolean,
+    ) {
+        if (encrypt) AttachmentCipher.encrypt(source, output, keyForWriting(context))
         else source.copyTo(output)
     }
 

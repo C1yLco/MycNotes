@@ -346,12 +346,7 @@ fun Context.getBackupDir() = getEmptyFolder("backup")
 
 fun Context.getExportedPath() = getEmptyFolder("exported")
 
-fun ContextWrapper.getLogsDir() =
-    try {
-        getExternalMediaDirectory("logs")
-    } catch (_: Exception) {
-        File(filesDir, "logs").also { it.mkdir() }
-    }
+fun ContextWrapper.getLogsDir() = File(filesDir, "logs").also { it.mkdirs() }
 
 const val APP_LOG_FILE_NAME = "notallyx-logs"
 

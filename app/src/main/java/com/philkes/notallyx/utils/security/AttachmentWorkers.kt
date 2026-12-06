@@ -26,7 +26,6 @@ class AttachmentMigrationWorker(context: Context, params: WorkerParameters) :
     Worker(context, params) {
     override fun doWork(): Result {
         AttachmentStorage.cleanStaleCache(applicationContext)
-        if (!AttachmentStorage.isConfigured(applicationContext)) return Result.success()
         val context = applicationContext as ContextWrapper
         var failed = false
         for (directory in context.attachmentDirectories()) {

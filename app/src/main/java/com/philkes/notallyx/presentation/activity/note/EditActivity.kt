@@ -158,6 +158,15 @@ abstract class EditActivity(
         notallyModel.modifiedTimestamp = System.currentTimeMillis()
     }
 
+    override fun onStop() {
+        super.onStop()
+        // Editor views no longer persist text in Android's activity state. Give an existing
+        // draft a best-effort asynchronous flush to the encrypted Room database on backgrounding.
+        if (!isFinishing && notallyModel.id != 0L && notallyModel.isModified()) {
+            lifecycleScope.launch { saveNote(checkAutoSave = false) }
+        }
+    }
+
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         outState.putLong("id", notallyModel.id)
