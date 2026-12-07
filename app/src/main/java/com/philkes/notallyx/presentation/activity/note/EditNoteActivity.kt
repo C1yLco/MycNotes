@@ -311,6 +311,8 @@ class EditNoteActivity : EditActivity(Type.NOTE, retainTextHistory = true) {
         val touchSlop = ViewConfiguration.get(this).scaledTouchSlop
         var downY = 0f
         var draggingPalette = false
+        var edgeDirection = 0
+        var edgeEnteredAt = 0L
         val listOrigin = IntArray(2)
         fun palettePosition(event: MotionEvent): Int {
             val list = palette.listView ?: return AdapterView.INVALID_POSITION
@@ -325,6 +327,7 @@ class EditNoteActivity : EditActivity(Type.NOTE, retainTextHistory = true) {
                 MotionEvent.ACTION_DOWN -> {
                     draggingPalette = false
                     downY = event.rawY
+                    edgeDirection = 0
                     false // Allow a normal tap to open the palette.
                 }
                 MotionEvent.ACTION_MOVE -> {
@@ -347,14 +350,17 @@ class EditNoteActivity : EditActivity(Type.NOTE, retainTextHistory = true) {
                         // palette; hovering over a normal swatch leaves it still.
                         val y = event.rawY - listOrigin[1]
                         val edge = px(8)
-                        if (i != AdapterView.INVALID_POSITION) {
-                            if (y in 0f..edge.toFloat() && list.canScrollVertically(-1)) {
-                                list.scrollListBy(-edge)
-                            } else if (y >= list.height - edge && y < list.height &&
-                                list.canScrollVertically(1)
-                            ) {
-                                list.scrollListBy(edge)
-                            }
+                        val direction = when {
+                            i == AdapterView.INVALID_POSITION -> 0
+                            y in 0f..edge.toFloat() && list.canScrollVertically(-1) -> -1
+                            y >= list.height - edge && y < list.height && list.canScrollVertically(1) -> 1
+                            else -> 0
+                        }
+                        if (direction != edgeDirection) {
+                            edgeDirection = direction
+                            edgeEnteredAt = event.eventTime
+                        } else if (direction != 0 && event.eventTime - edgeEnteredAt >= 200) {
+                            list.scrollListBy(edge * direction)
                         }
                     }
                     draggingPalette

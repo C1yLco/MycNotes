@@ -256,21 +256,17 @@ class EditActivityTest : UiTestBase() {
             fingerDown = true
             sendPointer(MotionEvent.ACTION_MOVE, button[0], button[2])
 
-            val color = FloatArray(2)
-            onView(withText(R.string.editor_color_red)).inRoot(isPlatformPopup()).check { view, error ->
-                if (error != null) throw error
-                requireNotNull(view)
-                // A popup row can be partly clipped on small screens. Aim at the visible
-                // portion, not at an off-screen center or the adjacent row.
-                val visible = Rect()
-                assertTrue(view.getLocalVisibleRect(visible))
-                val xy = IntArray(2)
-                view.getLocationOnScreen(xy)
-                color[0] = xy[0] + visible.exactCenterX()
-                color[1] = xy[1] + visible.exactCenterY()
-            }
-            sendPointer(MotionEvent.ACTION_MOVE, color[0], color[1])
-            sendPointer(MotionEvent.ACTION_UP, color[0], color[1])
+            // Use system-visible coordinates, matching the screen-coordinate input
+            // injector, not the popup window's local visible rectangle.
+            val redLabel = instrumentation.targetContext.getString(R.string.editor_color_red)
+            val device = androidx.test.uiautomator.UiDevice.getInstance(instrumentation)
+            val red = requireNotNull(device.wait(
+                androidx.test.uiautomator.Until.findObject(By.text(redLabel)), 5_000
+            )) { "Red swatch was not visible after sliding open the palette" }
+            val coords = red.visibleBounds
+            assertTrue(!coords.isEmpty)
+            sendPointer(MotionEvent.ACTION_MOVE, coords.exactCenterX(), coords.exactCenterY())
+            sendPointer(MotionEvent.ACTION_UP, coords.exactCenterX(), coords.exactCenterY())
             fingerDown = false
 
             R.id.EnterBody.byId().check { view, error ->
