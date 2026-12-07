@@ -22,6 +22,8 @@ import android.text.InputType
 import android.text.Spannable
 import android.text.Spanned
 import android.text.TextWatcher
+import android.text.style.AbsoluteSizeSpan
+import android.text.style.ForegroundColorSpan
 import android.text.style.BackgroundColorSpan
 import android.text.style.CharacterStyle
 import android.text.style.StrikethroughSpan
@@ -161,6 +163,12 @@ fun String.applySpans(representations: List<SpanRepresentation>): Editable {
             }
             if (underline) editable.setSpan(UnderlineSpan(), start, end)
             if (highlight) editable.setSpan(createHighlightSpan(), start, end)
+            representation.foregroundColor?.let {
+                editable.setSpan(ForegroundColorSpan(it), start, end)
+            }
+            representation.textSize?.let {
+                editable.setSpan(AbsoluteSizeSpan(it, true), start, end)
+            }
             if (strikethrough) {
                 editable.setSpan(StrikethroughSpan(), start, end)
             }
@@ -203,6 +211,10 @@ fun Spanned.extractNoteSpans(): List<SpanRepresentation> {
             is TypefaceSpan -> result.monospace = result.monospace || style.family == "monospace"
             is StrikethroughSpan -> result.strikethrough = true
             is UnderlineSpan -> result.underline = true
+            is ForegroundColorSpan -> result.foregroundColor = style.foregroundColor
+            is AbsoluteSizeSpan -> if (style.dip && style.size in SpanRepresentation.TEXT_SIZE_RANGE) {
+                result.textSize = style.size
+            }
             is BackgroundColorSpan ->
                 result.highlight = result.highlight || style.backgroundColor == NOTE_HIGHLIGHT_COLOR
         }
@@ -255,6 +267,8 @@ fun Editable.removeSelectionFromSpans(
                     is StrikethroughSpan -> StrikethroughSpan()
                     is UnderlineSpan -> UnderlineSpan()
                     is BackgroundColorSpan -> BackgroundColorSpan(style.backgroundColor)
+                    is ForegroundColorSpan -> ForegroundColorSpan(style.foregroundColor)
+                    is AbsoluteSizeSpan -> AbsoluteSizeSpan(style.size, style.dip)
                     else -> CharacterStyle.wrap(style)
                 }
                 setSpan(right, selectionEnd, spanEnd, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)

@@ -1,0 +1,142 @@
+name: MycNotes note editor on Android 14
+
+on:
+  pull_request:
+    paths:
+      - 'app/src/main/java/com/philkes/notallyx/presentation/activity/note/**'
+      - 'app/src/main/java/com/philkes/notallyx/presentation/view/note/**'
+      - 'app/src/main/java/com/philkes/notallyx/presentation/UiExtensions.kt'
+      - 'app/src/main/java/com/philkes/notallyx/data/model/SpanRepresentation.kt'
+      - 'app/src/main/res/layout/activity_edit.xml'
+      - '.github/workflows/note-screen-android14.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mycnotes-note-editor-android14-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  android14-fixture:
+    if: github.repository == 'C1yLco/MycNotes'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@08eba0b27e820071cde6df949e0beb9ba4906955 # v4.3.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@c5195efecf7bdfc987ee8bae7a71cb8b11521c00 # v4.7.1
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Install official emulator and Android SDK packages
+        shell: bash
+        run: |
+          set -euo pipefail
+          sdk="${ANDROID_HOME:-${ANDROID_SDK_ROOT:?Expected the official Android SDK on the runner}}"
+          tools="$sdk/cmdline-tools/latest/bin"
+          test -x "$tools/sdkmanager"
+          test -c /dev/kvm
+          sudo chown "$(id -u):$(id -g)" /dev/kvm
+          # The hosted image usually already contains libpulse; don't require
+          # repository metadata just to reinstall a library that is available.
+          has_libpulse() {
+            ldconfig -p | awk '/libpulse\.so\.0 / { found = 1 } END { exit !found }'
+          }
+          if ! has_libpulse; then
+            for attempt in 1 2 3; do
+              if sudo apt-get -o APT::Update::Error-Mode=any -o Acquire::Retries=3 update -qq &&
+                sudo apt-get -o Acquire::Retries=3 install -y -qq --no-install-recommends libpulse0 &&
+                has_libpulse; then
+                break
+              fi
+              sleep "$((attempt * 4))"
+            done
+            if ! has_libpulse; then
+              apt-cache policy libpulse0
+              echo '::error::The Android emulator needs libpulse.so.0, but it is missing from the runner.'
+              exit 1
+            fi
+          fi
+          image='system-images;android-34;google_apis;x86_64'
+          (set +o pipefail; yes | "$tools/sdkmanager" --licenses >/dev/null)
+          "$tools/sdkmanager" --install 'platform-tools' 'emulator' 'platforms;android-36' 'build-tools;36.0.0' 'ndk;29.0.13113456' "$image"
+          {
+            echo "ANDROID_HOME=$sdk"
+            echo "ANDROID_AVD_HOME=$RUNNER_TEMP/inline-editor-avd"
+          } >> "$GITHUB_ENV"
+          {
+            echo "$tools"
+            echo "$sdk/platform-tools"
+            echo "$sdk/emulator"
+          } >> "$GITHUB_PATH"
+
+      - name: Build local app and exercise history and serialization
+        env:
+          JAVA_TOOL_OPTIONS: -Drobolectric.dependency.repo.url=https://repo.maven.apache.org/maven2
+        run: |
+          ./gradlew --no-daemon assembleDebug assembleDebugAndroidTest
+          ./gradlew --no-daemon testDebugUnitTest --tests '*NoteEditorHistoryTest' --tests '*ConvertersTest'
+
+      - name: Exercise cursor insertion, full image, history, and video in offline Android 14
+        shell: bash
+        run: |
+          set -euo pipefail
+          export ANDROID_SERIAL=emulator-5554
+          mkdir -p "$ANDROID_AVD_HOME"
+          avd_path="$ANDROID_AVD_HOME/inline_editor.avd"
+          printf 'no\n' | avdmanager create avd --force --name inline_editor --path "$avd_path" \
+            --package 'system-images;android-34;google_apis;x86_64'
+          test -f "$ANDROID_AVD_HOME/inline_editor.ini"
+          test -f "$avd_path/config.ini"
+          emulator -avd inline_editor -port 5554 -no-window -gpu swiftshader \
+            -no-snapshot -no-boot-anim -no-audio -accel on >"$RUNNER_TEMP/inline-emulator.log" 2>&1 &
+          emulator_pid=$!
+          cleanup() {
+            local status=$?
+            if (( status != 0 )); then
+              tail -100 "$RUNNER_TEMP/inline-emulator.log" || true
+              timeout 8 adb logcat -d -t 250 AndroidRuntime:E TestRunner:D '*:S' || true
+            fi
+            timeout 5 adb emu kill >/dev/null 2>&1 || true
+            kill "$emulator_pid" >/dev/null 2>&1 || true
+            return "$status"
+          }
+          trap cleanup EXIT
+          timeout 300 bash -c '
+            adb wait-for-device
+            until [[ "$(adb shell getprop sys.boot_completed | tr -d "\r")" == 1 ]] &&
+                  adb shell pm path android >/dev/null; do sleep 3; done
+          '
+          test "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" = 34
+          adb shell cmd connectivity airplane-mode enable
+          adb shell svc wifi disable
+          adb shell svc data disable
+          test "$(adb shell settings get global airplane_mode_on | tr -d '\r')" = 1
+          mapfile -t app < <(find app/build/outputs/apk/debug -maxdepth 1 -name '*.apk' -type f)
+          mapfile -t fixture < <(find app/build/outputs/apk/androidTest/debug -maxdepth 1 -name '*.apk' -type f)
+          test "${#app[@]}" = 1 && test "${#fixture[@]}" = 1
+          adb install "${app[0]}"
+          adb install -t "${fixture[0]}"
+          failed=0
+          for fixture_class in \
+            'edit.EditActivityTest#addAttachments' \
+            'edit.EditActivityTest#createAndEditTextNote' \
+            'edit.EditActivityTest#foregroundColorAndSizeApplyOnlyToSelectedText' \
+            'edit.EditActivityTest#pressAndSlideSelectsForegroundColorOnRelease' \
+            'edit.EditActivityTest#textFormatting' \
+            'edit.EditActivityTest#undoAndRedo' \
+            'main.fragments.SettingsFragmentTest#notesSettingsShowsAndAdjustsIdleAutoSave'; do
+            out="$RUNNER_TEMP/${fixture_class}.txt"
+            if ! timeout 6m adb shell am instrument -w \
+              -e class "com.philkes.notallyx.presentation.activity.$fixture_class" \
+              com.c1ylco.mycnotes.debug.test/androidx.test.runner.AndroidJUnitRunner | tee "$out" ||
+              ! grep -F 'OK (1 test)' "$out"; then
+              echo "::error::Android test failed: $fixture_class"
+              failed=1
+            fi
+          done
+          exit "$failed"
+

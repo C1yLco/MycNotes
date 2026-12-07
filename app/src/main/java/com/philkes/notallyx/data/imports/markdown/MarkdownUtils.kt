@@ -205,8 +205,16 @@ private fun appendStyledInline(parent: Node, text: String, actives: List<SpanRep
         if (actives.any { it.underline }) add("u")
         if (actives.any { it.highlight }) add("mark")
     }
+    val css = buildList {
+        actives.lastOrNull { it.foregroundColor != null }?.foregroundColor?.let {
+            add("color:#" + (it and 0xFFFFFF).toString(16).padStart(6, '0'))
+        }
+        actives.lastOrNull { it.textSize != null }?.textSize?.let { add("font-size:${it}px") }
+    }.joinToString(";")
     tags.forEach { parent.appendChild(HtmlInline().apply { literal = "<$it>" }) }
+    if (css.isNotEmpty()) parent.appendChild(HtmlInline().apply { literal = "<span style=\"$css\">" })
     fun closeTags() {
+        if (css.isNotEmpty()) parent.appendChild(HtmlInline().apply { literal = "</span>" })
         tags.asReversed().forEach { parent.appendChild(HtmlInline().apply { literal = "</$it>" }) }
     }
 

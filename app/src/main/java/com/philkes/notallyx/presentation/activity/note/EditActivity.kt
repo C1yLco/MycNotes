@@ -304,46 +304,13 @@ abstract class EditActivity(
         ViewCompat.setOnApplyWindowInsetsListener(binding.mainContentLayout) { view, insets ->
             val systemBarsInsets = insets.getInsets(WindowInsetsCompat.Type.systemBars())
             val imeInsets = insets.getInsets(WindowInsetsCompat.Type.ime())
-            val hasFormattingBar = binding.EditorFormatBar.visibility == VISIBLE
-            val formatBarSpacing =
-                if (hasFormattingBar && !insets.isVisible(WindowInsetsCompat.Type.ime())) {
-                    binding.BottomAppBarLayout.height.takeIf { it > 0 } ?: 56.dp
-                } else 0
-
-            // Apply top padding to your main content to push it below the status bar
-            // and bottom padding to push it above the navigation bar / keyboard / BottomAppBar
+            // The single toolbar is part of the vertical layout, not overlaid on the editor.
             view.setPadding(
                 systemBarsInsets.left,
                 systemBarsInsets.top,
                 systemBarsInsets.right,
-                // Combine navigation bar inset with keyboard inset for bottom padding
-                // and ensure there's enough space for the BottomAppBar
-                if (hasFormattingBar) {
-                    maxOf(systemBarsInsets.bottom, imeInsets.bottom) + formatBarSpacing
-                } else {
-                    systemBarsInsets.bottom + imeInsets.bottom
-                },
+                maxOf(systemBarsInsets.bottom, imeInsets.bottom),
             )
-
-            // Let the BottomAppBar consume its own insets
-            // CoordinatorLayout usually handles this well with its children having specific
-            // behaviors.
-            // If the BottomAppBar isn't adapting, you might need a custom Behavior or ensure its
-            // height is consistent.
-            // A common approach is to set the bottom margin of your main content
-            // to the height of the BottomAppBar + the nav bar inset.
-            val navBarBottom = systemBarsInsets.bottom
-
-            // Option A: Set padding on the ScrollView inside main_content_layout
-            // This is often more effective for scrollable content.
-            binding.ScrollView.apply {
-                setPadding(
-                    paddingLeft,
-                    paddingTop,
-                    paddingRight,
-                    if (hasFormattingBar) 0 else binding.BottomAppBarLayout.height + navBarBottom,
-                )
-            }
             insets
         }
     }
@@ -861,9 +828,10 @@ abstract class EditActivity(
     }
 
     private fun setupImages() {
+        val showInBody = this is EditNoteActivity
         lateinit var imageAdapter: PreviewImageAdapter
         imageAdapter =
-            PreviewImageAdapter(notallyModel.imageRoot) { position ->
+            PreviewImageAdapter(notallyModel.imageRoot, showInBody = showInBody) { position ->
                 val intent =
                     Intent(this, ViewImageActivity::class.java).apply {
                         val item = imageAdapter.currentList.getOrNull(position)
@@ -876,38 +844,46 @@ abstract class EditActivity(
                 actionHandler.viewImagesActivityResultLauncher.launch(intent)
             }
 
-        imageAdapter.registerAdapterDataObserver(
-            object : RecyclerView.AdapterDataObserver() {
-
-                override fun onItemRangeInserted(positionStart: Int, itemCount: Int) {
-                    binding.ImagePreview.scrollToPosition(positionStart)
-                    binding.ImagePreviewPosition.text =
-                        "${positionStart + 1}/${imageAdapter.itemCount}"
-                }
+        if (showInBody) {
+            binding.ImageLayout.isVisible = false
+            binding.NoteBodyImages.apply {
+                adapter = imageAdapter
+                layoutManager = LinearLayoutManager(this@EditActivity)
             }
-        )
-        binding.ImagePreview.apply {
-            setHasFixedSize(true)
-            adapter = imageAdapter
-            layoutManager = LinearLayoutManager(this@EditActivity, RecyclerView.HORIZONTAL, false)
+        } else {
+            imageAdapter.registerAdapterDataObserver(
+                object : RecyclerView.AdapterDataObserver() {
 
-            val pagerSnapHelper = PagerSnapHelper()
-            pagerSnapHelper.attachToRecyclerView(this)
-            addOnScrollListener(
-                object : RecyclerView.OnScrollListener() {
-                    override fun onScrollStateChanged(recyclerView: RecyclerView, newState: Int) {
-                        super.onScrollStateChanged(recyclerView, newState)
-                        if (newState == RecyclerView.SCROLL_STATE_IDLE) {
-                            val snappedView = pagerSnapHelper.findSnapView(layoutManager)
-                            if (snappedView != null) {
-                                val position = recyclerView.getChildAdapterPosition(snappedView)
-                                binding.ImagePreviewPosition.text =
-                                    "${position + 1}/${imageAdapter.itemCount}"
-                            }
-                        }
+                    override fun onItemRangeInserted(positionStart: Int, itemCount: Int) {
+                        binding.ImagePreview.scrollToPosition(positionStart)
+                        binding.ImagePreviewPosition.text =
+                            "${positionStart + 1}/${imageAdapter.itemCount}"
                     }
                 }
             )
+            binding.ImagePreview.apply {
+                setHasFixedSize(true)
+                adapter = imageAdapter
+                layoutManager = LinearLayoutManager(this@EditActivity, RecyclerView.HORIZONTAL, false)
+
+                val pagerSnapHelper = PagerSnapHelper()
+                pagerSnapHelper.attachToRecyclerView(this)
+                addOnScrollListener(
+                    object : RecyclerView.OnScrollListener() {
+                        override fun onScrollStateChanged(recyclerView: RecyclerView, newState: Int) {
+                            super.onScrollStateChanged(recyclerView, newState)
+                            if (newState == RecyclerView.SCROLL_STATE_IDLE) {
+                                val snappedView = pagerSnapHelper.findSnapView(layoutManager)
+                                if (snappedView != null) {
+                                    val position = recyclerView.getChildAdapterPosition(snappedView)
+                                    binding.ImagePreviewPosition.text =
+                                        "${position + 1}/${imageAdapter.itemCount}"
+                                }
+                            }
+                        }
+                    }
+                )
+            }
         }
 
         updateAttachmentGallery = {
@@ -916,8 +892,12 @@ abstract class EditActivity(
                 if (this is EditNoteActivity) refreshInlineImages() else emptySet()
             val gallery = list.filterNot { it.localName in inlineNames }
             imageAdapter.submitList(gallery)
-            binding.ImagePreview.isVisible = gallery.isNotEmpty()
-            binding.ImagePreviewPosition.isVisible = gallery.size > 1
+            if (showInBody) {
+                binding.NoteBodyImages.isVisible = gallery.isNotEmpty()
+            } else {
+                binding.ImagePreview.isVisible = gallery.isNotEmpty()
+                binding.ImagePreviewPosition.isVisible = gallery.size > 1
+            }
         }
         repeatOnLifecycleScope {
             launch { notallyModel.images.collect { refreshAttachmentGallery() } }
@@ -940,7 +920,8 @@ abstract class EditActivity(
             }
 
         binding.FilesPreview.apply {
-            setHasFixedSize(true)
+            // Its height is wrap_content and the first visible file can arrive after
+            // the previous layout measured the hidden/empty row at zero height.
             adapter = fileAdapter
             layoutManager =
                 LinearLayoutManager(this@EditActivity, LinearLayoutManager.HORIZONTAL, false)
@@ -1049,7 +1030,7 @@ abstract class EditActivity(
         binding.apply {
             BottomAppBar.setBackgroundColor(color)
             BottomAppBar.setControlsContrastColorForAllViews(color)
-            BottomAppBarLayout.backgroundTint = ColorStateList.valueOf(color)
+            BottomAppBarLayout.setBackgroundColor(color)
         }
     }
 

@@ -17,6 +17,14 @@ class ConvertersTest {
     }
 
     @Test
+    fun richTextColorsAndSizesRoundTrip() {
+        val styles = listOf(SpanRepresentation(0, 4, bold = true, foregroundColor = 0xFFBD282F.toInt(), textSize = 28))
+        assertEquals(styles, Converters.jsonToSpans(Converters.spansToJson(styles)))
+        val malformed = """[{"start":0,"end":4,"bold":true,"foregroundColor":"red","textSize":1000}]"""
+        assertEquals(listOf(SpanRepresentation(0, 4, bold = true)), Converters.jsonToSpans(malformed))
+    }
+
+    @Test
     fun inlineAttachmentReferencesRoundTripWithoutChangingOldSpans() {
         val before = listOf(
             SpanRepresentation(0, 2, bold = true),

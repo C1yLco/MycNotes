@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="editor_foreground">Text color</string>
+    <string name="editor_character_size">Text size</string>
+    <string name="editor_more_tools">More tools</string>
+    <string name="editor_custom_size">Custom size</string>
+    <string name="editor_size_range">Enter a size from %1$d to %2$d</string>
+    <string name="editor_color_default">Default</string>
+    <string name="editor_color_black">Black</string>
+    <string name="editor_color_white">White</string>
+    <string name="editor_color_gray">Gray</string>
+    <string name="editor_color_red">Red</string>
+    <string name="editor_color_orange">Orange</string>
+    <string name="editor_color_yellow">Golden yellow</string>
+    <string name="editor_color_green">Green</string>
+    <string name="editor_color_teal">Teal</string>
+    <string name="editor_color_blue">Blue</string>
+    <string name="editor_color_purple">Purple</string>
+    <string name="editor_color_pink">Pink</string>
+    <string name="editor_color_brown">Brown</string>
+</resources>

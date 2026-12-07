@@ -6,6 +6,8 @@ import android.graphics.Typeface
 import android.text.Editable
 import android.text.NoCopySpan
 import android.text.Spanned
+import android.text.style.AbsoluteSizeSpan
+import android.text.style.ForegroundColorSpan
 import android.text.style.UnderlineSpan
 import android.text.style.CharacterStyle
 import android.text.style.StrikethroughSpan
@@ -132,6 +134,8 @@ class StylableEditTextWithHistory(context: Context, attrs: AttributeSet) :
             TextStyleType.STRIKETHROUGH -> spans.filter { it.underlying is StrikethroughSpan }
             TextStyleType.UNDERLINE -> spans.filter { it.underlying is UnderlineSpan }
             TextStyleType.HIGHLIGHT -> spans.filter { it.isNoteHighlight() }
+            TextStyleType.FOREGROUND -> spans.filter { it.underlying is ForegroundColorSpan }
+            TextStyleType.SIZE -> spans.filter { it.underlying is AbsoluteSizeSpan }
         }
     }
 
@@ -158,6 +162,8 @@ class StylableEditTextWithHistory(context: Context, attrs: AttributeSet) :
         STRIKETHROUGH,
         UNDERLINE,
         HIGHLIGHT,
+        FOREGROUND,
+        SIZE,
     }
 
     /**
@@ -250,6 +256,19 @@ class StylableEditTextWithHistory(context: Context, attrs: AttributeSet) :
             } else {
                 text.setSpan(newSpan, oldSpanStart, oldSpanEnd, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
             }
+        }
+    }
+
+    fun replaceFormatting(
+        type: TextStyleType,
+        span: CharacterStyle?,
+        start: Int,
+        end: Int,
+    ) {
+        if (start < 0 || end <= start || end > length()) return
+        changeTextWithHistory { text ->
+            text.removeSelectionFromSpans(start, end, getSpans(start, end, type))
+            span?.let { text.setSpan(it, start, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE) }
         }
     }
 

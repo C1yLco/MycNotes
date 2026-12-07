@@ -10,6 +10,7 @@ import java.io.File
 
 class PreviewImageAdapter(
     private val imageRoot: File?,
+    private val showInBody: Boolean = false,
     private val onClick: (position: Int) -> Unit,
 ) : ListAdapter<FileAttachment, PreviewImageVH>(DiffCallback) {
 
@@ -22,7 +23,7 @@ class PreviewImageAdapter(
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): PreviewImageVH {
         val inflater = LayoutInflater.from(parent.context)
         val binding = RecyclerPreviewImageBinding.inflate(inflater, parent, false)
-        return PreviewImageVH(binding, onClick)
+        return PreviewImageVH(binding, showInBody, onClick)
     }
 
     private object DiffCallback : DiffUtil.ItemCallback<FileAttachment>() {

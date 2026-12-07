@@ -147,6 +147,10 @@ object Converters {
                         underline = jsonObject.getSafeBoolean("underline"),
                         highlight = jsonObject.getSafeBoolean("highlight"),
                         inlineImage = jsonObject.getSafeString("inlineImage"),
+                        foregroundColor = (jsonObject.opt("foregroundColor") as? Int)
+                            ?.takeIf { it ushr 24 == 255 },
+                        textSize = (jsonObject.opt("textSize") as? Int)
+                            ?.takeIf { it in SpanRepresentation.TEXT_SIZE_RANGE },
                     )
                 } catch (e: Exception) {
                     null
@@ -178,6 +182,8 @@ object Converters {
             if (representation.underline) jsonObject.put("underline", true)
             if (representation.highlight) jsonObject.put("highlight", true)
             representation.inlineImage?.let { jsonObject.put("inlineImage", it) }
+            representation.foregroundColor?.let { jsonObject.put("foregroundColor", it) }
+            representation.textSize?.let { jsonObject.put("textSize", it) }
             jsonObject.put("start", representation.start)
             jsonObject.put("end", representation.end)
         }

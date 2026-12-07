@@ -150,18 +150,10 @@ class ScreenshotTests {
                 val buttons = activity.findViewById<ViewGroup>(R.id.EditorFormatButtons)
                 assertEquals(
                     listOf(
-                        "撤銷",
-                        "重做",
-                        "表格",
-                        "段落樣式",
+                        "文字顏色",
+                        "文字大小",
                         "粗體",
-                        "斜體",
-                        "底線",
-                        "醒目提示",
-                        "刪除線",
-                        "等寬",
-                        "連結",
-                        "清除格式",
+                        "更多工具",
                     ),
                     buttons.children.map { it.contentDescription.toString() }.toList(),
                 )
@@ -200,11 +192,10 @@ class ScreenshotTests {
                 body.requestFocus()
                 body.setSelection(0, body.length())
             }
-            R.string.editor_underline.byContentDescription(checkDisplayed = false)
-                .perform(scrollTo(), click())
+            R.string.bold.byContentDescription().perform(click())
             onView(isRoot())
                 .captureRoboImage(
-                    "${ScreenshotTests::class.java.simpleName}/editNote/02_underline.png"
+                    "${ScreenshotTests::class.java.simpleName}/editNote/02_bold.png"
                 )
         }
     }
