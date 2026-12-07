@@ -27,6 +27,8 @@ import android.text.style.URLSpan
 import android.text.style.UnderlineSpan
 import android.view.Gravity
 import android.view.MotionEvent
+import android.view.ViewConfiguration
+import android.widget.AdapterView
 import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
@@ -303,17 +305,79 @@ class EditNoteActivity : EditActivity(Type.NOTE, retainTextHistory = true) {
             inputMethodMode = ListPopupWindow.INPUT_METHOD_NOT_NEEDED
         }
         foregroundPopup = palette
-        val forward = palette.createDragToOpenListener(colorButton)
+        // AndroidX's forwarded ListView gesture can auto-scroll while the pointer enters
+        // the popup, moving a different swatch under a stationary finger. Resolve the
+        // actual visible row in screen coordinates on release instead.
+        val touchSlop = ViewConfiguration.get(this).scaledTouchSlop
+        var downY = 0f
+        var draggingPalette = false
+        val listOrigin = IntArray(2)
+        fun palettePosition(event: MotionEvent): Int {
+            val list = palette.listView ?: return AdapterView.INVALID_POSITION
+            list.getLocationOnScreen(listOrigin)
+            return list.pointToPosition(
+                (event.rawX - listOrigin[0]).toInt(),
+                (event.rawY - listOrigin[1]).toInt(),
+            )
+        }
         colorButton.setOnTouchListener { anchor, event ->
-            if (event.actionMasked == MotionEvent.ACTION_DOWN) {
-                val choices = foregroundChoices() ?: return@setOnTouchListener false
-                formatPopup?.dismiss()
-                configureFormatChoices(palette, choices)
-                formatPopup = palette
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    draggingPalette = false
+                    downY = event.rawY
+                    false // Allow a normal tap to open the palette.
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    if (!draggingPalette && downY - event.rawY > touchSlop) {
+                        val choices = foregroundChoices() ?: return@setOnTouchListener false
+                        formatPopup?.dismiss()
+                        configureFormatChoices(palette, choices)
+                        formatPopup = palette
+                        draggingPalette = true
+                        anchor.isPressed = false
+                        anchor.parent?.requestDisallowInterceptTouchEvent(true)
+                        palette.show()
+                    }
+                    if (draggingPalette) palette.listView?.let { list ->
+                        val i = palettePosition(event)
+                        for (child in 0 until list.childCount) {
+                            list.getChildAt(child).isPressed = i == list.firstVisiblePosition + child
+                        }
+                        // Only deliberately reaching the very edge scrolls an oversized
+                        // palette; hovering over a normal swatch leaves it still.
+                        val y = event.rawY - listOrigin[1]
+                        val edge = px(8)
+                        if (i != AdapterView.INVALID_POSITION) {
+                            if (y in 0f..edge.toFloat() && list.canScrollVertically(-1)) {
+                                list.scrollListBy(-edge)
+                            } else if (y >= list.height - edge && y < list.height &&
+                                list.canScrollVertically(1)
+                            ) {
+                                list.scrollListBy(edge)
+                            }
+                        }
+                    }
+                    draggingPalette
+                }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    if (!draggingPalette) return@setOnTouchListener false
+                    draggingPalette = false
+                    anchor.isPressed = false
+                    anchor.parent?.requestDisallowInterceptTouchEvent(false)
+                    val list = palette.listView
+                    val i = if (event.actionMasked == MotionEvent.ACTION_UP) palettePosition(event)
+                        else AdapterView.INVALID_POSITION
+                    val row = if (list != null && i != AdapterView.INVALID_POSITION) {
+                        list.getChildAt(i - list.firstVisiblePosition)
+                    } else null
+                    if (list != null && row != null && list.adapter.isEnabled(i)) {
+                        list.performItemClick(row, i, list.adapter.getItemId(i))
+                    }
+                    palette.dismiss()
+                    true
+                }
+                else -> draggingPalette
             }
-            // AndroidX forwards the original pointer to the list. Other toolbar buttons and
-            // normal taps keep their existing behavior; lifting outside cancels the choice.
-            forward.onTouch(anchor, event)
         }
         styleButtons[TextStyleType.FOREGROUND] = colorButton
         styleButtons[TextStyleType.SIZE] =

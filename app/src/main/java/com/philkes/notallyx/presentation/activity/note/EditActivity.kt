@@ -920,7 +920,8 @@ abstract class EditActivity(
             }
 
         binding.FilesPreview.apply {
-            setHasFixedSize(true)
+            // Its height is wrap_content and the first visible file can arrive after
+            // the previous layout measured the hidden/empty row at zero height.
             adapter = fileAdapter
             layoutManager =
                 LinearLayoutManager(this@EditActivity, LinearLayoutManager.HORIZONTAL, false)

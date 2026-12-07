@@ -827,7 +827,12 @@ class EditActivityTest : UiTestBase() {
             }
 
             // Click text file attachment to open it
-            "text.txt".byText(checkDisplayed = false).perform(revealInNoteScroll(), click())
+            val fileChip = "text.txt".byText(checkDisplayed = false)
+            waitUntilSucceeds {
+                fileChip.perform(revealInNoteScroll())
+                fileChip.check(matches(isDisplayed()))
+            }
+            fileChip.perform(click())
 
             // Verify intent to open file was launched
             intended(
