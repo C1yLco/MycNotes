@@ -132,6 +132,19 @@ class EditActivityTest : UiTestBase() {
             }
         }
 
+    private fun revealInNoteScroll(): ViewAction =
+        object : ViewAction {
+            override fun getConstraints(): Matcher<View> = withEffectiveVisibility(Visibility.VISIBLE)
+            override fun getDescription() = "scroll the note viewport to the attachment"
+            override fun perform(uiController: UiController, view: View) {
+                val viewport = view.rootView.findViewById<androidx.core.widget.NestedScrollView>(R.id.ScrollView)
+                val bounds = Rect(0, 0, view.width, view.height)
+                viewport.offsetDescendantRectToMyCoords(view, bounds)
+                viewport.scrollTo(0, (bounds.top - viewport.height / 4).coerceAtLeast(0))
+                uiController.loopMainThreadUntilIdle()
+            }
+        }
+
     @Test
     fun createAndEditTextNote() {
         val scenario = ActivityScenario.launch(MainActivity::class.java)
@@ -178,9 +191,10 @@ class EditActivityTest : UiTestBase() {
         labelChip.check(matches(withText("label")))
 
         R.string.read_only.byContentDescription().perform(click())
-        R.id.EnterBody.byId(withText("Body")).perform(click())
-
-        R.string.edit.byContentDescription().perform(click())
+        val enterEdit = R.string.edit.byContentDescription()
+        waitUntilSucceeds { enterEdit.check(matches(isDisplayed())) }
+        R.id.EnterBody.byId(withText("Body")).check(matches(isDisplayed()))
+        enterEdit.perform(click())
         R.string.add_item.byContentDescription().perform(click())
         R.string.add_images.byText().check(matches(isDisplayed()))
 
@@ -813,7 +827,7 @@ class EditActivityTest : UiTestBase() {
             }
 
             // Click text file attachment to open it
-            "text.txt".byText(checkDisplayed = false).perform(scrollTo(), click())
+            "text.txt".byText(checkDisplayed = false).perform(revealInNoteScroll(), click())
 
             // Verify intent to open file was launched
             intended(
@@ -835,7 +849,7 @@ class EditActivityTest : UiTestBase() {
             }
 
             // Scroll down to AudioRecyclerView in ScrollView
-            R.id.AudioRecyclerView.byId(checkDisplayed = false).perform(scrollTo())
+            R.id.AudioRecyclerView.byId(checkDisplayed = false).perform(revealInNoteScroll())
 
             // Verify AudioRecyclerView is now displayed
             waitUntilSucceeds { R.id.AudioRecyclerView.byId().check(matches(isDisplayed())) }
