@@ -101,11 +101,19 @@ import org.junit.runner.RunWith
 @FixMethodOrder
 class EditActivityTest : UiTestBase() {
 
+    private fun openNewNoteWhenReady() {
+        // Fresh emulator installs can still be finishing oversized-note migration while
+        // MainActivity is visible. Let the real screen become interactive before tapping.
+        val newNote = R.id.TakeNote.byId()
+        waitUntilSucceeds(timeoutMs = 20_000) { newNote.check(matches(isDisplayed())) }
+        newNote.perform(click())
+    }
+
     @Test
     fun createAndEditTextNote() {
         val scenario = ActivityScenario.launch(MainActivity::class.java)
 
-        R.id.TakeNote.byId().perform(click())
+        openNewNoteWhenReady()
 
         R.id.EditorFormatBar.byId(checkDisplayed = false)
             .check(matches(isDescendantOfA(withId(R.id.BottomAppBar))))
@@ -195,7 +203,7 @@ class EditActivityTest : UiTestBase() {
         var fingerDown = false
         val button = FloatArray(3)
         try {
-            R.id.TakeNote.byId().perform(click())
+            openNewNoteWhenReady()
             R.id.EnterBody.byId().perform(typeText("Color"), closeSoftKeyboard(), setSelection(0, 5))
             R.string.editor_foreground.byContentDescription().check { view, error ->
                 if (error != null) throw error
@@ -241,7 +249,7 @@ class EditActivityTest : UiTestBase() {
     fun foregroundColorAndSizeApplyOnlyToSelectedText() {
         val scenario = ActivityScenario.launch(MainActivity::class.java)
         try {
-            R.id.TakeNote.byId().perform(click())
+            openNewNoteWhenReady()
             val body = R.id.EnterBody.byId()
             body.perform(typeText("abcdef"), closeSoftKeyboard(), setSelection(0, 6))
             formatMenuItem(R.string.editor_foreground, 4).perform(click())
@@ -271,7 +279,7 @@ class EditActivityTest : UiTestBase() {
     fun textFormatting() {
         val scenario = ActivityScenario.launch(MainActivity::class.java)
 
-        R.id.TakeNote.byId().perform(click())
+        openNewNoteWhenReady()
 
         val text = "Lorem ipsum dolor sit amet, consectetur adipiscing."
         val word1 = "Lorem"
@@ -430,7 +438,7 @@ class EditActivityTest : UiTestBase() {
         }
         val scenario = ActivityScenario.launch(MainActivity::class.java)
 
-        R.id.TakeNote.byId().perform(click())
+        openNewNoteWhenReady()
         R.id.EnterTitle.byId().perform(typeText("Reminder Note"), closeSoftKeyboard())
 
         // Click Reminders button on top toolbar (opens RemindersActivity)
@@ -523,7 +531,7 @@ class EditActivityTest : UiTestBase() {
     fun undoAndRedo() {
         val scenario = ActivityScenario.launch(MainActivity::class.java)
 
-        R.id.TakeNote.byId().perform(click())
+        openNewNoteWhenReady()
 
         // Initially undo and redo should be disabled
         checkHistoryTool(0, false)
@@ -670,7 +678,7 @@ class EditActivityTest : UiTestBase() {
 
             val scenario = ActivityScenario.launch(MainActivity::class.java)
 
-            R.id.TakeNote.byId().perform(click())
+            openNewNoteWhenReady()
 
             R.string.add_item.byContentDescription().perform(click())
             R.string.add_images.byText().perform(click())
