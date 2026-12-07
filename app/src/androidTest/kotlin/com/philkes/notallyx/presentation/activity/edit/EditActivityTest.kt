@@ -768,10 +768,15 @@ class EditActivityTest : UiTestBase() {
                 saveDescription.perform(click())
             } catch (_: androidx.test.espresso.NoMatchingViewException) {
                 // On narrow screens only Share fits directly in the toolbar.
-                Espresso.openActionBarOverflowOrOptionsMenu(
-                    InstrumentationRegistry.getInstrumentation().targetContext
-                )
-                R.string.save_to_device.byText().perform(click())
+                // This viewer uses a standalone MaterialToolbar rather than the Activity
+                // action bar. Open that toolbar's actual overflow and wait for its popup.
+                onView(allOf(
+                    withContentDescription(androidx.appcompat.R.string.abc_action_menu_overflow_description),
+                    isDescendantOfA(withId(R.id.Toolbar)),
+                )).perform(click())
+                val saveMenuItem = onView(withText(R.string.save_to_device)).inRoot(isPlatformPopup())
+                waitUntilSucceeds { saveMenuItem.check(matches(isDisplayed())) }
+                saveMenuItem.perform(click())
             }
             waitUntil { savedFile.exists() && (savedFile.length() > 0) }
             assertTrue(
