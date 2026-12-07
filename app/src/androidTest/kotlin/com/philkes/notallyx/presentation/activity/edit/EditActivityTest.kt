@@ -153,6 +153,26 @@ class EditActivityTest : UiTestBase() {
 
         R.id.EditorFormatBar.byId(checkDisplayed = false)
             .check(matches(isDescendantOfA(withId(R.id.BottomAppBar))))
+        R.id.EditorFormatButtons.byId(checkDisplayed = false).check { view, error ->
+            if (error != null) throw error
+            val buttons = view as android.view.ViewGroup
+            assertEquals(4, buttons.childCount)
+            for (index in 0 until buttons.childCount) {
+                val button = buttons.getChildAt(index) as com.google.android.material.button.MaterialButton
+                val surface = requireNotNull(button.backgroundTintList)
+                // This must survive the actual editor's note-color tint pass.
+                assertEquals(android.graphics.Color.TRANSPARENT, surface.defaultColor)
+                val icon = requireNotNull(button.iconTint)
+                val iconColor = icon.getColorForState(button.drawableState, icon.defaultColor)
+                assertTrue("Formatting glyph must stay visible even if disabled", android.graphics.Color.alpha(iconColor) > 0)
+                val selected = surface.getColorForState(
+                    intArrayOf(android.R.attr.state_enabled, android.R.attr.state_selected),
+                    surface.defaultColor,
+                )
+                assertTrue("Selected state has its own fill", selected != surface.defaultColor)
+                assertTrue("Selected fill is not the glyph color", selected != icon.defaultColor)
+            }
+        }
         R.id.EnterBody.byId().perform(typeText("Body"), closeSoftKeyboard())
         R.id.EnterTitle.byId().perform(typeText("Test"), closeSoftKeyboard())
 

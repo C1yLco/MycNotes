@@ -3,6 +3,7 @@ package com.philkes.notallyx.presentation.activity.note
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.res.ColorStateList
+import android.graphics.Color
 import android.graphics.drawable.Drawable
 import android.net.Uri
 import android.os.Build
@@ -23,6 +24,7 @@ import android.view.inputmethod.InputMethodManager
 import androidx.annotation.ColorInt
 import androidx.appcompat.widget.TooltipCompat
 import androidx.core.content.ContextCompat
+import androidx.core.graphics.ColorUtils
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -32,6 +34,7 @@ import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.PagerSnapHelper
 import androidx.recyclerview.widget.RecyclerView
+import com.google.android.material.button.MaterialButton
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.philkes.notallyx.R
 import com.philkes.notallyx.data.NotallyDatabase
@@ -56,6 +59,7 @@ import com.philkes.notallyx.presentation.displayFormattedTimestamp
 import com.philkes.notallyx.presentation.dp
 import com.philkes.notallyx.presentation.extractColor
 import com.philkes.notallyx.presentation.extractNoteSpans
+import com.philkes.notallyx.presentation.getContrastFontColor
 import com.philkes.notallyx.presentation.getQuantityString
 import com.philkes.notallyx.presentation.hideKeyboard
 import com.philkes.notallyx.presentation.isLightColor
@@ -1029,8 +1033,30 @@ abstract class EditActivity(
     protected fun setBottomAppBarColor(@ColorInt color: Int) {
         binding.apply {
             BottomAppBar.setBackgroundColor(color)
-            BottomAppBar.setControlsContrastColorForAllViews(color)
             BottomAppBarLayout.setBackgroundColor(color)
+            // The format strip has stateful surfaces. The generic tint pass makes
+            // its fill and glyph the same color, leaving solid blocks in dark mode.
+            listOf(BottomAppBarLeft, BottomAppBarCenter, BottomAppBarRight).forEach {
+                it.setControlsContrastColorForAllViews(color)
+            }
+
+            val ink = getContrastFontColor(color)
+            val disabled = intArrayOf(-android.R.attr.state_enabled)
+            val selected = intArrayOf(android.R.attr.state_selected)
+            val iconTint = ColorStateList(
+                arrayOf(disabled, intArrayOf()),
+                intArrayOf(ColorUtils.setAlphaComponent(ink, 150), ink),
+            )
+            val backgroundTint = ColorStateList(
+                arrayOf(disabled, selected, intArrayOf()),
+                intArrayOf(Color.TRANSPARENT, ColorUtils.blendARGB(color, ink, 0.19f), Color.TRANSPARENT),
+            )
+            for (index in 0 until EditorFormatButtons.childCount) {
+                (EditorFormatButtons.getChildAt(index) as? MaterialButton)?.apply {
+                    this.iconTint = iconTint
+                    backgroundTintList = backgroundTint
+                }
+            }
         }
     }
 
