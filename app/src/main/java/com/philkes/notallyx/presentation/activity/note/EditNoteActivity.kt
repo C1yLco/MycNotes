@@ -296,7 +296,12 @@ class EditNoteActivity : EditActivity(Type.NOTE, retainTextHistory = true) {
             formatPopup = popup
             popup.show()
         }
-        val palette = createFormatPopup(colorButton)
+        val palette = createFormatPopup(colorButton).apply {
+            // This palette tracks a live pointer; don't move or resize the popup
+            // during that gesture as the window animation or IME settles.
+            animationStyle = 0
+            inputMethodMode = ListPopupWindow.INPUT_METHOD_NOT_NEEDED
+        }
         foregroundPopup = palette
         val forward = palette.createDragToOpenListener(colorButton)
         colorButton.setOnTouchListener { anchor, event ->

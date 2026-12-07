@@ -6,6 +6,7 @@ import android.app.Instrumentation
 import android.content.ClipData
 import android.content.Intent
 import android.graphics.Bitmap
+import android.graphics.Rect
 import android.net.Uri
 import android.os.SystemClock
 import android.view.InputDevice
@@ -245,10 +246,14 @@ class EditActivityTest : UiTestBase() {
             onView(withText(R.string.editor_color_red)).inRoot(isPlatformPopup()).check { view, error ->
                 if (error != null) throw error
                 requireNotNull(view)
+                // A popup row can be partly clipped on small screens. Aim at the visible
+                // portion, not at an off-screen center or the adjacent row.
+                val visible = Rect()
+                assertTrue(view.getLocalVisibleRect(visible))
                 val xy = IntArray(2)
                 view.getLocationOnScreen(xy)
-                color[0] = xy[0] + view.width / 2f
-                color[1] = xy[1] + view.height / 2f
+                color[0] = xy[0] + visible.exactCenterX()
+                color[1] = xy[1] + visible.exactCenterY()
             }
             sendPointer(MotionEvent.ACTION_MOVE, color[0], color[1])
             sendPointer(MotionEvent.ACTION_UP, color[0], color[1])
@@ -757,7 +762,17 @@ class EditActivityTest : UiTestBase() {
             waitUntilSucceeds { onDisplayView(withText("1 / 2")).check(matches(isDisplayed())) }
 
             // Test save image button in ViewImageActivity
-            R.string.save_to_device.byContentDescription().perform(click())
+            val saveDescription = R.string.save_to_device.byContentDescription()
+            try {
+                saveDescription.check(matches(isDisplayed()))
+                saveDescription.perform(click())
+            } catch (_: androidx.test.espresso.NoMatchingViewException) {
+                // On narrow screens only Share fits directly in the toolbar.
+                Espresso.openActionBarOverflowOrOptionsMenu(
+                    InstrumentationRegistry.getInstrumentation().targetContext
+                )
+                R.string.save_to_device.byText().perform(click())
+            }
             waitUntil { savedFile.exists() && (savedFile.length() > 0) }
             assertTrue(
                 "Saved image file should exist and not be empty",
