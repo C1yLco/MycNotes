@@ -24,6 +24,7 @@ import androidx.test.espresso.intent.Intents
 import androidx.test.espresso.intent.Intents.intending
 import androidx.test.espresso.intent.matcher.IntentMatchers.hasAction
 import androidx.test.espresso.intent.matcher.IntentMatchers.hasExtra
+import androidx.test.espresso.matcher.ViewMatchers.isDescendantOfA
 import androidx.test.espresso.matcher.ViewMatchers.withContentDescription
 import androidx.test.espresso.matcher.ViewMatchers.withId
 import androidx.test.espresso.matcher.ViewMatchers.withText
@@ -80,6 +81,31 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 @FixMethodOrder
 class SettingsFragmentTest : UiTestBase() {
+
+    @Test
+    fun notesSettingsShowsAndAdjustsIdleAutoSave() {
+        val preference = preferences.autoSaveAfterIdleTime
+        val previous = preference.value
+        runBlocking { preference.save(5) }
+        try {
+            ActivityScenario.launch(MainActivity::class.java).use {
+                navigateTo(R.id.Settings)
+                onView(withId(R.id.OpenNotesSettings)).perform(scrollTo(), click())
+                onView(withId(R.id.AutoSaveAfterIdle)).perform(scrollTo())
+                val inAutoSave = isDescendantOfA(withId(R.id.AutoSaveAfterIdle))
+                onView(allOf(withId(R.id.Title), inAutoSave))
+                    .check(matches(withText(R.string.auto_save_after_idle_time)))
+                val value = onView(allOf(withId(R.id.ValueInput), inAutoSave))
+                value.check(matches(withText("5s")))
+                onView(allOf(withId(R.id.PlusButton), inAutoSave)).perform(click())
+                value.check(matches(withText("6s")))
+                onView(allOf(withId(R.id.MinusButton), inAutoSave)).perform(click())
+                value.check(matches(withText("5s")))
+            }
+        } finally {
+            runBlocking { preference.save(previous) }
+        }
+    }
 
     @Test
     fun settings() {

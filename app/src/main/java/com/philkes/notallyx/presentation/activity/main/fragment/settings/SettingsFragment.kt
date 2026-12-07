@@ -515,6 +515,16 @@ class SettingsFragment : Fragment() {
     }
 
     private fun NotallyXPreferences.setupNotesBehaviour(binding: FragmentSettingsBinding) {
+        binding.AutoSaveAfterIdle.setup(
+            autoSaveAfterIdleTime,
+            requireContext(),
+            labelFormatter = { seconds ->
+                if (seconds == -1) requireContext().getString(R.string.off) else "${seconds}s"
+            },
+        ) { seconds ->
+            model.savePreference(autoSaveAfterIdleTime, seconds)
+        }
+
         viewLifecycleOwner.repeatOnLifecycleScope {
             launch {
                 notesSorting.flow.collect { notesSort ->
@@ -1082,16 +1092,6 @@ class SettingsFragment : Fragment() {
                     }
                 }
             }
-            AutoSaveAfterIdle.setup(
-                autoSaveAfterIdleTime,
-                requireContext(),
-                labelFormatter = { v ->
-                    if (v == -1) requireContext().getString(R.string.off) else "${v}s"
-                },
-            ) { newValue ->
-                model.savePreference(autoSaveAfterIdleTime, newValue)
-            }
-
             ClearData.setOnClickListener {
                 MaterialAlertDialogBuilder(requireContext())
                     .setMessage(R.string.clear_data_message)
