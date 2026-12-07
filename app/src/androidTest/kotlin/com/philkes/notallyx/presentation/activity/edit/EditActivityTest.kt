@@ -10,6 +10,7 @@ import android.net.Uri
 import android.os.SystemClock
 import android.view.InputDevice
 import android.view.MotionEvent
+import android.view.View
 import android.widget.ImageView
 import android.widget.EditText
 import android.text.style.AbsoluteSizeSpan
@@ -19,6 +20,8 @@ import androidx.recyclerview.widget.RecyclerView
 import androidx.recyclerview.widget.RecyclerView.ViewHolder
 import androidx.test.core.app.ActivityScenario
 import androidx.test.espresso.Espresso
+import androidx.test.espresso.UiController
+import androidx.test.espresso.ViewAction
 import androidx.test.espresso.Espresso.onData
 import androidx.test.espresso.Espresso.onView
 import androidx.test.espresso.action.ViewActions.click
@@ -64,6 +67,7 @@ import com.philkes.notallyx.presentation.InlineImageReference
 import com.philkes.notallyx.presentation.activity.main.MainActivity
 import com.philkes.notallyx.presentation.activity.note.EditListActivity
 import com.philkes.notallyx.presentation.activity.note.RecordAudioActivity
+import com.philkes.notallyx.presentation.view.misc.StylableEditTextWithHistory
 import com.philkes.notallyx.presentation.view.note.listitem.adapter.ListItemAdapter
 import com.philkes.notallyx.test.UiTestBase
 import com.philkes.notallyx.test.byContentDescription
@@ -85,6 +89,7 @@ import com.philkes.notallyx.test.waitUntil
 import com.philkes.notallyx.test.waitUntilSucceeds
 import com.philkes.notallyx.utils.getTempAudioFile
 import java.io.File
+import org.hamcrest.Matcher
 import org.hamcrest.Matchers.allOf
 import org.hamcrest.Matchers.anything
 import org.hamcrest.Matchers.containsString
@@ -108,6 +113,23 @@ class EditActivityTest : UiTestBase() {
         waitUntilSucceeds(timeoutMs = 20_000) { newNote.check(matches(isDisplayed())) }
         newNote.perform(click())
     }
+
+    // Espresso replaceText calls setText(), which intentionally bypasses this editor's
+    // change listener. Use the same edit transaction as attachment insertion so the
+    // model, span renderer and attachment gallery all see markers being removed.
+    private fun replaceBodyAsEdit(replacement: String): ViewAction =
+        object : ViewAction {
+            override fun getConstraints(): Matcher<View> =
+                androidx.test.espresso.matcher.ViewMatchers.isAssignableFrom(StylableEditTextWithHistory::class.java)
+            override fun getDescription() = "replace note body through editor history"
+            override fun perform(uiController: UiController, view: View) {
+                val editor = view as StylableEditTextWithHistory
+                editor.changeTextWithHistory { body ->
+                    body.replace(0, body.length, replacement)
+                }
+                uiController.loopMainThreadUntilIdle()
+            }
+        }
 
     @Test
     fun createAndEditTextNote() {
@@ -701,7 +723,7 @@ class EditActivityTest : UiTestBase() {
 
             // Keep the files but remove the inline markers, matching notes made before
             // cursor insertion existed. The original attachments must now appear after the body.
-            editor.perform(replaceText("Legacy body"), closeSoftKeyboard())
+            editor.perform(replaceBodyAsEdit("Legacy body"), closeSoftKeyboard())
 
             waitUntilSucceeds(timeoutMs = 15_000) {
                 R.id.ImageLayout.byId(checkDisplayed = false)
@@ -762,7 +784,7 @@ class EditActivityTest : UiTestBase() {
             }
             R.id.FilesPreview.byId(checkDisplayed = false)
                 .check(matches(withEffectiveVisibility(Visibility.GONE)))
-            editor.perform(replaceText("Legacy file body"), closeSoftKeyboard())
+            editor.perform(replaceBodyAsEdit("Legacy file body"), closeSoftKeyboard())
 
             waitUntilSucceeds {
                 R.id.FilesPreview.byId(checkDisplayed = false)
