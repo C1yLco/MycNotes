@@ -1029,7 +1029,7 @@ abstract class EditActivity(
         binding.apply {
             BottomAppBar.setBackgroundColor(color)
             BottomAppBar.setControlsContrastColorForAllViews(color)
-            BottomAppBarLayout.backgroundTint = ColorStateList.valueOf(color)
+            BottomAppBarLayout.setBackgroundColor(color)
         }
     }
 

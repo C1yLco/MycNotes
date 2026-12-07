@@ -26,6 +26,7 @@ import android.text.style.TypefaceSpan
 import android.text.style.URLSpan
 import android.text.style.UnderlineSpan
 import android.view.Gravity
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
@@ -77,6 +78,7 @@ class EditNoteActivity : EditActivity(Type.NOTE, retainTextHistory = true) {
 
     private val styleButtons = mutableMapOf<TextStyleType, MaterialButton>()
     private var formatPopup: ListPopupWindow? = null
+    private var foregroundPopup: ListPopupWindow? = null
     private var headingUpdate: Job? = null
 
     private val inlineImages by lazy {
@@ -286,8 +288,29 @@ class EditNoteActivity : EditActivity(Type.NOTE, retainTextHistory = true) {
     }
 
     private fun setupFormattingBar() {
-        styleButtons[TextStyleType.FOREGROUND] =
-            formatButton(R.string.editor_foreground, R.drawable.editor_font_color, ::showForegroundPalette)
+        val colorButton = formatButton(R.string.editor_foreground, R.drawable.editor_font_color) {
+            val choices = foregroundChoices() ?: return@formatButton
+            formatPopup?.dismiss()
+            val popup = foregroundPopup ?: return@formatButton
+            configureFormatChoices(popup, choices)
+            formatPopup = popup
+            popup.show()
+        }
+        val palette = createFormatPopup(colorButton)
+        foregroundPopup = palette
+        val forward = palette.createDragToOpenListener(colorButton)
+        colorButton.setOnTouchListener { anchor, event ->
+            if (event.actionMasked == MotionEvent.ACTION_DOWN) {
+                val choices = foregroundChoices() ?: return@setOnTouchListener false
+                formatPopup?.dismiss()
+                configureFormatChoices(palette, choices)
+                formatPopup = palette
+            }
+            // AndroidX forwards the original pointer to the list. Other toolbar buttons and
+            // normal taps keep their existing behavior; lifting outside cancels the choice.
+            forward.onTouch(anchor, event)
+        }
+        styleButtons[TextStyleType.FOREGROUND] = colorButton
         styleButtons[TextStyleType.SIZE] =
             formatButton(R.string.editor_character_size, R.drawable.text_format, ::showCharacterSizes)
         styleButtons[TextStyleType.BOLD] = formatButton(R.string.bold, R.drawable.format_bold) {
@@ -348,8 +371,7 @@ class EditNoteActivity : EditActivity(Type.NOTE, retainTextHistory = true) {
 
     private fun px(dp: Int) = (dp * resources.displayMetrics.density + 0.5f).toInt()
 
-    private fun formatMenu(anchor: View, choices: List<FormatChoice>) {
-        formatPopup?.dismiss()
+    private fun configureFormatChoices(popup: ListPopupWindow, choices: List<FormatChoice>) {
         val ink = getColorFromAttr(com.google.android.material.R.attr.colorOnSurface)
         val accent = getColorFromAttr(R.attr.notesAccentAction)
         val adapter = object : ArrayAdapter<FormatChoice>(
@@ -387,7 +409,15 @@ class EditNoteActivity : EditActivity(Type.NOTE, retainTextHistory = true) {
                 }
             }
         }
-        val popup = ListPopupWindow(this).apply {
+        popup.setAdapter(adapter)
+        popup.setOnItemClickListener { _, _, position, _ ->
+            popup.dismiss()
+            choices[position].action()
+        }
+    }
+
+    private fun createFormatPopup(anchor: View) =
+        ListPopupWindow(this).apply {
             anchorView = anchor
             isModal = true
             setDropDownGravity(Gravity.END)
@@ -397,12 +427,12 @@ class EditNoteActivity : EditActivity(Type.NOTE, retainTextHistory = true) {
                 cornerRadius = px(20).toFloat()
                 setStroke(px(1), android.graphics.Color.argb(42, 128, 128, 128))
             }, px(4)))
-            setAdapter(adapter)
-            setOnItemClickListener { _, _, position, _ ->
-                dismiss()
-                choices[position].action()
-            }
         }
+
+    private fun formatMenu(anchor: View, choices: List<FormatChoice>) {
+        formatPopup?.dismiss()
+        val popup = createFormatPopup(anchor)
+        configureFormatChoices(popup, choices)
         formatPopup = popup
         popup.show()
         popup.listView?.setOnItemLongClickListener { _, _, position, _ ->
@@ -415,8 +445,8 @@ class EditNoteActivity : EditActivity(Type.NOTE, retainTextHistory = true) {
         }
     }
 
-    private fun showForegroundPalette(anchor: View) {
-        val bounds = selectionBounds() ?: return
+    private fun foregroundChoices(): List<FormatChoice>? {
+        val bounds = selectionBounds() ?: return null
         val editor = binding.EnterBody
         val active = editor.getSpans(bounds.first, bounds.last + 1, TextStyleType.FOREGROUND)
         val activeColor = (active.singleOrNull()?.underlying as? ForegroundColorSpan)?.foregroundColor
@@ -435,7 +465,7 @@ class EditNoteActivity : EditActivity(Type.NOTE, retainTextHistory = true) {
             R.string.editor_color_pink to 0xFFBD467D.toInt(),
             R.string.editor_color_brown to 0xFF8A5B46.toInt(),
         )
-        formatMenu(anchor, palette.map { (label, color) ->
+        return palette.map { (label, color) ->
             FormatChoice(
                 getString(label),
                 swatch = color ?: editor.currentTextColor,
@@ -446,7 +476,7 @@ class EditNoteActivity : EditActivity(Type.NOTE, retainTextHistory = true) {
                 )
                 refreshFormattingBar()
             }
-        })
+        }
     }
 
     private fun showCharacterSizes(anchor: View) {

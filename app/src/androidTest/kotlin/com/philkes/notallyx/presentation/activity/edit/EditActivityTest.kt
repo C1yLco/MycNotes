@@ -7,6 +7,9 @@ import android.content.ClipData
 import android.content.Intent
 import android.graphics.Bitmap
 import android.net.Uri
+import android.os.SystemClock
+import android.view.InputDevice
+import android.view.MotionEvent
 import android.widget.ImageView
 import android.widget.EditText
 import android.text.style.AbsoluteSizeSpan
@@ -170,6 +173,65 @@ class EditActivityTest : UiTestBase() {
         onView(withText(label)).inRoot(isPlatformPopup())
             .check(matches(if (enabled) isEnabled() else not(isEnabled())))
         Espresso.pressBack()
+    }
+
+    @Test
+    fun pressAndSlideSelectsForegroundColorOnRelease() {
+        val scenario = ActivityScenario.launch(MainActivity::class.java)
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        var down = 0L
+        fun sendPointer(action: Int, x: Float, y: Float) {
+            val event = MotionEvent.obtain(down, SystemClock.uptimeMillis(), action, x, y, 0)
+            try {
+                event.source = InputDevice.SOURCE_TOUCHSCREEN
+                instrumentation.sendPointerSync(event)
+            } finally {
+                event.recycle()
+            }
+        }
+        var fingerDown = false
+        val button = FloatArray(3)
+        try {
+            R.id.TakeNote.byId().perform(click())
+            R.id.EnterBody.byId().perform(typeText("Color"), closeSoftKeyboard(), setSelection(0, 5))
+            R.string.editor_foreground.byContentDescription().check { view, error ->
+                if (error != null) throw error
+                requireNotNull(view)
+                val xy = IntArray(2)
+                view.getLocationOnScreen(xy)
+                button[0] = xy[0] + view.width / 2f
+                button[1] = xy[1] + view.height / 2f
+                button[2] = xy[1] - 24f * view.resources.displayMetrics.density
+            }
+            down = SystemClock.uptimeMillis()
+            sendPointer(MotionEvent.ACTION_DOWN, button[0], button[1])
+            fingerDown = true
+            sendPointer(MotionEvent.ACTION_MOVE, button[0], button[2])
+
+            val color = FloatArray(2)
+            onView(withText(R.string.editor_color_red)).inRoot(isPlatformPopup()).check { view, error ->
+                if (error != null) throw error
+                requireNotNull(view)
+                val xy = IntArray(2)
+                view.getLocationOnScreen(xy)
+                color[0] = xy[0] + view.width / 2f
+                color[1] = xy[1] + view.height / 2f
+            }
+            sendPointer(MotionEvent.ACTION_MOVE, color[0], color[1])
+            sendPointer(MotionEvent.ACTION_UP, color[0], color[1])
+            fingerDown = false
+
+            R.id.EnterBody.byId().check { view, error ->
+                if (error != null) throw error
+                val text = (view as EditText).text
+                val span = text.getSpans(0, 5, ForegroundColorSpan::class.java).single()
+                assertEquals(0xFFBD282F.toInt(), span.foregroundColor)
+                assertEquals(0 to 5, text.getSpanStart(span) to text.getSpanEnd(span))
+            }
+        } finally {
+            if (fingerDown) sendPointer(MotionEvent.ACTION_CANCEL, button[0], button[1])
+            scenario.close()
+        }
     }
 
     @Test

@@ -106,6 +106,7 @@ jobs:
             'edit.EditActivityTest#addAttachments' \
             'edit.EditActivityTest#createAndEditTextNote' \
             'edit.EditActivityTest#foregroundColorAndSizeApplyOnlyToSelectedText' \
+            'edit.EditActivityTest#pressAndSlideSelectsForegroundColorOnRelease' \
             'edit.EditActivityTest#textFormatting' \
             'edit.EditActivityTest#undoAndRedo' \
             'main.fragments.SettingsFragmentTest#notesSettingsShowsAndAdjustsIdleAutoSave'; do
