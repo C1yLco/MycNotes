@@ -36,6 +36,7 @@ import com.philkes.notallyx.databinding.FragmentSettingsBinding
 import com.philkes.notallyx.databinding.PreferenceBinding
 import com.philkes.notallyx.presentation.activity.DatabaseAction
 import com.philkes.notallyx.presentation.activity.DatabaseTransitionActivity
+import com.philkes.notallyx.presentation.activity.main.startupSplashTimedLabel
 import com.philkes.notallyx.presentation.format
 import com.philkes.notallyx.presentation.getQuantityStringPlain
 import com.philkes.notallyx.presentation.repeatOnLifecycleScope
@@ -352,6 +353,9 @@ class SettingsFragment : Fragment() {
                     binding.StartupSplashEnabled.apply {
                         setup(startupSplashEnabled, enabled, context, layoutInflater) {
                             model.savePreference(startupSplashEnabled, it)
+                        }
+                        if (!enabled) {
+                            Value.text = context.startupSplashTimedLabel(R.string.disabled, 0L)
                         }
                         root.setOnClickListener { Toggle.isChecked = !Toggle.isChecked }
                     }

@@ -1,7 +1,11 @@
 package com.philkes.notallyx.presentation.activity.main
 
+import android.content.Context
+import androidx.core.os.ConfigurationCompat
 import com.philkes.notallyx.R
 import com.philkes.notallyx.presentation.viewmodel.preference.StaticTextProvider
+import java.text.NumberFormat
+import java.util.Locale
 
 enum class StartupSplashStyle(override val textResId: Int) : StaticTextProvider {
     PAPER(R.string.startup_splash_paper),
@@ -13,8 +17,28 @@ enum class StartupSplashPace(override val textResId: Int, val durationMillis: Lo
     StaticTextProvider {
     FAST(R.string.startup_splash_fast, 230L),
     STANDARD(R.string.startup_splash_standard, 390L),
-    SLOW(R.string.startup_splash_slow, 640L),
+    SLOW(R.string.startup_splash_slow, 640L);
+
+    override fun getText(context: Context): String =
+        context.startupSplashTimedLabel(textResId, durationMillis)
 }
+
+internal fun Context.startupSplashTimedLabel(labelResId: Int, durationMillis: Long): String {
+    val locale = ConfigurationCompat.getLocales(resources.configuration)[0] ?: Locale.getDefault()
+    return getString(
+        R.string.startup_splash_timed_label,
+        getString(labelResId),
+        formatStartupSplashSeconds(durationMillis, locale),
+    )
+}
+
+internal fun formatStartupSplashSeconds(durationMillis: Long, locale: Locale): String =
+    NumberFormat.getNumberInstance(locale)
+        .apply {
+            isGroupingUsed = false
+            maximumFractionDigits = 3
+        }
+        .format(durationMillis / 1_000.0)
 
 internal data class StartupSplashFrame(
     val liftDp: Float,
