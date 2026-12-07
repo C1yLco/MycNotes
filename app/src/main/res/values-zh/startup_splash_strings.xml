@@ -10,4 +10,5 @@
     <string name="startup_splash_fast">快速</string>
     <string name="startup_splash_standard">标准</string>
     <string name="startup_splash_slow">慢速</string>
+    <string name="startup_splash_timed_label">%1$s · %2$s 秒</string>
 </resources>

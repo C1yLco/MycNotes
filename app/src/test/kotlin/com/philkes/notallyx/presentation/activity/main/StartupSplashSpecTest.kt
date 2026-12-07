@@ -1,5 +1,6 @@
 package com.philkes.notallyx.presentation.activity.main
 
+import java.util.Locale
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
@@ -41,6 +42,18 @@ class StartupSplashSpecTest {
             assertTrue(frame.surfaceAlpha in 0f..1f)
             assertNotEquals(1f, frame.surfaceAlpha)
         }
+    }
+
+    @Test
+    fun speedLabelsUseExactPresetSecondsAndLocalizedDecimalSeparators() {
+        assertEquals(
+            listOf("0.23", "0.39", "0.64"),
+            StartupSplashPace.entries.map {
+                formatStartupSplashSeconds(it.durationMillis, Locale.US)
+            },
+        )
+        assertEquals("0,39", formatStartupSplashSeconds(390L, Locale.FRANCE))
+        assertEquals("0", formatStartupSplashSeconds(0L, Locale.US))
     }
 
     @Test
