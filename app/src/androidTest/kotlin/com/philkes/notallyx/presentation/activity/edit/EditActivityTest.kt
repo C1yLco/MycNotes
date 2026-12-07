@@ -5,7 +5,9 @@ import android.app.Activity
 import android.app.Instrumentation
 import android.content.ClipData
 import android.content.Intent
+import android.graphics.Bitmap
 import android.net.Uri
+import android.widget.ImageView
 import androidx.recyclerview.widget.RecyclerView
 import androidx.recyclerview.widget.RecyclerView.ViewHolder
 import androidx.test.core.app.ActivityScenario
@@ -17,7 +19,6 @@ import androidx.test.espresso.action.ViewActions.closeSoftKeyboard
 import androidx.test.espresso.action.ViewActions.longClick
 import androidx.test.espresso.action.ViewActions.replaceText
 import androidx.test.espresso.action.ViewActions.scrollTo
-import androidx.test.espresso.action.ViewActions.swipeLeft
 import androidx.test.espresso.action.ViewActions.typeText
 import androidx.test.espresso.assertion.ViewAssertions.doesNotExist
 import androidx.test.espresso.assertion.ViewAssertions.matches
@@ -31,6 +32,7 @@ import androidx.test.espresso.intent.matcher.IntentMatchers.hasComponent
 import androidx.test.espresso.intent.matcher.IntentMatchers.hasExtra
 import androidx.test.espresso.intent.matcher.IntentMatchers.hasType
 import androidx.test.espresso.matcher.ViewMatchers.Visibility
+import androidx.test.espresso.matcher.ViewMatchers.isDescendantOfA
 import androidx.test.espresso.matcher.ViewMatchers.isDisplayed
 import androidx.test.espresso.matcher.ViewMatchers.isEnabled
 import androidx.test.espresso.matcher.ViewMatchers.withContentDescription
@@ -95,6 +97,8 @@ class EditActivityTest : UiTestBase() {
 
         R.id.TakeNote.byId().perform(click())
 
+        R.id.EditorFormatBar.byId(checkDisplayed = false)
+            .check(matches(isDescendantOfA(withId(R.id.BottomAppBar))))
         R.id.EnterBody.byId().perform(typeText("Body"), closeSoftKeyboard())
         R.id.EnterTitle.byId().perform(typeText("Test"), closeSoftKeyboard())
 
@@ -463,8 +467,14 @@ class EditActivityTest : UiTestBase() {
         val dogFile = File(context.cacheDir, "dog.jpg")
         val textFile = File(context.cacheDir, "text.txt")
 
-        testContext.classLoader.getResourceAsStream("attachments/cat.jpg")!!.use { input ->
-            catFile.outputStream().use { output -> input.copyTo(output) }
+        // A legacy-style attachment (no insertion point) must retain all rows in the note.
+        val longImage = Bitmap.createBitmap(120, 1200, Bitmap.Config.ARGB_8888)
+        try {
+            catFile.outputStream().use { output ->
+                longImage.compress(Bitmap.CompressFormat.JPEG, 90, output)
+            }
+        } finally {
+            longImage.recycle()
         }
         testContext.classLoader.getResourceAsStream("attachments/dog.jpg")!!.use { input ->
             dogFile.outputStream().use { output -> input.copyTo(output) }
@@ -553,22 +563,28 @@ class EditActivityTest : UiTestBase() {
             R.string.add_images.byText().perform(click())
 
             waitUntilSucceeds {
-                R.id.ImagePreview.byId().check(matches(isDisplayed()))
-                R.id.ImagePreviewPosition.byId().check(matches(withText("1/2")))
+                R.id.ImageLayout.byId(checkDisplayed = false)
+                    .check(matches(withEffectiveVisibility(Visibility.GONE)))
+                R.id.NoteBodyImages.byId(checkDisplayed = false).check { view, error ->
+                    if (error != null) throw error
+                    val images = view as RecyclerView
+                    assertEquals(2, images.adapter?.itemCount)
+                    val image = images.findViewHolderForAdapterPosition(0)
+                        ?.itemView?.findViewById<ImageView>(R.id.ImageView)
+                    assertTrue("Long attachment is not cropped into a landscape thumbnail",
+                        image != null && image.height > 3 * image.width &&
+                            image.scaleType == ImageView.ScaleType.FIT_CENTER)
+                }
             }
 
-            // Scroll image preview list to position 1 and verify 2/2 is shown
-            R.id.ImagePreview.byId().perform(swipeLeft())
-
-            waitUntilSucceeds { R.id.ImagePreviewPosition.byId().check(matches(withText("2/2"))) }
-
-            // Click image to open ViewImageActivity
-            R.id.ImagePreview.byId().perform(actionOnItemAtPosition<ViewHolder>(1, click()))
-
-            waitUntilSucceeds {
-                R.id.Toolbar.byId().check(matches(isDisplayed()))
-                onDisplayView(withText("2 / 2")).check(matches(isDisplayed()))
+            // The first attachment is taller than the viewport; invoke the visible item's
+            // existing click handler instead of scrolling a midpoint into view.
+            R.id.NoteBodyImages.byId(checkDisplayed = false).check { view, error ->
+                if (error != null) throw error
+                val first = (view as RecyclerView).findViewHolderForAdapterPosition(0)
+                assertTrue(first?.itemView?.performClick() == true)
             }
+            waitUntilSucceeds { onDisplayView(withText("1 / 2")).check(matches(isDisplayed())) }
 
             // Test save image button in ViewImageActivity
             R.string.save_to_device.byContentDescription().perform(click())
@@ -578,10 +594,9 @@ class EditActivityTest : UiTestBase() {
                 savedFile.exists() && (savedFile.length() > 0),
             )
 
-            // Scroll to 1st image in ViewImageActivity and check 1 / 2
-            R.id.MainListView.byId().perform(scrollToPosition<ViewHolder>(0))
+            R.id.MainListView.byId().perform(scrollToPosition<ViewHolder>(1))
 
-            waitUntilSucceeds { onDisplayView(withText("1 / 2")).check(matches(isDisplayed())) }
+            waitUntilSucceeds { onDisplayView(withText("2 / 2")).check(matches(isDisplayed())) }
 
             Espresso.pressBack()
 

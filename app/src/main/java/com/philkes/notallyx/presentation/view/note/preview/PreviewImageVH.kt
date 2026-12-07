@@ -2,6 +2,8 @@ package com.philkes.notallyx.presentation.view.note.preview
 
 import android.graphics.drawable.Drawable
 import android.view.View
+import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
+import android.widget.ImageView
 import androidx.recyclerview.widget.RecyclerView
 import com.bumptech.glide.Glide
 import com.bumptech.glide.load.DataSource
@@ -16,10 +18,21 @@ import java.io.File
 
 class PreviewImageVH(
     private val binding: RecyclerPreviewImageBinding,
+    private val showInBody: Boolean,
     onClick: ((position: Int) -> Unit),
 ) : RecyclerView.ViewHolder(binding.root) {
 
     init {
+        if (showInBody) {
+            binding.root.layoutParams = binding.root.layoutParams.apply { height = WRAP_CONTENT }
+            binding.ImageView.apply {
+                layoutParams = layoutParams.apply { height = WRAP_CONTENT }
+                adjustViewBounds = true
+                maxHeight = 16_000
+                scaleType = ImageView.ScaleType.FIT_CENTER
+                minimumHeight = (48 * resources.displayMetrics.density).toInt()
+            }
+        }
         binding.root.setOnClickListener { onClick(absoluteAdapterPosition) }
     }
 
@@ -31,10 +44,15 @@ class PreviewImageVH(
         }
         binding.Message.visibility = View.GONE
 
-        Glide.with(binding.ImageView)
+        val request = Glide.with(binding.ImageView)
             .load(binding.root.context.attachmentImageUri(file.name))
-            .centerCrop()
-            .transition(DrawableTransitionOptions.withCrossFade())
+        if (showInBody) {
+            // Limit the decode, not the attachment's aspect ratio or the original file.
+            request.override(768, 4096).fitCenter()
+        } else {
+            request.centerCrop().transition(DrawableTransitionOptions.withCrossFade())
+        }
+        request
             .diskCacheStrategy(DiskCacheStrategy.NONE)
             .listener(
                 object : RequestListener<Drawable> {
