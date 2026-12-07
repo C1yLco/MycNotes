@@ -681,9 +681,16 @@ class EditActivityTest : UiTestBase() {
                     assertEquals(2, images.adapter?.itemCount)
                     val image = images.findViewHolderForAdapterPosition(0)
                         ?.itemView?.findViewById<ImageView>(R.id.ImageView)
-                    assertTrue("Long attachment is not cropped into a landscape thumbnail",
-                        image != null && image.height > 3 * image.width &&
-                            image.scaleType == ImageView.ScaleType.FIT_CENTER)
+                    val drawable = image?.drawable
+                    assertTrue(
+                        "Expected a decoded 1:10 image at position 0; " +
+                            "drawable=${drawable?.intrinsicWidth}x${drawable?.intrinsicHeight}, " +
+                            "view=${image?.width}x${image?.height}, scale=${image?.scaleType}",
+                        image != null && drawable != null && drawable.intrinsicWidth > 0 &&
+                            drawable.intrinsicHeight >= 9 * drawable.intrinsicWidth &&
+                            image.width > 0 && image.height > 3 * image.width &&
+                            image.scaleType == ImageView.ScaleType.FIT_CENTER,
+                    )
                 }
             }
 

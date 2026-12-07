@@ -15,6 +15,7 @@ import com.bumptech.glide.request.target.Target
 import com.philkes.notallyx.databinding.RecyclerPreviewImageBinding
 import com.philkes.notallyx.utils.security.attachmentImageUri
 import java.io.File
+import kotlin.math.roundToInt
 
 class PreviewImageVH(
     private val binding: RecyclerPreviewImageBinding,
@@ -22,21 +23,41 @@ class PreviewImageVH(
     onClick: ((position: Int) -> Unit),
 ) : RecyclerView.ViewHolder(binding.root) {
 
+    private var bodyImageRatio: Double? = null
+
+    private fun resizeBodyImage() {
+        val width = binding.root.width
+        val ratio = bodyImageRatio
+        if (width <= 0 || ratio == null) return
+        val height = (width * ratio).roundToInt().coerceIn(1, 16_000)
+        val image = binding.ImageView
+        if (image.layoutParams.height != height) {
+            image.layoutParams = image.layoutParams.apply { this.height = height }
+        }
+    }
+
     init {
         if (showInBody) {
             binding.root.layoutParams = binding.root.layoutParams.apply { height = WRAP_CONTENT }
             binding.ImageView.apply {
                 layoutParams = layoutParams.apply { height = WRAP_CONTENT }
-                adjustViewBounds = true
-                maxHeight = 16_000
                 scaleType = ImageView.ScaleType.FIT_CENTER
                 minimumHeight = (48 * resources.displayMetrics.density).toInt()
+            }
+            binding.root.addOnLayoutChangeListener { _, left, _, right, _, oldLeft, _, oldRight, _ ->
+                if (right - left != oldRight - oldLeft) resizeBodyImage()
             }
         }
         binding.root.setOnClickListener { onClick(absoluteAdapterPosition) }
     }
 
     fun bind(file: File?) {
+        if (showInBody) {
+            bodyImageRatio = null
+            binding.ImageView.layoutParams = binding.ImageView.layoutParams.apply {
+                height = WRAP_CONTENT
+            }
+        }
         if (file == null) {
             Glide.with(binding.ImageView).clear(binding.ImageView)
             binding.Message.visibility = View.VISIBLE
@@ -74,6 +95,13 @@ class PreviewImageVH(
                         dataSource: DataSource?,
                         isFirstResource: Boolean,
                     ): Boolean {
+                        if (showInBody && resource != null &&
+                            resource.intrinsicWidth > 0 && resource.intrinsicHeight > 0
+                        ) {
+                            bodyImageRatio =
+                                resource.intrinsicHeight.toDouble() / resource.intrinsicWidth
+                            resizeBodyImage()
+                        }
                         return false
                     }
                 }

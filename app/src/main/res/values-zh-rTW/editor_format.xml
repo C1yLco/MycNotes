@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="editor_foreground">文字顏色</string>
+    <string name="editor_character_size">文字大小</string>
+    <string name="editor_more_tools">更多工具</string>
+    <string name="editor_custom_size">自訂大小</string>
+    <string name="editor_size_range">請輸入 %1$d 到 %2$d 之間的大小</string>
+    <string name="editor_color_default">預設</string>
+    <string name="editor_color_black">黑色</string>
+    <string name="editor_color_white">白色</string>
+    <string name="editor_color_gray">灰色</string>
+    <string name="editor_color_red">紅色</string>
+    <string name="editor_color_orange">橘色</string>
+    <string name="editor_color_yellow">金黃色</string>
+    <string name="editor_color_green">綠色</string>
+    <string name="editor_color_teal">藍綠色</string>
+    <string name="editor_color_blue">藍色</string>
+    <string name="editor_color_purple">紫色</string>
+    <string name="editor_color_pink">粉紅色</string>
+    <string name="editor_color_brown">棕色</string>
+</resources>
