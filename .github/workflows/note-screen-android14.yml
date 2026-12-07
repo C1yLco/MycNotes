@@ -102,6 +102,7 @@ jobs:
           test "${#app[@]}" = 1 && test "${#fixture[@]}" = 1
           adb install "${app[0]}"
           adb install -t "${fixture[0]}"
+          failed=0
           for fixture_class in \
             'edit.EditActivityTest#addAttachments' \
             'edit.EditActivityTest#createAndEditTextNote' \
@@ -111,9 +112,13 @@ jobs:
             'edit.EditActivityTest#undoAndRedo' \
             'main.fragments.SettingsFragmentTest#notesSettingsShowsAndAdjustsIdleAutoSave'; do
             out="$RUNNER_TEMP/${fixture_class}.txt"
-            timeout 6m adb shell am instrument -w \
+            if ! timeout 6m adb shell am instrument -w \
               -e class "com.philkes.notallyx.presentation.activity.$fixture_class" \
-              com.c1ylco.mycnotes.debug.test/androidx.test.runner.AndroidJUnitRunner | tee "$out"
-            grep -F 'OK (1 test)' "$out"
+              com.c1ylco.mycnotes.debug.test/androidx.test.runner.AndroidJUnitRunner | tee "$out" ||
+              ! grep -F 'OK (1 test)' "$out"; then
+              echo "::error::Android test failed: $fixture_class"
+              failed=1
+            fi
           done
+          exit "$failed"
 

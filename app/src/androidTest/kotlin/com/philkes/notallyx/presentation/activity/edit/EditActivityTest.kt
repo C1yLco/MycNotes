@@ -14,6 +14,7 @@ import android.widget.ImageView
 import android.widget.EditText
 import android.text.style.AbsoluteSizeSpan
 import android.text.style.ForegroundColorSpan
+import android.text.style.ImageSpan
 import androidx.recyclerview.widget.RecyclerView
 import androidx.recyclerview.widget.RecyclerView.ViewHolder
 import androidx.test.core.app.ActivityScenario
@@ -58,6 +59,8 @@ import com.philkes.notallyx.R
 import com.philkes.notallyx.data.model.BaseNote
 import com.philkes.notallyx.data.model.Color
 import com.philkes.notallyx.data.model.toColorString
+import com.philkes.notallyx.presentation.INLINE_FILE_PREFIX
+import com.philkes.notallyx.presentation.InlineImageReference
 import com.philkes.notallyx.presentation.activity.main.MainActivity
 import com.philkes.notallyx.presentation.activity.note.EditListActivity
 import com.philkes.notallyx.presentation.activity.note.RecordAudioActivity
@@ -577,7 +580,7 @@ class EditActivityTest : UiTestBase() {
         val dogFile = File(context.cacheDir, "dog.jpg")
         val textFile = File(context.cacheDir, "text.txt")
 
-        // A legacy-style attachment (no insertion point) must retain all rows in the note.
+        // Use a tall image to check both cursor insertion and older unpositioned attachments.
         val longImage = Bitmap.createBitmap(120, 1200, Bitmap.Config.ARGB_8888)
         try {
             catFile.outputStream().use { output ->
@@ -672,7 +675,27 @@ class EditActivityTest : UiTestBase() {
             R.string.add_item.byContentDescription().perform(click())
             R.string.add_images.byText().perform(click())
 
-            waitUntilSucceeds {
+            val editor = R.id.EnterBody.byId(checkDisplayed = false)
+            waitUntilSucceeds(timeoutMs = 15_000) {
+                editor.check { view, error ->
+                    if (error != null) throw error
+                    val body = (view as EditText).text
+                    val references = body.getSpans(0, body.length, InlineImageReference::class.java)
+                    assertEquals(2, references.size)
+                    val images = body.getSpans(0, body.length, ImageSpan::class.java)
+                    assertEquals(2, images.size)
+                    assertTrue("Inline 1:10 image retains all rows",
+                        images.any { it.drawable.bounds.height() >= 9 * it.drawable.bounds.width() })
+                }
+            }
+            R.id.NoteBodyImages.byId(checkDisplayed = false)
+                .check(matches(withEffectiveVisibility(Visibility.GONE)))
+
+            // Keep the files but remove the inline markers, matching notes made before
+            // cursor insertion existed. The original attachments must now appear after the body.
+            editor.perform(replaceText("Legacy body"), closeSoftKeyboard())
+
+            waitUntilSucceeds(timeoutMs = 15_000) {
                 R.id.ImageLayout.byId(checkDisplayed = false)
                     .check(matches(withEffectiveVisibility(Visibility.GONE)))
                 R.id.NoteBodyImages.byId(checkDisplayed = false).check { view, error ->
@@ -722,12 +745,25 @@ class EditActivityTest : UiTestBase() {
             R.string.attach_file.byText().perform(click())
 
             waitUntilSucceeds {
-                R.id.FilesPreview.byId().check(matches(isDisplayed()))
-                "text.txt".byText().check(matches(isDisplayed()))
+                editor.check { view, error ->
+                    if (error != null) throw error
+                    val body = (view as EditText).text
+                    val refs = body.getSpans(0, body.length, InlineImageReference::class.java)
+                    assertTrue(refs.any { it.name.startsWith(INLINE_FILE_PREFIX) })
+                }
+            }
+            R.id.FilesPreview.byId(checkDisplayed = false)
+                .check(matches(withEffectiveVisibility(Visibility.GONE)))
+            editor.perform(replaceText("Legacy file body"), closeSoftKeyboard())
+
+            waitUntilSucceeds {
+                R.id.FilesPreview.byId(checkDisplayed = false)
+                    .check(matches(withEffectiveVisibility(Visibility.VISIBLE)))
+                "text.txt".byText(checkDisplayed = false).check(matches(withEffectiveVisibility(Visibility.VISIBLE)))
             }
 
             // Click text file attachment to open it
-            "text.txt".byText().perform(click())
+            "text.txt".byText(checkDisplayed = false).perform(scrollTo(), click())
 
             // Verify intent to open file was launched
             intended(
