@@ -8,6 +8,9 @@ import android.content.Intent
 import android.graphics.Bitmap
 import android.net.Uri
 import android.widget.ImageView
+import android.widget.EditText
+import android.text.style.AbsoluteSizeSpan
+import android.text.style.ForegroundColorSpan
 import androidx.recyclerview.widget.RecyclerView
 import androidx.recyclerview.widget.RecyclerView.ViewHolder
 import androidx.test.core.app.ActivityScenario
@@ -31,6 +34,7 @@ import androidx.test.espresso.intent.matcher.IntentMatchers.hasAction
 import androidx.test.espresso.intent.matcher.IntentMatchers.hasComponent
 import androidx.test.espresso.intent.matcher.IntentMatchers.hasExtra
 import androidx.test.espresso.intent.matcher.IntentMatchers.hasType
+import androidx.test.espresso.matcher.RootMatchers.isPlatformPopup
 import androidx.test.espresso.matcher.ViewMatchers.Visibility
 import androidx.test.espresso.matcher.ViewMatchers.isDescendantOfA
 import androidx.test.espresso.matcher.ViewMatchers.isDisplayed
@@ -154,6 +158,50 @@ class EditActivityTest : UiTestBase() {
         scenario.close()
     }
 
+    private fun formatMenuItem(button: Int, index: Int): androidx.test.espresso.DataInteraction {
+        button.byContentDescription().perform(click())
+        return onData(anything()).inRoot(isPlatformPopup()).atPosition(index)
+    }
+
+    private fun checkHistoryTool(index: Int, enabled: Boolean) {
+        // Disabled ListView entries cannot be selected through Espresso's AdapterView.perform.
+        R.string.editor_more_tools.byContentDescription().perform(click())
+        val label = if (index == 0) R.string.undo else R.string.redo
+        onView(withText(label)).inRoot(isPlatformPopup())
+            .check(matches(if (enabled) isEnabled() else not(isEnabled())))
+        Espresso.pressBack()
+    }
+
+    @Test
+    fun foregroundColorAndSizeApplyOnlyToSelectedText() {
+        val scenario = ActivityScenario.launch(MainActivity::class.java)
+        try {
+            R.id.TakeNote.byId().perform(click())
+            val body = R.id.EnterBody.byId()
+            body.perform(typeText("abcdef"), closeSoftKeyboard(), setSelection(0, 6))
+            formatMenuItem(R.string.editor_foreground, 4).perform(click())
+            body.perform(setSelection(2, 4))
+            formatMenuItem(R.string.editor_character_size, 7).perform(click())
+            body.perform(setSelection(2, 4))
+            formatMenuItem(R.string.editor_foreground, 0).perform(click())
+
+            body.check { view, error ->
+                if (error != null) throw error
+                val text = (view as EditText).text
+                val colors = text.getSpans(0, text.length, ForegroundColorSpan::class.java)
+                assertEquals(listOf(0 to 2, 4 to 6), colors.map {
+                    assertEquals(0xFFBD282F.toInt(), it.foregroundColor)
+                    text.getSpanStart(it) to text.getSpanEnd(it)
+                }.sortedBy { it.first })
+                val size = text.getSpans(0, text.length, AbsoluteSizeSpan::class.java).single()
+                assertEquals(28, size.size)
+                assertEquals(2 to 4, text.getSpanStart(size) to text.getSpanEnd(size))
+            }
+        } finally {
+            scenario.close()
+        }
+    }
+
     @Test
     fun textFormatting() {
         val scenario = ActivityScenario.launch(MainActivity::class.java)
@@ -171,28 +219,28 @@ class EditActivityTest : UiTestBase() {
 
         // 1. Bold on "Lorem" (0..5)
         R.id.EnterBody.byId().perform(setSelection(0, word1.length))
-        R.string.bold.byContentDescription(checkDisplayed = false).perform(scrollTo(), click())
+        R.string.bold.byContentDescription().perform(click())
         R.id.EnterBody.byId().check(matches(hasBoldSpan(0, word1.length)))
 
         // 2. Italic on "ipsum" (6..11)
         val start2 = text.indexOf(word2)
         val end2 = start2 + word2.length
         R.id.EnterBody.byId().perform(setSelection(start2, end2))
-        R.string.italic.byContentDescription(checkDisplayed = false).perform(scrollTo(), click())
+        formatMenuItem(R.string.editor_more_tools, 4).perform(click())
         R.id.EnterBody.byId().check(matches(hasItalicSpan(start2, end2)))
 
         // 3. Strikethrough on "dolor" (12..17)
         val start3 = text.indexOf(word3)
         val end3 = start3 + word3.length
         R.id.EnterBody.byId().perform(setSelection(start3, end3))
-        R.string.strikethrough.byContentDescription(checkDisplayed = false).perform(scrollTo(), click())
+        formatMenuItem(R.string.editor_more_tools, 7).perform(click())
         R.id.EnterBody.byId().check(matches(hasStrikethroughSpan(start3, end3)))
 
         // 4. Monospace on "sit" (18..21)
         val start4 = text.indexOf(word4)
         val end4 = start4 + word4.length
         R.id.EnterBody.byId().perform(setSelection(start4, end4))
-        R.string.monospace.byContentDescription(checkDisplayed = false).perform(scrollTo(), click())
+        formatMenuItem(R.string.editor_more_tools, 8).perform(click())
         R.id.EnterBody.byId().check(matches(hasMonospaceSpan(start4, end4)))
 
         // 5. Link on "amet" (22..26)
@@ -200,7 +248,7 @@ class EditActivityTest : UiTestBase() {
         val end5 = start5 + word5.length
         val url = "https://example.com"
         R.id.EnterBody.byId().perform(setSelection(start5, end5))
-        R.string.link.byContentDescription(checkDisplayed = false).perform(scrollTo(), click())
+        formatMenuItem(R.string.editor_more_tools, 9).perform(click())
         R.id.InputText2.byId().perform(replaceText(url))
         R.string.save.byText(withId(android.R.id.button1)).perform(click())
         R.id.EnterBody.byId().check(matches(hasUrlSpan(start5, end5, url)))
@@ -210,7 +258,7 @@ class EditActivityTest : UiTestBase() {
 
         // 6. Clear formatting across all text
         R.id.EnterBody.byId().perform(setSelection(0, text.length))
-        R.string.clear_formatting.byContentDescription(checkDisplayed = false).perform(scrollTo(), click())
+        formatMenuItem(R.string.editor_more_tools, 10).perform(click())
         R.id.EnterBody.byId().check(matches(withText(text)))
         R.id.EnterBody.byId().check(matches(hasNoSpans()))
 
@@ -413,41 +461,41 @@ class EditActivityTest : UiTestBase() {
         R.id.TakeNote.byId().perform(click())
 
         // Initially undo and redo should be disabled
-        R.string.undo.byContentDescription().check(matches(not(isEnabled())))
-        R.string.redo.byContentDescription().check(matches(not(isEnabled())))
+        checkHistoryTool(0, false)
+        checkHistoryTool(1, false)
 
         // Step 1: Perform first edit
         R.id.EnterBody.byId().typeTextAtEnd("A")
         R.id.EnterBody.byId().check(matches(withText("A")))
-        R.string.undo.byContentDescription().check(matches(isEnabled()))
-        R.string.redo.byContentDescription().check(matches(not(isEnabled())))
+        checkHistoryTool(0, true)
+        checkHistoryTool(1, false)
 
         // Alternate fields to create distinct undo steps regardless of typing speed.
         R.id.EnterTitle.byId().typeTextAtEnd("B")
         R.id.EnterBody.byId().typeTextAtEnd("C")
         R.id.EnterBody.byId().check(matches(withText("AC")))
 
-        R.string.undo.byContentDescription().perform(click())
+        formatMenuItem(R.string.editor_more_tools, 0).perform(click())
         R.id.EnterBody.byId().check(matches(withText("A")))
-        R.string.redo.byContentDescription().check(matches(isEnabled()))
+        checkHistoryTool(1, true)
 
-        R.string.undo.byContentDescription().perform(click())
+        formatMenuItem(R.string.editor_more_tools, 0).perform(click())
         R.id.EnterTitle.byId().check(matches(withText("")))
 
-        R.string.redo.byContentDescription().perform(click())
+        formatMenuItem(R.string.editor_more_tools, 1).perform(click())
         R.id.EnterTitle.byId().check(matches(withText("B")))
 
-        R.string.undo.byContentDescription().perform(longClick())
+        formatMenuItem(R.string.editor_more_tools, 0).perform(longClick())
         R.id.EnterBody.byId().check(matches(withText("")))
         R.id.EnterTitle.byId().check(matches(withText("")))
-        R.string.undo.byContentDescription().check(matches(not(isEnabled())))
-        R.string.redo.byContentDescription().check(matches(isEnabled()))
+        checkHistoryTool(0, false)
+        checkHistoryTool(1, true)
 
-        R.string.redo.byContentDescription().perform(longClick())
+        formatMenuItem(R.string.editor_more_tools, 1).perform(longClick())
         R.id.EnterBody.byId().check(matches(withText("AC")))
         R.id.EnterTitle.byId().check(matches(withText("B")))
-        R.string.undo.byContentDescription().check(matches(isEnabled()))
-        R.string.redo.byContentDescription().check(matches(not(isEnabled())))
+        checkHistoryTool(0, true)
+        checkHistoryTool(1, false)
 
         scenario.close()
     }

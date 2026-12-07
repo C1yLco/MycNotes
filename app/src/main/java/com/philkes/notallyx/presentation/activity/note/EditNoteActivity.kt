@@ -1,8 +1,18 @@
 package com.philkes.notallyx.presentation.activity.note
 
 import android.app.Dialog
+import android.content.DialogInterface
 import android.content.Intent
 import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.InsetDrawable
+import android.text.InputType
+import android.text.style.AbsoluteSizeSpan
+import android.text.style.ForegroundColorSpan
+import android.widget.ArrayAdapter
+import android.widget.EditText
+import android.widget.TextView
+import androidx.appcompat.widget.ListPopupWindow
 import android.net.Uri
 import android.os.Bundle
 import android.text.NoCopySpan
@@ -31,6 +41,7 @@ import com.philkes.notallyx.data.model.FileAttachment
 import com.philkes.notallyx.data.model.NoteParagraph
 import com.philkes.notallyx.data.model.NoteTable
 import com.philkes.notallyx.data.model.NoteViewMode
+import com.philkes.notallyx.data.model.SpanRepresentation
 import com.philkes.notallyx.data.model.Type
 import com.philkes.notallyx.data.model.getNoteIdFromUrl
 import com.philkes.notallyx.data.model.getNoteTypeFromUrl
@@ -42,6 +53,7 @@ import com.philkes.notallyx.presentation.INLINE_FILE_PREFIX
 import com.philkes.notallyx.presentation.InlineImageReference
 import com.philkes.notallyx.presentation.createBoldSpan
 import com.philkes.notallyx.presentation.createHighlightSpan
+import com.philkes.notallyx.presentation.getColorFromAttr
 import com.philkes.notallyx.presentation.hideKeyboard
 import com.philkes.notallyx.presentation.inlineAttachmentText
 import com.philkes.notallyx.presentation.setOnNextAction
@@ -64,7 +76,7 @@ import kotlinx.coroutines.withContext
 class EditNoteActivity : EditActivity(Type.NOTE, retainTextHistory = true) {
 
     private val styleButtons = mutableMapOf<TextStyleType, MaterialButton>()
-    private var clearFormat: MaterialButton? = null
+    private var formatPopup: ListPopupWindow? = null
     private var headingUpdate: Job? = null
 
     private val inlineImages by lazy {
@@ -76,6 +88,7 @@ class EditNoteActivity : EditActivity(Type.NOTE, retainTextHistory = true) {
     private var videoPreview: Dialog? = null
 
     override fun onStop() {
+        formatPopup?.dismiss()
         videoPreview?.dismiss()
         super.onStop()
     }
@@ -273,97 +286,245 @@ class EditNoteActivity : EditActivity(Type.NOTE, retainTextHistory = true) {
     }
 
     private fun setupFormattingBar() {
-        val editor = binding.EnterBody
-        undo =
-            formatButton(
-                    R.string.undo,
-                    R.drawable.undo,
-                    onLongClick = {
-                        navigateHistory(undo = true, all = true)
-                        true
-                    },
-                ) { navigateHistory(undo = true) }
-                .apply { isEnabled = changeHistory.canUndo.value }
-        redo =
-            formatButton(
-                    R.string.redo,
-                    R.drawable.redo,
-                    onLongClick = {
-                        navigateHistory(undo = false, all = true)
-                        true
-                    },
-                ) { navigateHistory(undo = false) }
-                .apply { isEnabled = changeHistory.canRedo.value }
-
-        formatButton(R.string.editor_table, R.drawable.editor_table, action = ::showTable)
-        formatButton(
-            R.string.editor_paragraph,
-            R.drawable.text_format,
-            action = ::showParagraphStyles,
-        )
-
-        fun style(type: TextStyleType, label: Int, icon: Int, apply: () -> Unit) {
-            styleButtons[type] = formatButton(label, icon) {
-                if (editor.getSpans(type = type).isNotEmpty()) editor.clearFormatting(type = type)
-                else apply()
-                refreshFormattingBar()
-            }
+        styleButtons[TextStyleType.FOREGROUND] =
+            formatButton(R.string.editor_foreground, R.drawable.editor_font_color, ::showForegroundPalette)
+        styleButtons[TextStyleType.SIZE] =
+            formatButton(R.string.editor_character_size, R.drawable.text_format, ::showCharacterSizes)
+        styleButtons[TextStyleType.BOLD] = formatButton(R.string.bold, R.drawable.format_bold) {
+            toggleStyle(TextStyleType.BOLD, ::createBoldSpan)
         }
-        style(TextStyleType.BOLD, R.string.bold, R.drawable.format_bold) {
-            editor.applySpan(createBoldSpan())
-        }
-        style(TextStyleType.ITALIC, R.string.italic, R.drawable.format_italic) {
-            editor.applySpan(StyleSpan(Typeface.ITALIC))
-        }
-        style(TextStyleType.UNDERLINE, R.string.editor_underline, R.drawable.editor_underline) {
-            editor.applySpan(UnderlineSpan())
-        }
-        style(TextStyleType.HIGHLIGHT, R.string.editor_highlight, R.drawable.editor_highlight) {
-            editor.applySpan(createHighlightSpan())
-        }
-        style(TextStyleType.STRIKETHROUGH, R.string.strikethrough, R.drawable.format_strikethrough) {
-            editor.applySpan(StrikethroughSpan())
-        }
-        style(TextStyleType.MONOSPACE, R.string.monospace, R.drawable.code) {
-            editor.applySpan(TypefaceSpan("monospace"))
-        }
-        styleButtons[TextStyleType.LINK] = formatButton(R.string.link, R.drawable.link) {
-            val span = editor.getSpans(type = TextStyleType.LINK).firstOrNull() as? URLSpan
-            if (span != null) editor.showEditDialog(span) { refreshFormattingBar() }
-            else editor.showAddLinkDialog(this, onClose = ::refreshFormattingBar)
-        }
-        clearFormat = formatButton(R.string.clear_formatting, R.drawable.format_clear) {
-            editor.clearFormatting()
-            refreshFormattingBar()
-        }
+        formatButton(R.string.editor_more_tools, R.drawable.more_vert, ::showMoreTools)
         refreshFormattingBar()
     }
 
-    private fun formatButton(
-        label: Int,
-        icon: Int,
-        onLongClick: View.OnLongClickListener? = null,
-        action: () -> Unit,
-    ): MaterialButton {
+    private fun formatButton(label: Int, icon: Int, action: (View) -> Unit): MaterialButton {
         val row = binding.EditorFormatButtons
         return EditorFormatButtonBinding.inflate(layoutInflater, row, false).root.apply {
             setIconResource(icon)
-            if (onLongClick != null) setOnLongClickListener(onLongClick)
-            setOnClickListener { action() }
-            applyEditorLabel(label, hasLongPressAction = onLongClick != null)
+            applyEditorLabel(label)
+            setOnClickListener { action(it) }
             row.addView(this)
         }
     }
 
+    private fun selectionBounds(): IntRange? {
+        val editor = binding.EnterBody
+        val start = minOf(editor.selectionStart, editor.selectionEnd)
+        val end = maxOf(editor.selectionStart, editor.selectionEnd)
+        return if (start >= 0 && end > start && end <= editor.length()) start until end else null
+    }
+
     private fun refreshFormattingBar() {
         val editor = binding.EnterBody
-        val selected = editor.hasFocus() && editor.selectionStart >= 0 &&
-            editor.selectionEnd > editor.selectionStart
+        val bounds = selectionBounds()
         styleButtons.forEach { (type, button) ->
-            button.isEnabled = selected
-            button.isSelected = selected && editor.getSpans(type = type).isNotEmpty()
+            button.isEnabled = editor.hasFocus() && bounds != null
+            button.isSelected = bounds != null &&
+                editor.getSpans(bounds.first, bounds.last + 1, type).isNotEmpty()
         }
-        clearFormat?.isEnabled = selected
+    }
+
+    private fun toggleStyle(
+        type: TextStyleType,
+        span: () -> android.text.style.CharacterStyle,
+    ) {
+        val bounds = selectionBounds() ?: return
+        val start = bounds.first
+        val end = bounds.last + 1
+        val editor = binding.EnterBody
+        val active = editor.getSpans(start, end, type).isNotEmpty()
+        editor.replaceFormatting(type, if (active) null else span(), start, end)
+        refreshFormattingBar()
+    }
+
+    private data class FormatChoice(
+        val label: String,
+        val swatch: Int? = null,
+        val checked: Boolean = false,
+        val enabled: Boolean = true,
+        val longAction: (() -> Unit)? = null,
+        val action: () -> Unit,
+    )
+
+    private fun px(dp: Int) = (dp * resources.displayMetrics.density + 0.5f).toInt()
+
+    private fun formatMenu(anchor: View, choices: List<FormatChoice>) {
+        formatPopup?.dismiss()
+        val ink = getColorFromAttr(com.google.android.material.R.attr.colorOnSurface)
+        val accent = getColorFromAttr(R.attr.notesAccentAction)
+        val adapter = object : ArrayAdapter<FormatChoice>(
+            this, android.R.layout.simple_list_item_1, choices,
+        ) {
+            override fun areAllItemsEnabled() = choices.all { it.enabled }
+            override fun isEnabled(position: Int) = choices[position].enabled
+            override fun getView(position: Int, convertView: View?, parent: ViewGroup): View {
+                val choice = choices[position]
+                return (convertView as? TextView ?: TextView(context)).apply {
+                    text = choice.label
+                    contentDescription = choice.label
+                    textSize = 15f
+                    minimumHeight = px(48)
+                    gravity = Gravity.CENTER_VERTICAL
+                    setPaddingRelative(px(14), 0, px(14), 0)
+                    setTextColor(ink)
+                    alpha = if (choice.enabled) 1f else 0.4f
+                    isEnabled = choice.enabled
+                    isSelected = choice.checked
+                    val circle = choice.swatch?.let { color ->
+                        GradientDrawable().apply {
+                            shape = GradientDrawable.OVAL
+                            setColor(color)
+                            setStroke(px(1), android.graphics.Color.argb(60, 128, 128, 128))
+                            setBounds(0, 0, px(20), px(20))
+                        }
+                    }
+                    val tick = if (choice.checked) getDrawable(R.drawable.editor_format_check)?.mutate()?.apply {
+                        setTint(accent)
+                        setBounds(0, 0, px(18), px(18))
+                    } else null
+                    compoundDrawablePadding = px(12)
+                    setCompoundDrawablesRelative(circle, null, tick, null)
+                }
+            }
+        }
+        val popup = ListPopupWindow(this).apply {
+            anchorView = anchor
+            isModal = true
+            setDropDownGravity(Gravity.END)
+            setContentWidth(px(208).coerceAtMost(resources.displayMetrics.widthPixels - px(24)))
+            setBackgroundDrawable(InsetDrawable(GradientDrawable().apply {
+                setColor(getColorFromAttr(com.google.android.material.R.attr.colorSurface))
+                cornerRadius = px(20).toFloat()
+                setStroke(px(1), android.graphics.Color.argb(42, 128, 128, 128))
+            }, px(4)))
+            setAdapter(adapter)
+            setOnItemClickListener { _, _, position, _ ->
+                dismiss()
+                choices[position].action()
+            }
+        }
+        formatPopup = popup
+        popup.show()
+        popup.listView?.setOnItemLongClickListener { _, _, position, _ ->
+            val action = choices[position].longAction
+            if (action == null || !choices[position].enabled) false else {
+                popup.dismiss()
+                action()
+                true
+            }
+        }
+    }
+
+    private fun showForegroundPalette(anchor: View) {
+        val bounds = selectionBounds() ?: return
+        val editor = binding.EnterBody
+        val active = editor.getSpans(bounds.first, bounds.last + 1, TextStyleType.FOREGROUND)
+        val activeColor = (active.singleOrNull()?.underlying as? ForegroundColorSpan)?.foregroundColor
+        val palette = listOf(
+            R.string.editor_color_default to null,
+            R.string.editor_color_black to 0xFF000000.toInt(),
+            R.string.editor_color_white to 0xFFFFFFFF.toInt(),
+            R.string.editor_color_gray to 0xFF777777.toInt(),
+            R.string.editor_color_red to 0xFFBD282F.toInt(),
+            R.string.editor_color_orange to 0xFFC15010.toInt(),
+            R.string.editor_color_yellow to 0xFFA66E00.toInt(),
+            R.string.editor_color_green to 0xFF2A803B.toInt(),
+            R.string.editor_color_teal to 0xFF007B82.toInt(),
+            R.string.editor_color_blue to 0xFF2666CC.toInt(),
+            R.string.editor_color_purple to 0xFF8051BB.toInt(),
+            R.string.editor_color_pink to 0xFFBD467D.toInt(),
+            R.string.editor_color_brown to 0xFF8A5B46.toInt(),
+        )
+        formatMenu(anchor, palette.map { (label, color) ->
+            FormatChoice(
+                getString(label),
+                swatch = color ?: editor.currentTextColor,
+                checked = if (color == null) active.isEmpty() else activeColor == color,
+            ) {
+                editor.replaceFormatting(
+                    TextStyleType.FOREGROUND, color?.let(::ForegroundColorSpan), bounds.first, bounds.last + 1,
+                )
+                refreshFormattingBar()
+            }
+        })
+    }
+
+    private fun showCharacterSizes(anchor: View) {
+        val bounds = selectionBounds() ?: return
+        val editor = binding.EnterBody
+        val active = editor.getSpans(bounds.first, bounds.last + 1, TextStyleType.SIZE)
+        val activeSize = (active.singleOrNull()?.underlying as? AbsoluteSizeSpan)?.size
+        fun applySize(size: Int?) {
+            editor.replaceFormatting(
+                TextStyleType.SIZE, size?.let { AbsoluteSizeSpan(it, true) }, bounds.first, bounds.last + 1,
+            )
+            refreshFormattingBar()
+        }
+        formatMenu(anchor, buildList {
+            add(FormatChoice(getString(R.string.editor_color_default), checked = active.isEmpty()) {
+                applySize(null)
+            })
+            listOf(12, 14, 16, 18, 20, 24, 28, 32, 40).forEach { size ->
+                add(FormatChoice(size.toString(), checked = size == activeSize) { applySize(size) })
+            }
+            add(FormatChoice(getString(R.string.editor_custom_size)) {
+                val range = SpanRepresentation.TEXT_SIZE_RANGE
+                val input = EditText(this@EditNoteActivity).apply {
+                    inputType = InputType.TYPE_CLASS_NUMBER
+                    hint = getString(R.string.editor_size_range, range.first, range.last)
+                    activeSize?.let { setText(it.toString()) }
+                }
+                val frame = FrameLayout(this@EditNoteActivity).apply {
+                    setPadding(px(20), 0, px(20), 0)
+                    addView(input)
+                }
+                val dialog = MaterialAlertDialogBuilder(this@EditNoteActivity)
+                    .setTitle(R.string.editor_character_size)
+                    .setView(frame)
+                    .setNegativeButton(R.string.cancel, null)
+                    .setPositiveButton(android.R.string.ok, null)
+                    .show()
+                dialog.getButton(DialogInterface.BUTTON_POSITIVE).setOnClickListener {
+                    val size = input.text.toString().toIntOrNull()
+                    if (size == null || size !in range) {
+                        input.error = getString(R.string.editor_size_range, range.first, range.last)
+                    } else {
+                        dialog.dismiss()
+                        applySize(size)
+                    }
+                }
+            })
+        })
+    }
+
+    private fun showMoreTools(anchor: View) {
+        val editor = binding.EnterBody
+        val hasSelection = selectionBounds() != null
+        fun item(label: Int, needsSelection: Boolean = false, action: () -> Unit) =
+            FormatChoice(getString(label), enabled = !needsSelection || hasSelection, action = action)
+        formatMenu(anchor, listOf(
+            FormatChoice(getString(R.string.undo), enabled = changeHistory.canUndo.value,
+                longAction = { navigateHistory(undo = true, all = true) }) { navigateHistory(undo = true) },
+            FormatChoice(getString(R.string.redo), enabled = changeHistory.canRedo.value,
+                longAction = { navigateHistory(undo = false, all = true) }) { navigateHistory(undo = false) },
+            item(R.string.editor_table, action = ::showTable),
+            item(R.string.editor_paragraph, action = ::showParagraphStyles),
+            item(R.string.italic, true) { toggleStyle(TextStyleType.ITALIC) { StyleSpan(Typeface.ITALIC) } },
+            item(R.string.editor_underline, true) { toggleStyle(TextStyleType.UNDERLINE, ::UnderlineSpan) },
+            item(R.string.editor_highlight, true) { toggleStyle(TextStyleType.HIGHLIGHT, ::createHighlightSpan) },
+            item(R.string.strikethrough, true) { toggleStyle(TextStyleType.STRIKETHROUGH, ::StrikethroughSpan) },
+            item(R.string.monospace, true) { toggleStyle(TextStyleType.MONOSPACE) { TypefaceSpan("monospace") } },
+            item(R.string.link, true) {
+                val span = editor.getSpans(type = TextStyleType.LINK).firstOrNull() as? URLSpan
+                if (span != null) editor.showEditDialog(span) { refreshFormattingBar() }
+                else editor.showAddLinkDialog(this, onClose = ::refreshFormattingBar)
+            },
+            item(R.string.clear_formatting, true) {
+                val bounds = selectionBounds() ?: return@item
+                editor.clearFormatting(bounds.first, bounds.last + 1)
+                refreshFormattingBar()
+            },
+        ))
     }
 
     private fun updateHeadingAppearance() {
