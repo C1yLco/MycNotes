@@ -22,10 +22,8 @@ import com.philkes.notallyx.R
 import com.philkes.notallyx.data.model.BaseNote
 import com.philkes.notallyx.data.model.FileAttachment
 import com.philkes.notallyx.data.model.ListItem
-import com.philkes.notallyx.data.model.SpanRepresentation
 import com.philkes.notallyx.data.model.Type
 import com.philkes.notallyx.databinding.RecyclerBaseNoteBinding
-import com.philkes.notallyx.presentation.applySpans
 import com.philkes.notallyx.presentation.bindLabels
 import com.philkes.notallyx.presentation.displayFormattedTimestamp
 import com.philkes.notallyx.presentation.dp
@@ -187,29 +185,14 @@ class BaseNoteVH(
 
     private fun bindNote(baseNote: BaseNote, keyword: String) {
         binding.LinearLayout.visibility = GONE
-        if (keyword.isBlank()) {
-            bindNote(baseNote.body, baseNote.spans, baseNote.title.isEmpty())
-            return
-        }
+        val preview = noteCardText(baseNote.body, baseNote.spans)
         binding.Note.apply {
-            val snippet = extractSearchSnippet(baseNote.body, keyword)
-            if (snippet == null) {
-                bindNote(baseNote.body, baseNote.spans, baseNote.title.isEmpty())
-            } else {
-                showSearchSnippet(snippet)
-            }
-        }
-    }
+            val snippet = if (keyword.isBlank()) null else extractSearchSnippet(preview.toString(), keyword)
+            if (snippet == null) text = preview else showSearchSnippet(snippet)
 
-    private fun bindNote(body: String, spans: List<SpanRepresentation>, isTitleEmpty: Boolean) {
-        binding.Note.apply {
-            text = body.applySpans(spans)
-            if (preferences.maxLines < 1) {
-                isVisible = isTitleEmpty
-                maxLines = if (isTitleEmpty) 1 else preferences.maxLines
-            } else {
-                isVisible = body.isNotEmpty()
-            }
+            val titleOnly = preferences.maxLines < 1
+            maxLines = if (titleOnly) 1 else preferences.maxLines
+            isVisible = preview.isNotBlank() && (!titleOnly || baseNote.title.isEmpty())
         }
     }
 
@@ -383,19 +366,13 @@ class BaseNoteVH(
 
     private fun setFiles(files: List<FileAttachment>) {
         binding.apply {
-            if (files.isNotEmpty()) {
-                FileViewLayout.visibility = VISIBLE
-                FileView.text = files[0].originalName
-                if (files.size > 1) {
-                    FileViewMore.apply {
-                        text = getQuantityString(R.plurals.more_files, files.size - 1)
-                        visibility = VISIBLE
-                    }
-                } else {
-                    FileViewMore.visibility = GONE
-                }
-            } else {
-                FileViewLayout.visibility = GONE
+            FileViewLayout.isVisible = files.isNotEmpty()
+            FileView.text = files.firstOrNull()?.originalName.orEmpty()
+            val more = (files.size - 1).coerceAtLeast(0)
+            FileViewMore.apply {
+                isVisible = more > 0
+                text = if (more > 0) "+$more" else ""
+                contentDescription = if (more > 0) getQuantityString(R.plurals.more_files, more) else null
             }
         }
     }
