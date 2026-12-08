@@ -144,35 +144,38 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="horizontal"
-            android:paddingTop="0dp"
-            android:paddingBottom="4dp"
+            android:gravity="center_vertical"
+            android:paddingTop="2dp"
+            android:paddingBottom="6dp"
             android:paddingStart="16dp"
             android:paddingEnd="16dp"
             app:layout_constraintTop_toBottomOf="@id/DateLayout"
             >
-            <com.google.android.material.chip.Chip
+            <TextView
                 android:id="@+id/FileView"
-                style="@style/FileChip"
-                android:visibility="visible"
-                android:layout_width="wrap_content"
+                android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                app:chipIcon="@drawable/text_file"
-                android:text="@string/cant_load_file"
-                app:layout_constraintStart_toStartOf="parent"
-                />
-
-            <com.google.android.material.chip.Chip
-                android:id="@+id/FileViewMore"
-                style="@style/FileChip"
-                android:visibility="visible"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="6dp"
-                android:layout_marginEnd="6dp"
+                android:layout_weight="1"
+                android:drawableStart="@drawable/text_file"
+                android:drawablePadding="6dp"
+                android:drawableTint="?attr/colorOnSurface"
+                android:ellipsize="end"
+                android:gravity="center_vertical"
+                android:maxLines="1"
                 android:textAppearance="?attr/textAppearanceBodySmall"
-                app:chipStartPadding="8dp"
-                app:textStartPadding="2dp"
-                />
+                android:textColor="?attr/colorOnSurface" />
+
+            <TextView
+                android:id="@+id/FileViewMore"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="10dp"
+                android:gravity="center"
+                android:maxLines="1"
+                android:textAppearance="?attr/textAppearanceBodySmall"
+                android:textColor="?attr/colorOnSurface"
+                android:visibility="gone"
+                tools:text="+1" />
         </LinearLayout>
 
         <com.philkes.notallyx.presentation.view.misc.highlightableview.HighlightableTextView
