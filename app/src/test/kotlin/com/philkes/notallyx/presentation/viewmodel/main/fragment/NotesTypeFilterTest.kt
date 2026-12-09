@@ -1,6 +1,10 @@
 package com.philkes.notallyx.presentation.viewmodel.main.fragment
 
 import com.philkes.notallyx.data.model.Type
+import com.philkes.notallyx.presentation.viewmodel.preference.NotallyXPreferences.Companion.START_VIEW_DEFAULT
+import com.philkes.notallyx.presentation.viewmodel.preference.NotallyXPreferences.Companion.START_VIEW_NOTES
+import com.philkes.notallyx.presentation.viewmodel.preference.NotallyXPreferences.Companion.START_VIEW_TASKS
+import com.philkes.notallyx.presentation.viewmodel.preference.NotallyXPreferences.Companion.START_VIEW_UNLABELED
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertSame
 import org.junit.Test
@@ -28,6 +32,42 @@ class NotesTypeFilterTest {
     @Test
     fun noMatchesReturnsAnEmptyList() {
         assertEquals(emptyList<Row>(), NotesTypeFilter.TASKS.applyTo(listOf(note), Row::type))
+    }
+
+    @Test
+    fun coldStartChoosesTheConfiguredOverviewFilter() {
+        assertEquals(
+            NotesTypeFilter.ALL,
+            NotesTypeFilter.onActivityStart(null, true, START_VIEW_DEFAULT),
+        )
+        assertEquals(
+            NotesTypeFilter.NOTES,
+            NotesTypeFilter.onActivityStart(null, true, START_VIEW_NOTES),
+        )
+        assertEquals(
+            NotesTypeFilter.TASKS,
+            NotesTypeFilter.onActivityStart(null, true, START_VIEW_TASKS),
+        )
+        assertEquals(
+            NotesTypeFilter.ALL,
+            NotesTypeFilter.onActivityStart(null, true, START_VIEW_UNLABELED),
+        )
+        assertEquals(
+            NotesTypeFilter.ALL,
+            NotesTypeFilter.onActivityStart(null, true, "Work"),
+        )
+    }
+
+    @Test
+    fun restoresManualFilterAndLeavesExplicitNavigationAlone() {
+        assertEquals(
+            NotesTypeFilter.NOTES,
+            NotesTypeFilter.onActivityStart("NOTES", false, START_VIEW_TASKS),
+        )
+        assertEquals(
+            NotesTypeFilter.ALL,
+            NotesTypeFilter.onActivityStart(null, false, START_VIEW_TASKS),
+        )
     }
 
     @Test

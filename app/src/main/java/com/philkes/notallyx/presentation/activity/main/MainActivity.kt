@@ -59,6 +59,8 @@ import com.philkes.notallyx.presentation.viewmodel.main.fragment.NotesFragmentVi
 import com.philkes.notallyx.presentation.viewmodel.main.fragment.NotesTypeFilter
 import com.philkes.notallyx.presentation.viewmodel.main.fragment.NotesViewModel
 import com.philkes.notallyx.presentation.viewmodel.preference.NotallyXPreferences.Companion.START_VIEW_DEFAULT
+import com.philkes.notallyx.presentation.viewmodel.preference.NotallyXPreferences.Companion.START_VIEW_NOTES
+import com.philkes.notallyx.presentation.viewmodel.preference.NotallyXPreferences.Companion.START_VIEW_TASKS
 import com.philkes.notallyx.presentation.viewmodel.preference.NotallyXPreferences.Companion.START_VIEW_UNLABELED
 import com.philkes.notallyx.presentation.viewmodel.progress.MigrationProgress
 import com.philkes.notallyx.utils.LATEST_DATA_SCHEMA
@@ -107,9 +109,14 @@ class MainActivity : LockedActivity<ActivityMainBinding>() {
     override fun onCreate(savedInstanceState: Bundle?) {
         val splash = installSplashScreen()
         super.onCreate(savedInstanceState)
-        savedInstanceState?.getString(STATE_OVERVIEW_TYPE_FILTER)?.let {
-            notesViewModel.selectTypeFilter(NotesTypeFilter.restore(it))
-        }
+        notesViewModel.selectTypeFilter(
+            NotesTypeFilter.onActivityStart(
+                savedInstanceState?.getString(STATE_OVERVIEW_TYPE_FILTER),
+                useStartView =
+                    savedInstanceState == null && !intent.hasExtra(EXTRA_FRAGMENT_TO_OPEN),
+                startView = preferences.startView.value,
+            )
+        )
         val launcherEntry =
             intent.action == Intent.ACTION_MAIN &&
                 intent.hasCategory(Intent.CATEGORY_LAUNCHER) &&
@@ -372,7 +379,7 @@ class MainActivity : LockedActivity<ActivityMainBinding>() {
 
     private fun getStartViewNavigation(): Pair<Int, Bundle> {
         return when (val startView = preferences.startView.value) {
-            START_VIEW_DEFAULT -> Pair(R.id.Notes, Bundle())
+            START_VIEW_DEFAULT, START_VIEW_NOTES, START_VIEW_TASKS -> Pair(R.id.Notes, Bundle())
             START_VIEW_UNLABELED -> Pair(R.id.Unlabeled, Bundle())
             else -> {
                 val bundle = Bundle().apply { putString(EXTRA_DISPLAYED_LABEL, startView) }

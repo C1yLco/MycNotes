@@ -380,8 +380,8 @@
     <string name="sort_direction">排列方向</string>
     <string name="source_code">原始碼</string>
     <string name="start">開始</string>
-    <string name="start_view">預設啟動標籤</string>
-    <string name="start_view_hint">選擇應用程式啟動時應顯示的標籤。預設為筆記</string>
+    <string name="start_view">啟動頁</string>
+    <string name="start_view_hint">選擇應用程式啟動時顯示的頁面或標籤，預設顯示全部。</string>
     <string name="stop">停止</string>
     <string name="strikethrough">刪除線</string>
     <string name="super_dark">超暗</string>
