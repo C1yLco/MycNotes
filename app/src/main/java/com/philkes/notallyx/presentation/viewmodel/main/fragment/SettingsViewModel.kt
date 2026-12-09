@@ -30,6 +30,8 @@ import com.philkes.notallyx.presentation.viewmodel.preference.BasePreference
 import com.philkes.notallyx.presentation.viewmodel.preference.NotallyXPreferences
 import com.philkes.notallyx.presentation.viewmodel.preference.NotallyXPreferences.Companion.EMPTY_PATH
 import com.philkes.notallyx.presentation.viewmodel.preference.NotallyXPreferences.Companion.START_VIEW_DEFAULT
+import com.philkes.notallyx.presentation.viewmodel.preference.NotallyXPreferences.Companion.START_VIEW_NOTES
+import com.philkes.notallyx.presentation.viewmodel.preference.NotallyXPreferences.Companion.START_VIEW_TASKS
 import com.philkes.notallyx.presentation.viewmodel.preference.NotallyXPreferences.Companion.START_VIEW_UNLABELED
 import com.philkes.notallyx.presentation.viewmodel.preference.Theme
 import com.philkes.notallyx.utils.backup.exportAsZip
@@ -448,7 +450,12 @@ class SettingsViewModel(
     }
 
     private fun refreshStartView(startView: String, oldStartView: String) {
-        if (startView in setOf(START_VIEW_DEFAULT, START_VIEW_UNLABELED)) {
+        if (
+            startView == START_VIEW_DEFAULT ||
+                startView == START_VIEW_NOTES ||
+                startView == START_VIEW_TASKS ||
+                startView == START_VIEW_UNLABELED
+        ) {
             savePreference(preferences.startView, startView)
         } else {
             viewModelScope.launch {

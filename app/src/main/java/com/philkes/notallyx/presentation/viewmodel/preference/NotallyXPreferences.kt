@@ -483,6 +483,8 @@ class NotallyXPreferences private constructor(private val context: ContextWrappe
         private val deviceKeyLock = Any()
         const val EMPTY_PATH = "emptyPath"
         const val START_VIEW_DEFAULT = ""
+        const val START_VIEW_NOTES = "com.philkes.notallyx.startview.NOTES"
+        const val START_VIEW_TASKS = "com.philkes.notallyx.startview.TASKS"
         const val START_VIEW_UNLABELED = "com.philkes.notallyx.startview.UNLABELED"
 
         val DEFAULT_EDIT_NOTE_TOP_ACTIONS =

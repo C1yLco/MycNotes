@@ -380,8 +380,8 @@
     <string name="sort_direction">排列方向</string>
     <string name="source_code">源码</string>
     <string name="start">启动视图</string>
-    <string name="start_view">启动视图</string>
-    <string name="start_view_hint">选择应用启动时应显示的个视图/标签。默认为笔记主视图</string>
+    <string name="start_view">启动页</string>
+    <string name="start_view_hint">选择应用启动时显示的页面或标签，默认显示全部。</string>
     <string name="stop">停止</string>
     <string name="strikethrough">删除线</string>
     <string name="super_dark">超深</string>

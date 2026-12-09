@@ -384,8 +384,8 @@
     <string name="sort_direction">Sort Direction</string>
     <string name="source_code">Source Code</string>
     <string name="start">Start</string>
-    <string name="start_view">Start View</string>
-    <string name="start_view_hint">Select which View/Label should be shown when the app is started.\nDefaults to the main Notes View</string>
+    <string name="start_view">Start page</string>
+    <string name="start_view_hint">Choose the page or label shown when the app starts. Default: All.</string>
     <string name="stop">Stop</string>
     <string name="strikethrough">Strikethrough</string>
     <string name="super_dark">Super Dark</string>

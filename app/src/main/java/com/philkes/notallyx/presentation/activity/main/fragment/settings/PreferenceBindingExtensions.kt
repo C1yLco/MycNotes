@@ -49,6 +49,8 @@ import com.philkes.notallyx.presentation.viewmodel.preference.FloatPreference
 import com.philkes.notallyx.presentation.viewmodel.preference.IntPreference
 import com.philkes.notallyx.presentation.viewmodel.preference.NotallyXPreferences.Companion.EMPTY_PATH
 import com.philkes.notallyx.presentation.viewmodel.preference.NotallyXPreferences.Companion.START_VIEW_DEFAULT
+import com.philkes.notallyx.presentation.viewmodel.preference.NotallyXPreferences.Companion.START_VIEW_NOTES
+import com.philkes.notallyx.presentation.viewmodel.preference.NotallyXPreferences.Companion.START_VIEW_TASKS
 import com.philkes.notallyx.presentation.viewmodel.preference.NotallyXPreferences.Companion.START_VIEW_UNLABELED
 import com.philkes.notallyx.presentation.viewmodel.preference.NotesSort
 import com.philkes.notallyx.presentation.viewmodel.preference.NotesSortPreference
@@ -715,23 +717,23 @@ fun PreferenceBinding.setupStartView(
 ) {
     Title.setText(preference.titleResId!!)
 
-    val notesText = "${context.getText(R.string.notes)} (${context.getText(R.string.text_default)})"
-    val unlabeledText = context.getText(R.string.unlabeled).toString()
-    val textValue =
-        when (value) {
-            START_VIEW_DEFAULT -> notesText
-            START_VIEW_UNLABELED -> unlabeledText
-            else -> value
-        }
+    val allText =
+        "${context.getText(R.string.overview_filter_all)} (${context.getText(R.string.text_default)})"
+    val builtInOptions =
+        listOf(
+            allText to START_VIEW_DEFAULT,
+            context.getString(R.string.notes) to START_VIEW_NOTES,
+            context.getString(R.string.overview_filter_tasks) to START_VIEW_TASKS,
+            context.getString(R.string.unlabeled) to START_VIEW_UNLABELED,
+        )
+    val textValue = builtInOptions.firstOrNull { it.second == value }?.first ?: value
     Value.text = textValue
 
     root.setOnClickListener {
         val layout = DialogSelectionBoxBinding.inflate(layoutInflater, null, false)
         layout.Message.setText(R.string.start_view_hint)
-        val values =
-            mutableListOf(notesText to START_VIEW_DEFAULT, unlabeledText to START_VIEW_UNLABELED)
-                .apply { labels?.forEach { add(it to it) } }
-        var selected = values.indexOfFirst { it.first == textValue }
+        val values = builtInOptions + labels.orEmpty().map { it to it }
+        var selected = values.indexOfFirst { it.second == value }
         layout.SelectionBox.apply {
             setSimpleItems(values.map { it.first }.toTypedArray())
             select(textValue)

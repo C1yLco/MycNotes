@@ -1,6 +1,8 @@
 package com.philkes.notallyx.presentation.viewmodel.main.fragment
 
 import com.philkes.notallyx.data.model.Type
+import com.philkes.notallyx.presentation.viewmodel.preference.NotallyXPreferences.Companion.START_VIEW_NOTES
+import com.philkes.notallyx.presentation.viewmodel.preference.NotallyXPreferences.Companion.START_VIEW_TASKS
 
 internal enum class NotesTypeFilter(private val type: Type?) {
     ALL(null),
@@ -13,5 +15,17 @@ internal enum class NotesTypeFilter(private val type: Type?) {
 
     companion object {
         fun restore(value: String?): NotesTypeFilter = entries.firstOrNull { it.name == value } ?: ALL
+
+        fun onActivityStart(
+            savedFilter: String?,
+            useStartView: Boolean,
+            startView: String,
+        ): NotesTypeFilter =
+            when {
+                savedFilter != null || !useStartView -> restore(savedFilter)
+                startView == START_VIEW_NOTES -> NOTES
+                startView == START_VIEW_TASKS -> TASKS
+                else -> ALL
+            }
     }
 }
