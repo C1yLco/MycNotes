@@ -3,19 +3,23 @@ name: Update Translation Coverage in README
 on:
   workflow_dispatch:
 
+concurrency:
+  group: translation-coverage
+  cancel-in-progress: false
+
 jobs:
   update-readme:
+    if: github.repository == 'C1yLco/MycNotes' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
-      # Give the default GITHUB_TOKEN write permission to commit and push the
-      # added or changed files to the repository.
       contents: write
+      pull-requests: write
 
     steps:
       - name: Checkout repo
         uses: actions/checkout@v5
         with:
-          ref: ${{ github.head_ref }}
+          ref: main
 
       - name: Setup Python 3
         uses: actions/setup-python@v4
@@ -25,7 +29,26 @@ jobs:
       - name: Calculate translation coverage and update TRANSLATIONS.md
         run: python .github/scripts/update_translation_coverage.py
 
-      - name: Commit and push changes
-        uses: stefanzweifel/git-auto-commit-action@v7
-        with:
-          commit_message: Updated translation coverage
+      - name: Open a PR for the generated report
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          git add TRANSLATIONS.md
+          if git diff --cached --quiet; then exit 0; fi
+          pending=$(gh pr list --base main --state open --json number,headRefName \
+            --jq '[.[] | select(.headRefName | startswith("automation/translation-coverage/"))] | first | .number // empty')
+          if [[ -n "$pending" ]]; then
+            echo "::notice::Translation coverage PR #$pending is still open; leaving it unchanged."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          branch="automation/translation-coverage/$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          git commit -m "Update translation coverage"
+          git push origin "HEAD:refs/heads/$branch"
+          if ! gh pr create --base main --head "$branch" --title "Update translation coverage" \
+              --body "Update the generated translation coverage report. Approve PR CI if GitHub prompts for it."; then
+            echo "::error::Could not open a PR. Open one from $branch to main or check repository Actions permissions."
+            exit 1
+          fi
