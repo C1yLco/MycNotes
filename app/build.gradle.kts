@@ -134,6 +134,7 @@ android {
     }
 
     packaging {
+        resources.merges += "META-INF/LICENSE.md"
         resources.excludes +=
             listOf(
                 "DebugProbesKt.bin",
