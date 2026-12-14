@@ -42,10 +42,18 @@ jobs:
         uses: android-actions/setup-android@v3
         with:
           packages: 'platforms;android-37.0 build-tools;36.0.0 ndk;29.0.13113456'
+      - name: Cache Robolectric Android runtimes
+        if: steps.release-scope.outputs.release-only != 'true'
+        uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository/org/robolectric/android-all-instrumented
+          key: robolectric-instrumented-${{ runner.os }}-${{ hashFiles('gradle/libs.versions.toml') }}
+          restore-keys: |
+            robolectric-instrumented-${{ runner.os }}-
       - name: Assemble debug APK and run unit tests
         if: steps.release-scope.outputs.release-only != 'true'
         env:
-          JAVA_TOOL_OPTIONS: -Drobolectric.dependency.repo.url=https://repo.maven.apache.org/maven2
+          JAVA_TOOL_OPTIONS: -Drobolectric.dependency.repo.url=https://repo1.maven.org/maven2
         # Exercise the UI flows without checking screenshots against the old design.
         run: >-
           ./gradlew assembleDebug testDebugUnitTest
