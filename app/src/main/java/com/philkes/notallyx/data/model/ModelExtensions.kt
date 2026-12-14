@@ -80,7 +80,6 @@ fun BaseNote.toTxt(includeTitle: Boolean = true, includeCreationDate: Boolean = 
             append("$date\n\n")
         }
         append(body)
-        return toString()
     }
 
 fun BaseNote.toJson(): String {
