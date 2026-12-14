@@ -438,4 +438,5 @@
     <string name="overview_empty_notes">還沒有筆記，點右下角的按鈕寫第一則</string>
     <string name="overview_empty_all">這裡還什麼都沒有</string>
     <string name="overview_more_items">另有 %1$d 項</string>
+    <string name="pdf_export_failed">無法產生有效的 PDF。</string>
 </resources>

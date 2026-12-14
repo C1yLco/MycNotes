@@ -16,4 +16,5 @@
     <string name="feedback_email_subject">%1$s [反馈]</string>
     <string name="image_save_title">%1$s 图片</string>
     <string name="auto_backup_bug_report_log_prompt">请在此处粘贴 %1$s 的日志内容（错误通知 → “查看日志”）</string>
+    <string name="pdf_export_failed">无法生成有效的 PDF。</string>
 </resources>

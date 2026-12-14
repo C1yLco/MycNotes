@@ -13,6 +13,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.ParcelFileDescriptor
 import android.print.PdfPrintListener
+import android.print.hasPdfHeader
 import android.print.printPdf
 import android.text.TextUtils
 import android.util.Base64
@@ -701,45 +702,51 @@ suspend fun exportPdfFile(
                 append("<img src=\"https://$imageHost/$index\" alt=\"$alt\" />")
             }
         }
-        suspendCancellableCoroutine<Unit> { continuation ->
-            app.printPdf(
-                DocumentFile.fromFile(temporary),
-                html,
-                object : PdfPrintListener {
-                    override fun onSuccess(file: DocumentFile) {
-                        continuation.resume(Unit)
-                    }
+        withContext(Dispatchers.Main.immediate) {
+            suspendCancellableCoroutine<Unit> { continuation ->
+                val cancelRender = app.printPdf(
+                    DocumentFile.fromFile(temporary),
+                    html,
+                    object : PdfPrintListener {
+                        override fun onSuccess(file: DocumentFile) {
+                            continuation.resume(Unit)
+                        }
 
-                    override fun onFailure(message: CharSequence?) {
-                        continuation.resumeWithException(IOException(message?.toString()))
-                    }
-                },
-            ) { request ->
-                val url = request.url
-                val index = url.lastPathSegment?.toIntOrNull()
-                val image = if (url.scheme == "https" && url.host == imageHost && index != null) {
-                    note.images.getOrNull(index)
-                } else null
-                image?.let {
-                    try {
-                        val file = app.resolveAttachmentFile(SUBFOLDER_IMAGES, image.localName)
-                        if (file?.isFile == true) {
-                            val descriptor = AttachmentStorage.openDescriptor(app, file)
-                            WebResourceResponse(
-                                image.mimeType,
-                                null,
-                                ParcelFileDescriptor.AutoCloseInputStream(descriptor),
-                            )
-                        } else emptyPdfImageResponse()
-                    } catch (e: Exception) {
-                        imageFailure.compareAndSet(null, e)
-                        emptyPdfImageResponse()
+                        override fun onFailure(message: CharSequence?) {
+                            continuation.resumeWithException(IOException(message?.toString()))
+                        }
+                    },
+                ) { request ->
+                    val url = request.url
+                    val index = url.lastPathSegment?.toIntOrNull()
+                    val image = if (url.scheme == "https" && url.host == imageHost && index != null) {
+                        note.images.getOrNull(index)
+                    } else null
+                    image?.let {
+                        try {
+                            val file = app.resolveAttachmentFile(SUBFOLDER_IMAGES, image.localName)
+                            if (file?.isFile == true) {
+                                val descriptor = AttachmentStorage.openDescriptor(app, file)
+                                WebResourceResponse(
+                                    image.mimeType,
+                                    null,
+                                    ParcelFileDescriptor.AutoCloseInputStream(descriptor),
+                                )
+                            } else emptyPdfImageResponse()
+                        } catch (e: Exception) {
+                            imageFailure.compareAndSet(null, e)
+                            emptyPdfImageResponse()
+                        }
                     }
                 }
+                continuation.invokeOnCancellation { cancelRender() }
             }
         }
         imageFailure.get()?.let { throw it }
         withContext(Dispatchers.IO) {
+            check(temporary.inputStream().use { it.hasPdfHeader() }) {
+                app.getString(R.string.pdf_export_failed)
+            }
             requireNotNull(app.contentResolver.openOutputStream(outputFile.uri, "wt")).use { output ->
                 temporary.inputStream().use { source -> source.copyTo(output) }
             }
