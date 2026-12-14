@@ -34,6 +34,9 @@ jobs:
           set -euo pipefail
           java_home="${JAVA_HOME_17_X64:?Java 17 is required}"
           sdk="${ANDROID_HOME:?Android SDK is required}"
+          # Keep the CI debug signing key consistent across assembled and connected-test APKs.
+          export ANDROID_USER_HOME="$RUNNER_TEMP/mycnotes-android"
+          printf 'ANDROID_USER_HOME=%s\n' "$ANDROID_USER_HOME" >> "$GITHUB_ENV"
           printf 'JAVA_HOME=%s\n' "$java_home" >> "$GITHUB_ENV"
           printf '%s\n' "$java_home/bin" "$sdk/platform-tools" "$sdk/emulator" >> "$GITHUB_PATH"
           export JAVA_HOME="$java_home"
