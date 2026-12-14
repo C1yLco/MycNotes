@@ -503,4 +503,5 @@
     <string name="overview_empty_notes">No notes yet. Tap the bottom-right button to write your first note.</string>
     <string name="overview_empty_all">Nothing here yet</string>
     <string name="overview_more_items">+%1$d more</string>
+    <string name="pdf_export_failed">Could not create a valid PDF.</string>
 </resources>

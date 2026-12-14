@@ -499,4 +499,5 @@
     <string name="overview_empty_notes">还没有笔记，点右下角的按钮写第一条</string>
     <string name="overview_empty_all">这里还什么都没有</string>
     <string name="overview_more_items">另有 %1$d 项</string>
+    <string name="pdf_export_failed">无法生成有效的 PDF。</string>
 </resources>
