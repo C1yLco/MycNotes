@@ -470,17 +470,18 @@ class ScreenshotTests {
     }
 
     @Test
-    fun overviewGlassFilterSitsBelowTheListAndAwayFromCreateButtons() {
+    fun overviewNavigationSitsBelowListAndCreateButtons() {
         val intent =
             Intent(context, MainActivity::class.java).putExtra(EXTRA_FRAGMENT_TO_OPEN, R.id.Notes)
         ActivityScenario.launch<MainActivity>(intent).use { scenario ->
-            onView(withId(R.id.OverviewTypeFilter)).check(matches(isDisplayed()))
+            onView(withId(R.id.OverviewNavigation)).check(matches(isDisplayed()))
             onView(withId(R.id.overview_filter_all)).check(matches(isChecked()))
             onView(withId(R.id.TakeNote)).check(matches(isDisplayed()))
             onView(withId(R.id.MakeList)).check(matches(isDisplayed()))
+            onView(isRoot()).captureRoboImage("ScreenshotTests/overview/all.png")
             var normalFabBottom = 0
             scenario.onActivity { activity ->
-                val selector = activity.findViewById<ViewGroup>(R.id.OverviewTypeFilter)
+                val selector = activity.findViewById<ViewGroup>(R.id.OverviewNavigation)
                 val notes = activity.findViewById<View>(R.id.MainListView)
                 normalFabBottom = activity.findViewById<View>(R.id.TakeNote).bottom
                 assertTrue(notes.height > 0)
@@ -498,7 +499,7 @@ class ScreenshotTests {
                 for (id in listOf(R.id.TakeNote, R.id.MakeList)) {
                     val bounds = Rect()
                     if (activity.findViewById<View>(id).getGlobalVisibleRect(bounds)) {
-                        assertFalse(Rect.intersects(selectorBounds, bounds))
+                        assertTrue(bounds.bottom <= selectorBounds.top)
                     }
                 }
             }

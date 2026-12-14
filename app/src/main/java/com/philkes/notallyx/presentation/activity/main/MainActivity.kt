@@ -2,6 +2,8 @@ package com.philkes.notallyx.presentation.activity.main
 
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.content.res.ColorStateList
+import android.graphics.Color
 import android.os.Bundle
 import android.transition.TransitionManager
 import android.view.Menu
@@ -14,6 +16,7 @@ import android.widget.RelativeLayout
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.graphics.ColorUtils
 import androidx.core.view.ViewCompat
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.core.view.WindowCompat
@@ -47,9 +50,12 @@ import com.philkes.notallyx.presentation.activity.note.NoteActionHandler
 import com.philkes.notallyx.presentation.activity.note.handleRejection
 import com.philkes.notallyx.presentation.collectIn
 import com.philkes.notallyx.presentation.dp
+import com.philkes.notallyx.presentation.getColorFromAttr
 import com.philkes.notallyx.presentation.repeatOnLifecycleScope
 import com.philkes.notallyx.presentation.setupProgressDialog
 import com.philkes.notallyx.presentation.showToast
+import com.philkes.notallyx.presentation.view.main.OverviewPage
+import com.philkes.notallyx.presentation.view.main.page
 import com.philkes.notallyx.presentation.view.main.showNotesSortDialog
 import com.philkes.notallyx.presentation.viewmodel.ExportMimeType
 import com.philkes.notallyx.presentation.viewmodel.main.MainActivityViewModel
@@ -86,6 +92,7 @@ class MainActivity : LockedActivity<ActivityMainBinding>() {
     private lateinit var exportNotesActivityResultLauncher: ActivityResultLauncher<Intent>
 
     private val startupSplashMotion = StartupSplashMotion()
+    private var bottomInset = 0
     private var isStartViewFragment = false
     private val actionModeCancelCallback =
         object : OnBackPressedCallback(true) {
@@ -337,7 +344,10 @@ class MainActivity : LockedActivity<ActivityMainBinding>() {
             insets
         }
         ViewCompat.setOnApplyWindowInsetsListener(binding.RelativeLayout) { view, insets ->
-            val systemBarsInsets = insets.getInsets(WindowInsetsCompat.Type.systemBars())
+            val systemBarsInsets =
+                insets.getInsets(
+                    WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
+                )
             val imeInsets = insets.getInsets(WindowInsetsCompat.Type.ime())
 
             // Apply padding to the main content views
@@ -352,27 +362,17 @@ class MainActivity : LockedActivity<ActivityMainBinding>() {
                 requestLayout()
             }
 
-            binding.TakeNote.updateLayoutParams<RelativeLayout.LayoutParams> {
-                bottomMargin = 16.dp + systemBarsInsets.bottom + imeInsets.bottom
-                marginEnd = 16.dp
+            bottomInset = maxOf(systemBarsInsets.bottom, imeInsets.bottom)
+            navHostFragment.setPadding(0, 0, 0, bottomInset)
+            val endInset =
+                if (view.layoutDirection == View.LAYOUT_DIRECTION_RTL) systemBarsInsets.left
+                else systemBarsInsets.right
+            listOf(binding.TakeNote, binding.MakeList).forEach { button ->
+                button.updateLayoutParams<RelativeLayout.LayoutParams> {
+                    marginEnd = 16.dp + endInset
+                }
             }
-            updateMakeListAnchor()
-
-            // The ActionMode toolbar's position will naturally be below the Toolbar,
-            // so its top offset is handled by the Toolbar's adjustment.
-
-            // The main content (NavHostFragment) needs bottom padding to avoid
-            // being obscured by the system navigation bar and the keyboard.
-            // If NavHostFragment contains a ScrollView/RecyclerView, you might apply
-            // this padding to that scrollable view instead for better behavior.
-            navHostFragment.apply {
-                setPadding(
-                    paddingLeft,
-                    paddingTop,
-                    paddingRight,
-                    systemBarsInsets.bottom + imeInsets.bottom,
-                )
-            }
+            if (::navController.isInitialized) updateButtonPosition(navController.currentDestination?.id)
             insets
         }
     }
@@ -404,14 +404,51 @@ class MainActivity : LockedActivity<ActivityMainBinding>() {
         }
     }
 
+    private fun updateButtonPosition(destinationId: Int?) {
+        val overview = destinationId == R.id.Notes
+        val barHeight = if (overview) resources.getDimensionPixelSize(R.dimen.overview_bar_height) else 0
+        binding.TakeNote.updateLayoutParams<RelativeLayout.LayoutParams> {
+            bottomMargin = 16.dp + bottomInset + barHeight
+        }
+        updateMakeListAnchor(overview && notesViewModel.selectedTypeFilter.value == NotesTypeFilter.TASKS)
+    }
+
     private fun updateCreateButtons(destinationId: Int?) {
+        val page =
+            if (destinationId == R.id.Notes) notesViewModel.selectedTypeFilter.value.page else null
+        binding.Toolbar.logo =
+            page?.let { current ->
+                supportActionBar?.setTitle(current.title)
+                getDrawable(current.icon)?.mutate()?.apply {
+                    setTint(current.accent(this@MainActivity))
+                }
+            }
+        binding.Toolbar.titleMarginStart = if (page == null) 0 else 8.dp
+
+        val customTint = page?.takeUnless { it == OverviewPage.NOTES }?.accent(this)
+        val fill = customTint ?: getColorFromAttr(R.attr.notesAccentFill)
+        val icon =
+            when {
+                customTint == null -> getColorFromAttr(R.attr.notesAccentOnFill)
+                ColorUtils.calculateLuminance(fill) > 0.18 -> Color.BLACK
+                else -> Color.WHITE
+            }
+        listOf(binding.TakeNote, binding.MakeList).forEach {
+            it.backgroundTintList = ColorStateList.valueOf(fill)
+            it.imageTintList = ColorStateList.valueOf(icon)
+        }
+        updateButtonPosition(destinationId)
         val filter =
             when (destinationId) {
                 R.id.Notes -> notesViewModel.selectedTypeFilter.value
                 R.id.DisplayLabel, R.id.Unlabeled -> NotesTypeFilter.ALL
                 else -> null
             }
-        updateMakeListAnchor(alignBottom = filter == NotesTypeFilter.TASKS)
+        if (page != null && notallyFragmentModel.actionMode.isEnabled()) {
+            binding.TakeNote.hide()
+            binding.MakeList.hide()
+            return
+        }
         if (filter == null || filter == NotesTypeFilter.TASKS) {
             binding.TakeNote.hide()
         } else {
@@ -424,10 +461,9 @@ class MainActivity : LockedActivity<ActivityMainBinding>() {
         }
     }
 
-    private fun updateMakeListAnchor(alignBottom: Boolean? = null) {
+    private fun updateMakeListAnchor(atBottom: Boolean) {
         val layout = binding.MakeList.layoutParams as RelativeLayout.LayoutParams
         val currentlyAtBottom = layout.getRule(RelativeLayout.ALIGN_PARENT_BOTTOM) != 0
-        val atBottom = alignBottom ?: currentlyAtBottom
         val bottomInset =
             if (atBottom) {
                 (binding.TakeNote.layoutParams as RelativeLayout.LayoutParams).bottomMargin
@@ -607,6 +643,7 @@ class MainActivity : LockedActivity<ActivityMainBinding>() {
                 binding.DrawerLayout.lockedClosed = false
             }
             actionModeCancelCallback.isEnabled = enabled
+            if (::navController.isInitialized) updateCreateButtons(navController.currentDestination?.id)
         }
 
         val menu = binding.ActionMode.menu

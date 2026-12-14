@@ -499,4 +499,8 @@
     <string name="editor_video_pause">Pause</string>
     <string name="editor_open_attachment">Open with…</string>
     <string name="editor_video_preview_unavailable">Video preview unavailable. Try opening it in another app.</string>
+    <string name="overview_empty_tasks">No to-dos yet. Tap the bottom-right button to create a checklist.</string>
+    <string name="overview_empty_notes">No notes yet. Tap the bottom-right button to write your first note.</string>
+    <string name="overview_empty_all">Nothing here yet</string>
+    <string name="overview_more_items">+%1$d more</string>
 </resources>

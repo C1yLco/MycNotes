@@ -434,4 +434,8 @@
     <string name="auto_backup_bug_report_log_prompt">請在此處貼上 %1$s 的日誌內容（錯誤通知 →「檢視日誌」）</string>
     <string name="backup_version_unsupported">目前的應用程式不支援此備份格式版本。請嘗試使用較新版本的 Myc笔记。</string>
     <string name="database_recovery_message">Myc笔记 無法開啟您的筆記。資料庫檔案會保留以供復原。您可以重試開啟、還原最新的自動備份，或將原始檔案匯出為 ZIP 以便手動復原。請妥善保管該 ZIP 檔案。</string>
+    <string name="overview_empty_tasks">還沒有待辦，點右下角的按鈕新增一個清單</string>
+    <string name="overview_empty_notes">還沒有筆記，點右下角的按鈕寫第一則</string>
+    <string name="overview_empty_all">這裡還什麼都沒有</string>
+    <string name="overview_more_items">另有 %1$d 項</string>
 </resources>

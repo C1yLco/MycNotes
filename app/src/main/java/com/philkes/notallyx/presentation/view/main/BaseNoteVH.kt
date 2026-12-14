@@ -1,8 +1,13 @@
 package com.philkes.notallyx.presentation.view.main
 
+import android.graphics.Paint
+import android.graphics.Typeface
 import android.graphics.drawable.Drawable
+import android.graphics.drawable.GradientDrawable
+import android.text.TextUtils
 import android.view.View.GONE
 import android.view.View.VISIBLE
+import android.view.ViewGroup
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.core.graphics.ColorUtils
@@ -29,6 +34,7 @@ import com.philkes.notallyx.presentation.displayFormattedTimestamp
 import com.philkes.notallyx.presentation.dp
 import com.philkes.notallyx.presentation.extractColor
 import com.philkes.notallyx.presentation.getQuantityString
+import com.philkes.notallyx.presentation.setCompoundDrawableTint
 import com.philkes.notallyx.presentation.setControlsContrastColorForAllViews
 import com.philkes.notallyx.presentation.setTextSizeSp
 import com.philkes.notallyx.presentation.setupReminderChip
@@ -64,6 +70,7 @@ class BaseNoteVH(
     listener: ItemListener,
 ) : RecyclerView.ViewHolder(binding.root) {
 
+    internal var overviewPage: OverviewPage? = null
     private var searchKeyword: String = ""
 
     fun setSearchKeyword(keyword: String) {
@@ -104,16 +111,9 @@ class BaseNoteVH(
 
     fun bind(baseNote: BaseNote, imageRoot: File?, checked: Boolean, sortBy: NotesSortBy) {
         updateCheck(checked)
-        binding.ChecklistProgress.apply {
-            isVisible = baseNote.type == Type.LIST && baseNote.items.isNotEmpty()
-            if (isVisible) {
-                val completed = baseNote.items.count { it.checked }
-                val total = baseNote.items.size
-                text = context.getString(R.string.todo_progress, completed, total)
-                contentDescription = context.getString(R.string.todo_progress_accessible, completed, total)
-            }
-        }
-
+        val page = overviewPage
+        binding.TaskProgress.isVisible = false
+        binding.ChecklistProgress.isVisible = false
         when (baseNote.type) {
             Type.NOTE -> bindNote(baseNote, searchKeyword)
             Type.LIST -> bindList(baseNote, searchKeyword)
@@ -170,6 +170,8 @@ class BaseNoteVH(
         )
         val cardColor = setColor(baseNote.color)
 
+        if (page != null) styleOverview(page, baseNote.type, cardColor)
+
         // Bind labels after the card's recursive tint so the label keeps its own background.
         if (preferences.hideLabels) {
             binding.LabelGroup.visibility = GONE
@@ -180,6 +182,43 @@ class BaseNoteVH(
                 binding.Note.isVisible || binding.Title.isVisible,
                 color = cardColor,
             )
+        }
+    }
+
+    private fun styleOverview(page: OverviewPage, type: Type, cardColor: Int) {
+        binding.apply {
+            val context = root.context
+            val accent = page.accent(context)
+            val mixed = page == OverviewPage.ALL
+            root.cardElevation = 1.dp.toFloat()
+            Title.setTypeface(Typeface.DEFAULT, Typeface.BOLD)
+            Note.alpha = 0.8f
+            Note.maxLines = Note.maxLines.coerceAtMost(4)
+            TypeMarker.apply {
+                val kind = if (type == Type.LIST) OverviewPage.TASKS else OverviewPage.NOTES
+                isVisible = true
+                updateLayoutParams<ViewGroup.LayoutParams> {
+                    height = if (mixed) 26.dp else 4.dp
+                }
+                backgroundTintList = null
+                background =
+                    GradientDrawable().apply {
+                        cornerRadius = 10.dp.toFloat()
+                        setColor(if (mixed) ColorUtils.blendARGB(cardColor, accent, 0.15f) else accent)
+                    }
+                setImageResource(if (mixed) kind.icon else 0)
+                setColorFilter(accent)
+                contentDescription = if (mixed) context.getString(kind.title) else null
+            }
+            if (type == Type.LIST) {
+                TaskProgress.setIndicatorColor(accent)
+                TaskProgress.trackColor = ColorUtils.blendARGB(cardColor, accent, 0.2f)
+                ChecklistProgress.setTextColor(accent)
+                ItemsRemaining.setCompoundDrawablesRelativeWithIntrinsicBounds(0, 0, 0, 0)
+                LinearLayout.children.filterIsInstance<HighlightableTextView>().forEach {
+                    if (it.isVisible) it.setCompoundDrawableTint(accent)
+                }
+            }
         }
     }
 
@@ -239,6 +278,21 @@ class BaseNoteVH(
             binding.LinearLayout.visibility = GONE
             return
         }
+        val items = if (overviewPage != null) initializedItems else baseNote.items
+        val completed = items.count { it.checked }
+        val total = items.size
+        binding.ChecklistProgress.apply {
+            isVisible = true
+            text = context.getString(R.string.todo_progress, completed, total)
+            contentDescription = context.getString(R.string.todo_progress_accessible, completed, total)
+        }
+        if (overviewPage != null) {
+            binding.TaskProgress.apply {
+                max = total
+                progress = completed
+                isVisible = true
+            }
+        }
         if (keyword.isBlank()) {
             bindList(
                 initializedItems,
@@ -254,21 +308,28 @@ class BaseNoteVH(
         if (displayedItems > 0 && totalItems > displayedItems) {
             binding.ItemsRemaining.apply {
                 visibility = VISIBLE
-                text = (totalItems - displayedItems).toString()
+                val remaining = totalItems - displayedItems
+                text =
+                    if (overviewPage != null) context.getString(R.string.overview_more_items, remaining)
+                    else remaining.toString()
             }
         } else binding.ItemsRemaining.visibility = GONE
     }
 
     private fun bindList(initializedItems: List<ListItem>, isTitleEmpty: Boolean, textSize: Float) {
         binding.apply {
-            bindItemsRemaining(initializedItems.size, preferences.maxItems)
+            val count =
+                if (overviewPage != null) {
+                    previewCount(initializedItems.size, preferences.maxItems, isTitleEmpty)
+                } else preferences.maxItems
+            bindItemsRemaining(initializedItems.size, count)
             if (initializedItems.isEmpty()) {
                 LinearLayout.visibility = GONE
             } else {
                 LinearLayout.visibility = VISIBLE
                 val forceShowFirstItem = preferences.maxItems < 1 && isTitleEmpty
                 val filteredList =
-                    initializedItems.take(if (forceShowFirstItem) 1 else preferences.maxItems)
+                    initializedItems.take(if (forceShowFirstItem) 1 else count)
                 LinearLayout.children
                     .filterIsInstance(HighlightableTextView::class.java)
                     .forEachIndexed { index, view ->
@@ -281,7 +342,15 @@ class BaseNoteVH(
                                 updateLayoutParams<LinearLayout.LayoutParams> {
                                     marginStart = if (item.isChild) 20.dp else 0
                                 }
-                                if (index == filteredList.lastIndex) {
+                                if (overviewPage != null) {
+                                    maxLines = 1
+                                    ellipsize = TextUtils.TruncateAt.END
+                                    alpha = if (item.checked) 0.6f else 0.9f
+                                    paintFlags =
+                                        if (item.checked) paintFlags or Paint.STRIKE_THRU_TEXT_FLAG
+                                        else paintFlags and Paint.STRIKE_THRU_TEXT_FLAG.inv()
+                                    updatePadding(bottom = if (index == filteredList.lastIndex) 0 else 6.dp)
+                                } else if (index == filteredList.lastIndex) {
                                     updatePadding(bottom = 0)
                                 }
                                 setTextSizeSp(textSize)

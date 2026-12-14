@@ -110,7 +110,7 @@
         android:layout_height="0dp"
         app:layout_constraintTop_toBottomOf="@id/ReminderFilter"
         android:layout_marginBottom="8dp"
-        app:layout_constraintBottom_toTopOf="@id/OverviewTypeFilter"
+        app:layout_constraintBottom_toTopOf="@id/OverviewNavigation"
         app:layout_goneMarginBottom="0dp"
         app:layout_constraintLeft_toLeftOf="parent"
         app:layout_constraintRight_toRightOf="parent"
@@ -127,49 +127,49 @@
         <requestFocus />
     </androidx.recyclerview.widget.RecyclerView>
 
-    <com.google.android.material.chip.ChipGroup
-        android:id="@+id/OverviewTypeFilter"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_marginStart="@dimen/design_inset"
-        android:layout_marginEnd="88dp"
-        android:layout_marginBottom="12dp"
-        android:background="@drawable/design_overview_glass"
-        android:elevation="6dp"
-        android:padding="4dp"
+    <RadioGroup
+        android:id="@+id/OverviewNavigation"
+        android:layout_width="0dp"
+        android:layout_height="@dimen/overview_bar_height"
+        android:background="@color/design_card"
+        android:elevation="4dp"
+        android:orientation="horizontal"
         android:visibility="gone"
-        app:chipSpacingHorizontal="2dp"
-        app:layout_constrainedWidth="true"
-        app:layout_constraintHorizontal_bias="0"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintBottom_toBottomOf="parent"
-        app:selectionRequired="true"
-        app:singleSelection="true">
+        app:layout_constraintBottom_toBottomOf="parent">
 
-        <com.google.android.material.chip.Chip
+        <androidx.appcompat.widget.AppCompatRadioButton
             android:id="@+id/overview_filter_tasks"
-            style="@style/Design.OverviewGlassSegment"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
+            style="@style/Design.OverviewTab"
+            android:drawableTop="@drawable/overview_tasks"
             android:text="@string/overview_filter_tasks" />
-
-        <com.google.android.material.chip.Chip
+        <androidx.appcompat.widget.AppCompatRadioButton
             android:id="@+id/overview_filter_notes"
-            style="@style/Design.OverviewGlassSegment"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
+            style="@style/Design.OverviewTab"
+            android:drawableTop="@drawable/overview_notes"
             android:text="@string/notes" />
-
-        <com.google.android.material.chip.Chip
+        <androidx.appcompat.widget.AppCompatRadioButton
             android:id="@+id/overview_filter_all"
-            style="@style/Design.OverviewGlassSegment"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:checked="true"
+            style="@style/Design.OverviewTab"
+            android:drawableTop="@drawable/overview_all"
             android:text="@string/overview_filter_all" />
+    </RadioGroup>
 
-    </com.google.android.material.chip.ChipGroup>
+    <TextView
+        android:id="@+id/OverviewEmpty"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginHorizontal="40dp"
+        android:drawablePadding="16dp"
+        android:gravity="center"
+        android:textAppearance="@style/DesignText.Body"
+        android:textColor="@color/design_secondary_text"
+        android:visibility="gone"
+        app:layout_constraintTop_toTopOf="@id/MainListView"
+        app:layout_constraintBottom_toBottomOf="@id/MainListView"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintEnd_toEndOf="parent" />
 
     <ImageView
       android:id="@+id/ImageView"
