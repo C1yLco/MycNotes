@@ -187,8 +187,9 @@ class EditActivityTest : UiTestBase() {
         R.string.tap_for_more_options.byContentDescription().perform(click())
         onDisplayView(withText(R.string.labels)).perform(click())
         R.string.add_label.byContentDescription().perform(click())
-        R.id.EditText.byId().perform(replaceText("label"))
+        R.id.EditText.byId().perform(replaceText("label"), closeSoftKeyboard())
         android.R.id.button1.byId().perform(click())
+        waitUntilSucceeds { R.id.MainListView.byId().check(matches(isDisplayed())) }
         R.id.MainListView.byId().perform(actionOnItemAtPosition<ViewHolder>(0, click()))
 
         val labelToolbarBackButton =
