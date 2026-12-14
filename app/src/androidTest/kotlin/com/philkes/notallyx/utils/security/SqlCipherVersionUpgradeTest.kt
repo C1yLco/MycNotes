@@ -22,7 +22,9 @@ class SqlCipherVersionUpgradeTest {
         openCipherDatabase(fixture, fixtureKey(), writable = true).use { db ->
             db.rawQuery("PRAGMA cipher_version", null).use {
                 assertTrue(it.moveToFirst())
-                assertTrue(it.getString(0).startsWith("4.19.1"))
+                // Android AAR 4.19.1 ships SQLCipher core 4.19.0.
+                val version = it.getString(0)
+                assertTrue("Expected old SQLCipher core, got $version", version.startsWith("4.19.0"))
             }
             db.execSQL("CREATE TABLE BaseNote (body TEXT)")
             db.execSQL("INSERT INTO BaseNote VALUES (?)", arrayOf(OLD))
@@ -37,7 +39,8 @@ class SqlCipherVersionUpgradeTest {
         openCipherDatabase(fixture, fixtureKey(), writable = true).use { db ->
             db.rawQuery("PRAGMA cipher_version", null).use {
                 assertTrue(it.moveToFirst())
-                assertTrue(it.getString(0).startsWith("4.21.0"))
+                val version = it.getString(0)
+                assertTrue("Expected new SQLCipher core, got $version", version.startsWith("4.21.0"))
             }
             db.rawQuery("SELECT body FROM BaseNote", null).use {
                 assertTrue(it.moveToFirst())
