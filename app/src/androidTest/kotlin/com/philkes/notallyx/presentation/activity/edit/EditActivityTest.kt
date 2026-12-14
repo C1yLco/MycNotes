@@ -236,7 +236,9 @@ class EditActivityTest : UiTestBase() {
 
     private fun checkHistoryTool(index: Int, enabled: Boolean) {
         // Disabled ListView entries cannot be selected through Espresso's AdapterView.perform.
-        R.string.editor_more_tools.byContentDescription().perform(click())
+        val moreTools = R.string.editor_more_tools.byContentDescription()
+        waitUntilSucceeds { moreTools.check(matches(isDisplayed())) }
+        moreTools.perform(click())
         val label = if (index == 0) R.string.undo else R.string.redo
         onView(withText(label)).inRoot(isPlatformPopup())
             .check(matches(if (enabled) isEnabled() else not(isEnabled())))
