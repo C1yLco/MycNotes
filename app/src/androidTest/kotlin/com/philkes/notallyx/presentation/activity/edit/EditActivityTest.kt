@@ -25,6 +25,9 @@ import androidx.test.espresso.UiController
 import androidx.test.espresso.ViewAction
 import androidx.test.espresso.Espresso.onData
 import androidx.test.espresso.Espresso.onView
+import androidx.test.espresso.action.GeneralClickAction
+import androidx.test.espresso.action.Press
+import androidx.test.espresso.action.Tap
 import androidx.test.espresso.action.ViewActions.click
 import androidx.test.espresso.action.ViewActions.closeSoftKeyboard
 import androidx.test.espresso.action.ViewActions.longClick
@@ -211,11 +214,11 @@ class EditActivityTest : UiTestBase() {
             )
         labelChip.check(matches(withText("label")))
 
-        R.string.read_only.byContentDescription().perform(click())
+        R.string.read_only.byContentDescription().perform(tapEditorBottomAction())
         val enterEdit = R.string.edit.byContentDescription()
         waitUntilSucceeds { enterEdit.check(matches(isDisplayed())) }
         R.id.EnterBody.byId(withText("Body")).check(matches(isDisplayed()))
-        enterEdit.perform(click())
+        enterEdit.perform(tapEditorBottomAction())
         R.string.add_item.byContentDescription().perform(click())
         R.string.add_images.byText().check(matches(isDisplayed()))
 
@@ -229,6 +232,21 @@ class EditActivityTest : UiTestBase() {
 
         scenario.close()
     }
+
+    // The Android 14 fixture can draw the button's center into the gesture navigation area.
+    // Inject a real touch in the upper part of the visible button rather than in the system bar.
+    private fun tapEditorBottomAction(): ViewAction =
+        GeneralClickAction(
+            Tap.SINGLE,
+            { view ->
+                val point = IntArray(2)
+                view.getLocationOnScreen(point)
+                floatArrayOf(point[0] + view.width / 2f, point[1] + view.height / 4f)
+            },
+            Press.FINGER,
+            InputDevice.SOURCE_TOUCHSCREEN,
+            MotionEvent.BUTTON_PRIMARY,
+        )
 
     private fun formatMenuItem(button: Int, index: Int): androidx.test.espresso.DataInteraction {
         button.byContentDescription().perform(click())
