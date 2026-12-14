@@ -31,6 +31,13 @@ class BaseNoteAdapter(
     private val listener: ItemListener,
 ) : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
 
+    internal var overviewPage: OverviewPage? = null
+        set(value) {
+            if (field == value) return
+            field = value
+            notifyDataSetChanged()
+        }
+
     private var searchKeyword: String = ""
 
     private var list = SortedList(Item::class.java, notesSortCallback(this))
@@ -48,9 +55,10 @@ class BaseNoteAdapter(
 
     override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int) {
         when (val item = list[position]) {
-            is Header -> (holder as HeaderVH).bind(item)
+            is Header -> (holder as HeaderVH).bind(item, overviewPage)
             is BaseNote -> {
                 (holder as BaseNoteVH).apply {
+                    this.overviewPage = this@BaseNoteAdapter.overviewPage
                     setSearchKeyword(searchKeyword)
                     bind(item, imageRoot, selectedIds.contains(item.id), preferences.sortedBy)
                 }

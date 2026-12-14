@@ -14,4 +14,6 @@
     <bool name="design_light_bars">false</bool>
     <color name="design_drawer_gradient_top">#F218181A</color>
     <color name="design_drawer_gradient_bottom">#F5101011</color>
+    <color name="design_tasks">#56E3C2</color>
+    <color name="design_all">#B0BBFF</color>
 </resources>
