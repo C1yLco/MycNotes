@@ -62,7 +62,7 @@ jobs:
           fi
           image='system-images;android-34;google_apis;x86_64'
           (set +o pipefail; yes | "$tools/sdkmanager" --licenses >/dev/null)
-          "$tools/sdkmanager" --install 'platform-tools' 'emulator' 'platforms;android-36' 'build-tools;36.0.0' 'ndk;29.0.13113456' "$image"
+          "$tools/sdkmanager" --install 'platform-tools' 'emulator' 'platforms;android-37.0' 'build-tools;36.0.0' 'ndk;29.0.13113456' "$image"
           {
             echo "ANDROID_HOME=$sdk"
             echo "ANDROID_AVD_HOME=$RUNNER_TEMP/inline-editor-avd"

@@ -37,7 +37,7 @@ jobs:
           export PATH="$JAVA_HOME/bin:$PATH"
           sdkmanager="$sdk/cmdline-tools/latest/bin/sdkmanager"
           ( set +o pipefail; yes | "$sdkmanager" --licenses ) > /dev/null
-          "$sdkmanager" --install 'platforms;android-36' 'build-tools;36.0.0' 'ndk;29.0.13113456' 'platform-tools' 'emulator' "$ANDROID_TEST_IMAGE"
+          "$sdkmanager" --install 'platforms;android-37.0' 'build-tools;36.0.0' 'ndk;29.0.13113456' 'platform-tools' 'emulator' "$ANDROID_TEST_IMAGE"
           ./gradlew --no-daemon :app:assembleDebug :app:assembleDebugAndroidTest
       - name: Run only native database and attachment encryption tests
         shell: bash
