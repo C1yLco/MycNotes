@@ -196,8 +196,10 @@ class EditActivityTest : UiTestBase() {
         R.string.add_label.byContentDescription().perform(click())
         R.id.EditText.byId().perform(replaceText("label"), closeSoftKeyboard())
         R.string.save.byText(withId(android.R.id.button1)).perform(activateDialogButton())
-        waitUntilSucceeds { R.id.MainListView.byId().check(matches(isDisplayed())) }
-        R.id.MainListView.byId().perform(actionOnItemAtPosition<ViewHolder>(0, click()))
+        val createdLabel =
+            onDisplayView(allOf(withText("label"), isDescendantOfA(withId(R.id.MainListView))))
+        waitUntilSucceeds(timeoutMs = 15_000) { createdLabel.check(matches(isDisplayed())) }
+        createdLabel.perform(click())
 
         val labelToolbarBackButton =
             onDisplayView(
