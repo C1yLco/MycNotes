@@ -94,7 +94,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import net.lingala.zip4j.ZipFile
 import net.lingala.zip4j.model.ZipParameters
-import net.lingala.zip4j.model.enums.CompressionLevel
+import net.lingala.zip4j.model.enums.CompressionMethod
 
 private const val TAG = "ExportExtensions"
 private const val NOTIFICATION_CHANNEL_ID = "AutoBackups"
@@ -482,7 +482,7 @@ private suspend fun <T> ContextWrapper.withBackupArchive(
         val payload = File(work, "payload.zip")
         val zip = ZipFile(payload)
         val parameters = ZipParameters().apply {
-            if (!compress) compressionLevel = CompressionLevel.NO_COMPRESSION
+            if (!compress) compressionMethod = CompressionMethod.STORE
         }
         zip.addFile(database, parameters.copy(DATABASE_NAME))
         paths.forEachIndexed { index, path ->
