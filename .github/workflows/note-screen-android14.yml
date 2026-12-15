@@ -62,7 +62,7 @@ jobs:
           fi
           image='system-images;android-34;google_apis;x86_64'
           (set +o pipefail; yes | "$tools/sdkmanager" --licenses >/dev/null)
-          "$tools/sdkmanager" --install 'platform-tools' 'emulator' 'platforms;android-36' 'build-tools;36.0.0' 'ndk;29.0.13113456' "$image"
+          "$tools/sdkmanager" --install 'platform-tools' 'emulator' 'platforms;android-37.0' 'build-tools;36.0.0' 'ndk;29.0.13113456' "$image"
           {
             echo "ANDROID_HOME=$sdk"
             echo "ANDROID_AVD_HOME=$RUNNER_TEMP/inline-editor-avd"
@@ -75,7 +75,7 @@ jobs:
 
       - name: Build local app and exercise history and serialization
         env:
-          JAVA_TOOL_OPTIONS: -Drobolectric.dependency.repo.url=https://repo.maven.apache.org/maven2
+          JAVA_TOOL_OPTIONS: -Drobolectric.dependency.repo.url=https://repo1.maven.org/maven2
         run: |
           ./gradlew --no-daemon assembleDebug assembleDebugAndroidTest
           ./gradlew --no-daemon testDebugUnitTest --tests '*NoteEditorHistoryTest' --tests '*ConvertersTest'
@@ -129,6 +129,8 @@ jobs:
             'edit.EditActivityTest#textFormatting' \
             'edit.EditActivityTest#undoAndRedo' \
             'main.fragments.SettingsFragmentTest#notesSettingsShowsAndAdjustsIdleAutoSave'; do
+            # Each case gets a clean debug sandbox on this disposable emulator.
+            adb shell pm clear com.c1ylco.mycnotes.debug | grep -Fx Success
             out="$RUNNER_TEMP/${fixture_class}.txt"
             if ! timeout 6m adb shell am instrument -w \
               -e class "com.philkes.notallyx.presentation.activity.$fixture_class" \
