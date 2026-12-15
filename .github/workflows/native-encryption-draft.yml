@@ -1,6 +1,8 @@
-name: Native encryption migration (draft)
+name: Native encryption regressions (Android 14)
 
 on:
+  pull_request:
+    paths: ['.github/workflows/native-encryption-draft.yml', 'app/src/androidTest/kotlin/com/philkes/notallyx/utils/security/SqlCipherVersionUpgradeTest.kt']
   push:
     branches:
       - draft/default-local-data-encryption
@@ -9,14 +11,14 @@ permissions:
   contents: read
 
 concurrency:
-  group: native-encryption-draft
+  group: native-encryption-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
   android-14-encryption:
-    if: github.repository == 'C1yLco/MycNotes' && github.ref == 'refs/heads/draft/default-local-data-encryption'
+    if: github.repository == 'C1yLco/MycNotes'
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
+    timeout-minutes: 45
     env:
       ANDROID_SERIAL: emulator-5554
       ANDROID_TEST_IMAGE: system-images;android-34;google_apis;x86_64
@@ -25,20 +27,47 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           persist-credentials: false
+      - uses: gradle/actions/setup-gradle@v4
       - name: Install Android 14 device and build test packages
         shell: bash
         run: |
           set -euo pipefail
           java_home="${JAVA_HOME_17_X64:?Java 17 is required}"
           sdk="${ANDROID_HOME:?Android SDK is required}"
+          # Keep the CI debug signing key consistent across assembled and connected-test APKs.
+          export ANDROID_USER_HOME="$RUNNER_TEMP/mycnotes-android"
+          printf 'ANDROID_USER_HOME=%s\n' "$ANDROID_USER_HOME" >> "$GITHUB_ENV"
           printf 'JAVA_HOME=%s\n' "$java_home" >> "$GITHUB_ENV"
           printf '%s\n' "$java_home/bin" "$sdk/platform-tools" "$sdk/emulator" >> "$GITHUB_PATH"
           export JAVA_HOME="$java_home"
           export PATH="$JAVA_HOME/bin:$PATH"
           sdkmanager="$sdk/cmdline-tools/latest/bin/sdkmanager"
           ( set +o pipefail; yes | "$sdkmanager" --licenses ) > /dev/null
-          "$sdkmanager" --install 'platforms;android-36' 'build-tools;36.0.0' 'ndk;29.0.13113456' 'platform-tools' 'emulator' "$ANDROID_TEST_IMAGE"
+          "$sdkmanager" --install 'platforms;android-36' 'platforms;android-37.0' 'build-tools;36.0.0' 'ndk;29.0.13113456' 'platform-tools' 'emulator' "$ANDROID_TEST_IMAGE"
           ./gradlew --no-daemon :app:assembleDebug :app:assembleDebugAndroidTest
+      - name: Stage debug APKs with old and new SQLCipher
+        if: github.event_name == 'pull_request'
+        shell: bash
+        run: |
+          set -euo pipefail
+          copy_pair() {
+            local flavor="$1"
+            mkdir -p "$RUNNER_TEMP/cipher-$flavor"
+            set -- app/build/outputs/apk/debug/*.apk
+            [[ $# -eq 1 && -f "$1" ]]
+            cp "$1" "$RUNNER_TEMP/cipher-$flavor/app.apk"
+            set -- app/build/outputs/apk/androidTest/debug/*.apk
+            [[ $# -eq 1 && -f "$1" ]]
+            cp "$1" "$RUNNER_TEMP/cipher-$flavor/test.apk"
+          }
+          copy_pair new
+          catalog=gradle/libs.versions.toml
+          cp "$catalog" "$RUNNER_TEMP/catalog-new.toml"
+          trap 'cp "$RUNNER_TEMP/catalog-new.toml" "$catalog"' EXIT
+          grep -Fx 'sqlcipher = "4.21.0"' "$catalog"
+          sed -i 's/^sqlcipher = "4.21.0"$/sqlcipher = "4.19.1"/' "$catalog"
+          ./gradlew --no-daemon :app:assembleDebug :app:assembleDebugAndroidTest
+          copy_pair old
       - name: Run only native database and attachment encryption tests
         shell: bash
         run: |
@@ -104,6 +133,18 @@ jobs:
             exit 1
           fi
           adb shell input keyevent 82
+          if [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then
+            component=com.c1ylco.mycnotes.debug.test/androidx.test.runner.AndroidJUnitRunner
+            run_fixture() {
+              local flavor="$1" method="$2"
+              adb install -r "$RUNNER_TEMP/cipher-$flavor/app.apk"
+              adb install -r "$RUNNER_TEMP/cipher-$flavor/test.apk"
+              timeout 150 adb shell am instrument -w -e cipherUpgradeFixture true -e class "com.philkes.notallyx.utils.security.SqlCipherVersionUpgradeTest#$method" "$component" | tee "$RUNNER_TEMP/cipher-$flavor.log"
+              grep -F 'OK (1 test)' "$RUNNER_TEMP/cipher-$flavor.log"
+            }
+            run_fixture old createsFixtureWithOldLibrary
+            run_fixture new newLibraryReadsAndWritesOldEncryptedFixture
+          fi
           ./gradlew --no-daemon :app:connectedDebugAndroidTest \
             "-Pandroid.testInstrumentationRunnerArguments.class=$DEVICE_TEST_CLASS"
           python3 - <<'PY'
