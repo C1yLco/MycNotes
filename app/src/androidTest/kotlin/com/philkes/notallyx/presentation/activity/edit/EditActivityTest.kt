@@ -115,7 +115,10 @@ class EditActivityTest : UiTestBase() {
         // MainActivity is visible. Let the real screen become interactive before tapping.
         val newNote = R.id.TakeNote.byId()
         waitUntilSucceeds(timeoutMs = 20_000) { newNote.check(matches(isDisplayed())) }
-        newNote.perform(click())
+        newNote.perform(tapAboveSystemGestures())
+        waitUntilSucceeds(timeoutMs = 20_000) {
+            R.id.EnterBody.byId().check(matches(isDisplayed()))
+        }
     }
 
     // Espresso replaceText calls setText(), which intentionally bypasses this editor's
@@ -214,11 +217,11 @@ class EditActivityTest : UiTestBase() {
             )
         labelChip.check(matches(withText("label")))
 
-        R.string.read_only.byContentDescription().perform(tapEditorBottomAction())
+        R.string.read_only.byContentDescription().perform(tapAboveSystemGestures())
         val enterEdit = R.string.edit.byContentDescription()
         waitUntilSucceeds { enterEdit.check(matches(isDisplayed())) }
         R.id.EnterBody.byId(withText("Body")).check(matches(isDisplayed()))
-        enterEdit.perform(tapEditorBottomAction())
+        enterEdit.perform(tapAboveSystemGestures())
         R.string.add_item.byContentDescription().perform(click())
         R.string.add_images.byText().check(matches(isDisplayed()))
 
@@ -235,7 +238,7 @@ class EditActivityTest : UiTestBase() {
 
     // The Android 14 fixture can draw the button's center into the gesture navigation area.
     // Inject a real touch in the upper part of the visible button rather than in the system bar.
-    private fun tapEditorBottomAction(): ViewAction =
+    private fun tapAboveSystemGestures(): ViewAction =
         GeneralClickAction(
             Tap.SINGLE,
             { view ->
