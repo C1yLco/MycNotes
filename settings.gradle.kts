@@ -15,6 +15,15 @@ dependencyResolutionManagement {
     repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
     repositories {
         google()
+        exclusiveContent {
+            forRepository {
+                maven {
+                    name = "MavenCentralRobolectric"
+                    url = uri("https://repo1.maven.org/maven2")
+                }
+            }
+            filter { includeGroup("org.robolectric") }
+        }
         mavenCentral()
         maven {
             url = uri("https://jitpack.io")

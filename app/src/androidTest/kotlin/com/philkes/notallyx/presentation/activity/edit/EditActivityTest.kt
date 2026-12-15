@@ -12,6 +12,7 @@ import android.os.SystemClock
 import android.view.InputDevice
 import android.view.MotionEvent
 import android.view.View
+import android.view.accessibility.AccessibilityNodeInfo
 import android.widget.ImageView
 import android.widget.EditText
 import android.text.style.AbsoluteSizeSpan
@@ -25,6 +26,9 @@ import androidx.test.espresso.UiController
 import androidx.test.espresso.ViewAction
 import androidx.test.espresso.Espresso.onData
 import androidx.test.espresso.Espresso.onView
+import androidx.test.espresso.action.GeneralClickAction
+import androidx.test.espresso.action.Press
+import androidx.test.espresso.action.Tap
 import androidx.test.espresso.action.ViewActions.click
 import androidx.test.espresso.action.ViewActions.closeSoftKeyboard
 import androidx.test.espresso.action.ViewActions.longClick
@@ -112,7 +116,10 @@ class EditActivityTest : UiTestBase() {
         // MainActivity is visible. Let the real screen become interactive before tapping.
         val newNote = R.id.TakeNote.byId()
         waitUntilSucceeds(timeoutMs = 20_000) { newNote.check(matches(isDisplayed())) }
-        newNote.perform(click())
+        newNote.perform(tapAboveSystemGestures())
+        waitUntilSucceeds(timeoutMs = 20_000) {
+            R.id.EnterBody.byId().check(matches(isDisplayed()))
+        }
     }
 
     // Espresso replaceText calls setText(), which intentionally bypasses this editor's
@@ -187,9 +194,12 @@ class EditActivityTest : UiTestBase() {
         R.string.tap_for_more_options.byContentDescription().perform(click())
         onDisplayView(withText(R.string.labels)).perform(click())
         R.string.add_label.byContentDescription().perform(click())
-        R.id.EditText.byId().perform(replaceText("label"))
-        android.R.id.button1.byId().perform(click())
-        R.id.MainListView.byId().perform(actionOnItemAtPosition<ViewHolder>(0, click()))
+        R.id.EditText.byId().perform(replaceText("label"), closeSoftKeyboard())
+        R.string.save.byText(withId(android.R.id.button1)).perform(activateDialogButton())
+        val createdLabel =
+            onDisplayView(allOf(withText("label"), isDescendantOfA(withId(R.id.MainListView))))
+        waitUntilSucceeds(timeoutMs = 15_000) { createdLabel.check(matches(isDisplayed())) }
+        createdLabel.perform(click())
 
         val labelToolbarBackButton =
             onDisplayView(
@@ -210,11 +220,11 @@ class EditActivityTest : UiTestBase() {
             )
         labelChip.check(matches(withText("label")))
 
-        R.string.read_only.byContentDescription().perform(click())
+        R.string.read_only.byContentDescription().perform(tapAboveSystemGestures())
         val enterEdit = R.string.edit.byContentDescription()
         waitUntilSucceeds { enterEdit.check(matches(isDisplayed())) }
         R.id.EnterBody.byId(withText("Body")).check(matches(isDisplayed()))
-        enterEdit.perform(click())
+        enterEdit.perform(tapAboveSystemGestures())
         R.string.add_item.byContentDescription().perform(click())
         R.string.add_images.byText().check(matches(isDisplayed()))
 
@@ -229,6 +239,38 @@ class EditActivityTest : UiTestBase() {
         scenario.close()
     }
 
+    // The Android 14 fixture can draw the button's center into the gesture navigation area.
+    // Inject a real touch in the upper part of the visible button rather than in the system bar.
+    private fun tapAboveSystemGestures(): ViewAction =
+        GeneralClickAction(
+            Tap.SINGLE,
+            { view ->
+                val point = IntArray(2)
+                view.getLocationOnScreen(point)
+                floatArrayOf(point[0] + view.width / 2f, point[1] + view.height / 4f)
+            },
+            Press.FINGER,
+            InputDevice.SOURCE_TOUCHSCREEN,
+            MotionEvent.BUTTON_PRIMARY,
+        )
+
+    // Activate the labeled dialog control via accessibility so keyboard-inset motion
+    // cannot send the touch to another window. Keep checking the resulting label in the UI.
+    private fun activateDialogButton(): ViewAction =
+        object : ViewAction {
+            override fun getConstraints(): Matcher<View> = allOf(isDisplayed(), isEnabled())
+
+            override fun getDescription() = "activate the dialog button via accessibility"
+
+            override fun perform(uiController: UiController, view: View) {
+                assertTrue(
+                    "The visible dialog button must accept its accessibility click",
+                    view.performAccessibilityAction(AccessibilityNodeInfo.ACTION_CLICK, null),
+                )
+                uiController.loopMainThreadUntilIdle()
+            }
+        }
+
     private fun formatMenuItem(button: Int, index: Int): androidx.test.espresso.DataInteraction {
         button.byContentDescription().perform(click())
         return onData(anything()).inRoot(isPlatformPopup()).atPosition(index)
@@ -236,7 +278,9 @@ class EditActivityTest : UiTestBase() {
 
     private fun checkHistoryTool(index: Int, enabled: Boolean) {
         // Disabled ListView entries cannot be selected through Espresso's AdapterView.perform.
-        R.string.editor_more_tools.byContentDescription().perform(click())
+        val moreTools = R.string.editor_more_tools.byContentDescription()
+        waitUntilSucceeds { moreTools.check(matches(isDisplayed())) }
+        moreTools.perform(click())
         val label = if (index == 0) R.string.undo else R.string.redo
         onView(withText(label)).inRoot(isPlatformPopup())
             .check(matches(if (enabled) isEnabled() else not(isEnabled())))

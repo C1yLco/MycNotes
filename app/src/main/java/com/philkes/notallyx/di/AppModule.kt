@@ -18,8 +18,8 @@ import com.philkes.notallyx.presentation.viewmodel.preference.NotallyXPreference
 import com.philkes.notallyx.utils.AutoRemoveDeletedNotesWorker
 import org.koin.android.ext.koin.androidContext
 import org.koin.androidx.workmanager.dsl.workerOf
-import org.koin.core.module.dsl.viewModelOf
 import org.koin.dsl.module
+import org.koin.plugin.module.dsl.viewModel
 
 val storageModule = module {
     single { NotallyXPreferences.getInstance(androidContext() as ContextWrapper) }
@@ -29,18 +29,18 @@ val storageModule = module {
 val workerModule = module { workerOf(::AutoRemoveDeletedNotesWorker) }
 
 val viewModelModule = module {
-    viewModelOf(::MainActivityViewModel)
-    viewModelOf(::NotesFragmentViewModel)
-    viewModelOf(::NotesViewModel)
-    viewModelOf(::ArchivedViewModel)
-    viewModelOf(::DeletedViewModel)
-    viewModelOf(::DisplayLabelViewModel)
-    viewModelOf(::LabelsViewModel)
-    viewModelOf(::RemindersViewModel)
-    viewModelOf(::SettingsViewModel)
-    viewModelOf(::UnlabeledViewModel)
-    viewModelOf(::NoteModel)
-    viewModelOf(::EditActivityViewModel)
+    viewModel<MainActivityViewModel>()
+    viewModel<NotesFragmentViewModel>()
+    viewModel<NotesViewModel>()
+    viewModel<ArchivedViewModel>()
+    viewModel<DeletedViewModel>()
+    viewModel<DisplayLabelViewModel>()
+    viewModel<LabelsViewModel>()
+    viewModel<RemindersViewModel>()
+    viewModel<SettingsViewModel>()
+    viewModel<UnlabeledViewModel>()
+    viewModel<NoteModel>()
+    viewModel<EditActivityViewModel>()
 }
 
 val appModules = listOf(storageModule, workerModule, viewModelModule)
