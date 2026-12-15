@@ -12,6 +12,7 @@ import android.os.SystemClock
 import android.view.InputDevice
 import android.view.MotionEvent
 import android.view.View
+import android.view.accessibility.AccessibilityNodeInfo
 import android.widget.ImageView
 import android.widget.EditText
 import android.text.style.AbsoluteSizeSpan
@@ -194,7 +195,7 @@ class EditActivityTest : UiTestBase() {
         onDisplayView(withText(R.string.labels)).perform(click())
         R.string.add_label.byContentDescription().perform(click())
         R.id.EditText.byId().perform(replaceText("label"), closeSoftKeyboard())
-        android.R.id.button1.byId().perform(click())
+        R.string.save.byText(withId(android.R.id.button1)).perform(activateDialogButton())
         waitUntilSucceeds { R.id.MainListView.byId().check(matches(isDisplayed())) }
         R.id.MainListView.byId().perform(actionOnItemAtPosition<ViewHolder>(0, click()))
 
@@ -250,6 +251,23 @@ class EditActivityTest : UiTestBase() {
             InputDevice.SOURCE_TOUCHSCREEN,
             MotionEvent.BUTTON_PRIMARY,
         )
+
+    // Activate the labeled dialog control via accessibility so keyboard-inset motion
+    // cannot send the touch to another window. Keep checking the resulting label in the UI.
+    private fun activateDialogButton(): ViewAction =
+        object : ViewAction {
+            override fun getConstraints(): Matcher<View> = allOf(isDisplayed(), isEnabled())
+
+            override fun getDescription() = "activate the dialog button via accessibility"
+
+            override fun perform(uiController: UiController, view: View) {
+                assertTrue(
+                    "The visible dialog button must accept its accessibility click",
+                    view.performAccessibilityAction(AccessibilityNodeInfo.ACTION_CLICK, null),
+                )
+                uiController.loopMainThreadUntilIdle()
+            }
+        }
 
     private fun formatMenuItem(button: Int, index: Int): androidx.test.espresso.DataInteraction {
         button.byContentDescription().perform(click())
