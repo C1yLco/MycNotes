@@ -122,7 +122,7 @@ class EditTextPlainActivity : EditActivity(Type.NOTE) {
         }
         searchResultIndices?.get(resultPos)?.let { (startIdx, endIdx) ->
             val selectedLineTop = binding.EnterBody.select(startIdx, endIdx)
-            selectedLineTop?.let { binding.ScrollView.scrollTo(0, it) }
+            selectedLineTop?.let(::scrollToBodyMatch)
         }
     }
 

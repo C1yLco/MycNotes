@@ -28,6 +28,8 @@ import androidx.core.graphics.ColorUtils
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.children
+import androidx.core.view.doOnPreDraw
 import androidx.core.view.isVisible
 import androidx.core.widget.doAfterTextChanged
 import androidx.lifecycle.lifecycleScope
@@ -61,6 +63,7 @@ import com.philkes.notallyx.presentation.extractColor
 import com.philkes.notallyx.presentation.extractNoteSpans
 import com.philkes.notallyx.presentation.getContrastFontColor
 import com.philkes.notallyx.presentation.getQuantityString
+import com.philkes.notallyx.presentation.getSlightContrastColor
 import com.philkes.notallyx.presentation.hideKeyboard
 import com.philkes.notallyx.presentation.isLightColor
 import com.philkes.notallyx.presentation.repeatOnLifecycleScope
@@ -101,6 +104,7 @@ import com.philkes.notallyx.utils.textMaxLengthFilter
 import com.philkes.notallyx.utils.wrapWithChooser
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -242,6 +246,7 @@ abstract class EditActivity(
         savedInstanceState: Bundle?,
         initListeners: Boolean,
     ) {
+        initialHighlightJob?.cancel()
         val needsInitialState = persistedId == null || notallyModel.originalNote == null
         if (retainTextHistory && !needsInitialState) changeHistory.breakTypingGroup()
         else changeHistory.reset()
@@ -277,6 +282,14 @@ abstract class EditActivity(
         if (initListeners) configureUI()
         binding.ScrollView.visibility = VISIBLE
         setupEditNoteReminderChip()
+
+        val query = intent.getStringExtra(EXTRA_INITIAL_SEARCH_QUERY)
+        intent.removeExtra(EXTRA_INITIAL_SEARCH_QUERY)
+        if (savedInstanceState == null && !query.isNullOrBlank()) {
+            binding.ScrollView.doOnPreDraw {
+                if (!isInSearchMode()) showInitialMatch(query)
+            }
+        }
     }
 
     override fun onRestart() {
@@ -284,21 +297,6 @@ abstract class EditActivity(
         lifecycleScope.launch {
             notallyModel.refreshOriginalNote()
             setupEditNoteReminderChip()
-        }
-    }
-
-    override fun onStart() {
-        super.onStart()
-        // If launched with an initial search query (from global search), auto-start in-note search
-        intent.getStringExtra(EXTRA_INITIAL_SEARCH_QUERY)?.let { initialQuery ->
-            if (initialQuery.isNotBlank()) {
-                binding.EnterSearchKeyword.postOnAnimation {
-                    startSearch()
-                    binding.EnterSearchKeyword.setText(initialQuery)
-                    binding.EnterSearchKeyword.setSelection(initialQuery.length)
-                }
-            }
-            intent.removeExtra(EXTRA_INITIAL_SEARCH_QUERY)
         }
     }
 
@@ -433,8 +431,26 @@ abstract class EditActivity(
     }
 
     private var searchJob: Job? = null
+    private var initialHighlightJob: Job? = null
+
+    private fun showInitialMatch(query: String) {
+        // Keep the preview independent of the manual search query and result counter.
+        initialHighlightJob = lifecycleScope.launch {
+            if (highlightSearchResults(query) > 0) {
+                selectSearchResult(0)
+                delay(2500)
+            }
+            highlightSearchResults("")
+        }
+    }
+
+    protected fun scrollToBodyMatch(lineTop: Int) {
+        val offset = if (isInSearchMode()) 0 else binding.EnterBody.top
+        binding.ScrollView.scrollTo(0, offset + lineTop)
+    }
 
     protected fun updateSearchResults(query: String) {
+        initialHighlightJob?.cancel()
         val amountBefore = search.results.value
         searchJob?.cancel()
         searchJob = lifecycleScope.launch {
@@ -464,6 +480,9 @@ abstract class EditActivity(
     private var navigationIconBeforeSearch: Drawable? = null
 
     fun startSearch() {
+        if (initialHighlightJob?.isActive == true) {
+            updateSearchResults("")
+        }
         binding.Toolbar.apply {
             menu.clear()
             search.nextMenuItem =
@@ -491,7 +510,7 @@ abstract class EditActivity(
             setNavigationOnClickListener { endSearch() }
             navigationIconBeforeSearch = navigationIcon
             setNavigationIcon(R.drawable.close)
-            setControlsContrastColorForAllViews(colorInt, overwriteBackground = false)
+            tintTopControls(colorInt, overwriteBackground = false)
         }
         binding.EnterSearchKeyword.apply {
             visibility = VISIBLE
@@ -533,7 +552,7 @@ abstract class EditActivity(
         }
         resetToolbars()
         binding.Toolbar.navigationIcon = navigationIconBeforeSearch
-        binding.Toolbar.setControlsContrastColorForAllViews(colorInt, overwriteBackground = false)
+        tintTopControls(colorInt, overwriteBackground = false)
     }
 
     protected fun View.applyEditorLabel(label: Int, hasLongPressAction: Boolean = false) {
@@ -770,8 +789,8 @@ abstract class EditActivity(
             setTextSizeSp(notallyModel.textSize.displaySmallerSize)
         }
         binding.EnterTitle.setText(notallyModel.title)
-        bindLabels()
         setColor()
+        bindLabels()
     }
 
     private fun bindLabels() {
@@ -1012,6 +1031,8 @@ abstract class EditActivity(
                 setBackgroundColor(colorInt)
                 setControlsContrastColorForAllViews(colorInt)
             }
+            val labelTint = ColorStateList.valueOf(colorInt.getSlightContrastColor())
+            LabelGroup.children.forEach { it.backgroundTintList = labelTint }
             root.setBackgroundColor(colorInt)
             MainListView.setBackgroundColor(colorInt)
             CheckedListView.setBackgroundColor(colorInt)
@@ -1024,9 +1045,15 @@ abstract class EditActivity(
     }
 
     protected fun setTopActionBarColor(@ColorInt color: Int) {
-        binding.Toolbar.apply {
-            backgroundTintList = ColorStateList.valueOf(color)
-            setControlsContrastColorForAllViews(color)
+        binding.Toolbar.backgroundTintList = ColorStateList.valueOf(color)
+        tintTopControls(color)
+    }
+
+    private fun tintTopControls(@ColorInt color: Int, overwriteBackground: Boolean = true) {
+        binding.Toolbar.setControlsContrastColorForAllViews(color, overwriteBackground)
+        binding.EnterSearchKeyword.apply {
+            backgroundTintList = ColorStateList.valueOf(color.getSlightContrastColor())
+            setHintTextColor(currentTextColor)
         }
     }
 
