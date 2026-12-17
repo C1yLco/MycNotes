@@ -5,6 +5,7 @@ import android.os.Bundle
 import android.view.View
 import android.widget.TimePicker
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.view.doOnPreDraw
 import androidx.recyclerview.widget.RecyclerView
 import androidx.recyclerview.widget.SimpleItemAnimator
 import androidx.recyclerview.widget.SortedList
@@ -199,6 +200,7 @@ class EditListActivity : EditActivity(Type.LIST) {
         val alreadyNotifiedItemPos = mutableSetOf<Int>()
         adapter?.clearHighlights()
         adapterChecked?.clearHighlights()
+        if (search.isEmpty()) return 0
         val amount =
             items.highlightSearch(search, adapter, resultPosCounter, alreadyNotifiedItemPos) +
                 (itemsChecked?.highlightSearch(
@@ -239,7 +241,7 @@ class EditListActivity : EditActivity(Type.LIST) {
     }
 
     private fun RecyclerView.scrollToItemPosition(position: Int) {
-        post {
+        doOnPreDraw {
             findViewHolderForAdapterPosition(position)?.itemView?.let {
                 binding.ScrollView.scrollTo(0, top + it.top)
             }

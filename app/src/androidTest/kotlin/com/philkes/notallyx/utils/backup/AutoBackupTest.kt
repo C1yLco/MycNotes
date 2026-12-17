@@ -41,7 +41,7 @@ import kotlin.random.Random
 import kotlinx.coroutines.runBlocking
 import net.lingala.zip4j.ZipFile
 import net.lingala.zip4j.model.ZipParameters
-import net.lingala.zip4j.model.enums.CompressionLevel
+import net.lingala.zip4j.model.enums.CompressionMethod
 import org.hamcrest.Matchers.allOf
 import org.junit.Assert.assertTrue
 import org.junit.FixMethodOrder
@@ -183,7 +183,7 @@ class AutoBackupTest : UiTestBase() {
         largeFile.writeBytes(largeBytes)
 
         val zipFile = ZipFile(testZip)
-        val params = ZipParameters().apply { compressionLevel = CompressionLevel.NO_COMPRESSION }
+        val params = ZipParameters().apply { compressionMethod = CompressionMethod.STORE }
         params.fileNameInZip = DATABASE_NAME
         zipFile.addFile(dbFile, params)
 
