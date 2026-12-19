@@ -19,6 +19,8 @@ import androidx.test.espresso.Espresso.onView
 import androidx.test.espresso.NoMatchingRootException
 import androidx.test.espresso.Root
 import androidx.test.espresso.UiController
+import androidx.test.espresso.contrib.RecyclerViewActions
+import androidx.test.espresso.matcher.ViewMatchers.isDisplayingAtLeast
 import androidx.test.espresso.ViewAction
 import androidx.test.espresso.ViewInteraction
 import androidx.test.espresso.action.ViewActions.click
@@ -533,8 +535,29 @@ fun openNavigationDrawer() {
 
 fun navigateTo(fragmentId: Int) {
     openNavigationDrawer()
-    onDisplayView(allOf(withId(fragmentId), isDescendantOfA(withId(R.id.NavigationView))))
-        .perform(click())
+    val inDrawer = isDescendantOfA(withId(R.id.NavigationView))
+    // The last row can be attached but clipped while Material lays out the drawer.
+    onView(allOf(isAssignableFrom(RecyclerView::class.java), inDrawer))
+        .perform(
+            RecyclerViewActions.scrollTo<RecyclerView.ViewHolder>(withId(fragmentId)),
+            object : ViewAction {
+                override fun getConstraints() = isAssignableFrom(RecyclerView::class.java)
+
+                override fun getDescription() = "wait for drawer item $fragmentId to be clickable"
+
+                override fun perform(uiController: UiController, view: View) {
+                    val visible = isDisplayingAtLeast(90)
+                    val deadline = android.os.SystemClock.uptimeMillis() + 3000
+                    while (android.os.SystemClock.uptimeMillis() < deadline) {
+                        val item = view.findViewById<View>(fragmentId)
+                        if (item != null && visible.matches(item)) return
+                        uiController.loopMainThreadForAtLeast(16)
+                    }
+                    // Let Espresso report the hierarchy if the real click still cannot run.
+                }
+            },
+        )
+    onDisplayView(allOf(withId(fragmentId), inDrawer)).perform(click())
 }
 
 fun Int.byId(viewMatcher: Matcher<View>? = null, checkDisplayed: Boolean = true): ViewInteraction {
