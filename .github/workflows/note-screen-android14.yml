@@ -3,6 +3,8 @@ name: MycNotes note editor on Android 14
 on:
   pull_request:
     paths:
+      - 'app/src/androidTest/kotlin/com/philkes/notallyx/test/UiUtils.kt'
+      - 'app/src/androidTest/kotlin/com/philkes/notallyx/presentation/activity/main/fragments/SettingsFragmentTest.kt'
       - 'app/src/main/java/com/philkes/notallyx/presentation/activity/note/**'
       - 'app/src/main/java/com/philkes/notallyx/presentation/view/note/**'
       - 'app/src/main/java/com/philkes/notallyx/presentation/UiExtensions.kt'
