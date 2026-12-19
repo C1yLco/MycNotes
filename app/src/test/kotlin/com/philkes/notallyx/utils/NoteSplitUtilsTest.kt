@@ -75,4 +75,13 @@ class NoteSplitUtilsTest {
         // Combined with link text, first part would hit the MAX limit
         assertEquals(MAX_BODY_CHAR_LENGTH, first.length + linkTextLen)
     }
+
+    @Test
+    fun splitKeepsEmojiTogetherAtLinkBoundary() {
+        val limit = MAX_BODY_CHAR_LENGTH - NoteSplitUtils.LINK_TEXT.length
+        val text = "a".repeat(limit - 1) + "😀" + "b".repeat(50)
+        val parts = NoteSplitUtils.sliceIntoChunks(baseNote(text), NoteSplitUtils.LINK_TEXT.length)
+        assertTrue(parts[1].first.startsWith("😀"))
+        assertEquals(text, parts.joinToString("") { it.first })
+    }
 }

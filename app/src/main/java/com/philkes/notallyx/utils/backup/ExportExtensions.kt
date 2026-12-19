@@ -37,12 +37,12 @@ import com.philkes.notallyx.R
 import com.philkes.notallyx.data.NotallyDatabase
 import com.philkes.notallyx.data.NotallyDatabase.Companion.DATABASE_NAME
 import com.philkes.notallyx.data.copyAndSync
-import com.philkes.notallyx.data.readDatabaseAccessKey
 import com.philkes.notallyx.data.model.BaseNote
 import com.philkes.notallyx.data.model.toJson
 import com.philkes.notallyx.data.model.toMarkdown
 import com.philkes.notallyx.data.model.toTxt
 import com.philkes.notallyx.data.model.writeHtml
+import com.philkes.notallyx.data.readDatabaseAccessKey
 import com.philkes.notallyx.data.syncDirectory
 import com.philkes.notallyx.presentation.activity.main.MainActivity
 import com.philkes.notallyx.presentation.activity.main.fragment.settings.SettingsFragment
@@ -82,10 +82,12 @@ import java.util.concurrent.atomic.AtomicReference
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
-import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
@@ -113,16 +115,15 @@ const val ON_SAVE_BACKUP_PREVIOUS_FILE = "${ON_SAVE_BACKUP_FILE}_previous"
 internal const val PRE_RESTORE_BACKUP_DIRECTORY = "pre-restore-backups"
 private val backupMutex = Mutex()
 
-suspend fun ContextWrapper.createBackup(): Result = withContext(Dispatchers.IO) {
+suspend fun ContextWrapper.createBackup(attempt: Int = 0): Result = withContext(Dispatchers.IO) {
     backupMutex.withLock {
         val preferences = NotallyXPreferences.getInstance(this@createBackup)
         val path = preferences.backupsFolder.value
         if (path == EMPTY_PATH) return@withLock Result.success()
-        val password = preferences.backupPassword.getFreshValue()
-        if (!isBackupPasswordSet(password)) return@withLock Result.success()
-        val folder = requireBackupFolder(path)
-            ?: return@withLock Result.success()
         try {
+            val password = preferences.backupPassword.getFreshValue()
+            if (!isBackupPasswordSet(password)) return@withLock Result.success()
+            val folder = requireBackupFolder(path) ?: return@withLock Result.failure()
             val (emptyLeftovers, previous) = folder.listZipFiles(PERIODIC_BACKUP_FILE_PREFIX)
                 .partition { candidate ->
                     candidate.length() == 0L &&
@@ -147,10 +148,13 @@ suspend fun ContextWrapper.createBackup(): Result = withContext(Dispatchers.IO) 
             throw e
         } catch (e: Exception) {
             recordBackupFailure(preferences, e)
-            Result.success(Data.Builder().putString(OUTPUT_DATA_EXCEPTION, e.message).build())
+            periodicFailure(e, attempt)
         }
     }
 }
+
+internal fun periodicFailure(error: Exception, attempt: Int): Result =
+    if (error is IOException && attempt < 3) Result.retry() else Result.failure()
 
 fun ContextWrapper.autoBackupOnSaveFileExists(backupPath: String): Boolean =
     modifiedNoteBackupExists(backupPath)
@@ -161,10 +165,14 @@ suspend fun ContextWrapper.autoBackupOnSave(
     password: String,
     savedNote: BaseNote?,
     previousPassword: String = password,
+    requireCurrentSettings: Boolean = false,
 ) = withContext(Dispatchers.IO) {
     backupMutex.withLock {
         if (!isBackupPasswordSet(password)) return@withLock
         val preferences = NotallyXPreferences.getInstance(this@autoBackupOnSave)
+        if (requireCurrentSettings && (!preferences.backupOnSave.getFreshValue() ||
+                preferences.backupsFolder.getFreshValue() != backupPath ||
+                preferences.backupPassword.getFreshValue() != password)) return@withLock
         val folder = requireBackupFolder(backupPath)
             ?: return@withLock
         try {
@@ -334,21 +342,48 @@ private fun ContextWrapper.requireBackupFolder(path: String): DocumentFile? {
     }
 }
 
+// Archives are full snapshots: one pending request covers every edit during a write.
+internal class SaveBackupQueue(scope: CoroutineScope, write: suspend (ContextWrapper) -> Unit) {
+    private val requests = Channel<ContextWrapper>(Channel.CONFLATED)
+
+    init {
+        scope.launch {
+            for (app in requests) {
+                try {
+                    write(app)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    app.log(TAG, msg = "Could not start save backup", throwable = e)
+                }
+            }
+        }
+    }
+
+    fun request(app: ContextWrapper) {
+        requests.trySend(app)
+    }
+}
+
+private val saveQueue by lazy {
+    SaveBackupQueue(CoroutineScope(SupervisorJob() + Dispatchers.IO)) { app ->
+        val settings = NotallyXPreferences.getInstance(app)
+        val path = settings.backupsFolder.getFreshValue()
+        if (path != EMPTY_PATH && settings.backupOnSave.getFreshValue()) {
+            app.autoBackupOnSave(path, settings.backupPassword.getFreshValue(), null,
+                requireCurrentSettings = true)
+        }
+    }
+}
+
+@Suppress("UNUSED_PARAMETER")
 suspend fun ContextWrapper.checkBackupOnSave(
     preferences: NotallyXPreferences,
     note: BaseNote? = null,
     forceFullBackup: Boolean = false,
 ) {
-    if (preferences.backupOnSave.value) {
-        val backupPath = preferences.backupsFolder.value
-        if (backupPath != EMPTY_PATH) {
-            val savedNote = if (forceFullBackup) null else note
-            MainScope().launch {
-                withContext(Dispatchers.IO) {
-                    autoBackupOnSave(backupPath, preferences.backupPassword.value, savedNote)
-                }
-            }
-        }
+    if (preferences.backupOnSave.value && preferences.backupsFolder.value != EMPTY_PATH) {
+        saveQueue.request(applicationContext as ContextWrapper)
     }
 }
 

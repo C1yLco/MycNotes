@@ -13,6 +13,12 @@ import com.philkes.notallyx.data.model.createNoteUrl
  */
 object NoteSplitUtils {
 
+    private fun chunkLength(body: String, start: Int, limit: Int): Int {
+        require(limit >= 2)
+        return if (body[start + limit - 1].isHighSurrogate() && body[start + limit].isLowSurrogate())
+            limit - 1 else limit
+    }
+
     const val LINK_TEXT: String = "\n\nOpen next part"
 
     /**
@@ -60,7 +66,7 @@ object NoteSplitUtils {
                 result.add(Pair(finalBody, finalSpans))
                 break
             }
-            val chunkLen = allowedWithLink.coerceAtLeast(0)
+            val chunkLen = chunkLength(body, startIndex, allowedWithLink)
             val chunkBody = body.substring(startIndex, startIndex + chunkLen)
             val chunkSpans = sliceSpans(spans, startIndex, startIndex + chunkLen, -startIndex)
             result.add(Pair(chunkBody, chunkSpans))
@@ -154,24 +160,19 @@ object NoteSplitUtils {
             }
 
             // Non-final part: reserve space for link text
-            val chunkLen = allowedWithLink.coerceAtLeast(0)
+            val chunkLen = chunkLength(originalBody, startIndex, allowedWithLink)
             val chunkBody = originalBody.substring(startIndex, startIndex + chunkLen)
             val chunkSpans =
                 sliceSpans(originalSpans, startIndex, startIndex + chunkLen, shift = -startIndex)
 
-            // Create the next note from the remaining text (beyond this chunk)
+            // Reserve the next ID with a bounded placeholder inside the migration transaction.
             val nextStart = startIndex + chunkLen
-            val nextBodyFull = originalBody.substring(nextStart)
-            val nextSpansFull =
-                sliceSpans(originalSpans, nextStart, originalBody.length, shift = -nextStart)
-
-            // Insert the next note first to obtain its id for the link
             val nextNoteToInsert =
                 current.copy(
                     id = 0, // auto-generate new ID
                     title = "${original.title} (${++counter})",
-                    body = nextBodyFull,
-                    spans = nextSpansFull,
+                    body = "",
+                    spans = emptyList(),
                     items = emptyList(),
                 )
             val nextId = dao.insert(nextNoteToInsert)

@@ -232,6 +232,9 @@ interface BaseNoteDao {
         spans: List<com.philkes.notallyx.data.model.SpanRepresentation>,
     )
 
+    @Query("SELECT substr(CAST(body AS BLOB), :offset, 65536) FROM BaseNote WHERE id = :id")
+    suspend fun bodyChunk(id: Long, offset: Int): ByteArray
+
     // Truncate body at DB level without loading the row, to resolve oversized rows safely
     @Query("UPDATE BaseNote SET body = substr(body, 1, :limit) WHERE id = :id")
     suspend fun truncateBody(id: Long, limit: Int)

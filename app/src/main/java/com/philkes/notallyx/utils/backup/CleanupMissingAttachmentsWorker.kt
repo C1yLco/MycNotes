@@ -6,6 +6,7 @@ import android.content.ContextWrapper
 import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.content.getSystemService
+import androidx.room.withTransaction
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import com.philkes.notallyx.R
@@ -26,7 +27,8 @@ class CleanupMissingAttachmentsWorker(appContext: Context, params: WorkerParamet
 
     override suspend fun doWork(): Result {
         val ctx = ContextWrapper(applicationContext)
-        val database = NotallyDatabase.getDatabase(ctx).value!!
+        val database = NotallyDatabase.getDatabase(ctx).value
+            ?: return if (runAttemptCount < 3) Result.retry() else Result.failure()
         val dao = database.getBaseNoteDao()
 
         var removedImages = 0
@@ -38,9 +40,10 @@ class CleanupMissingAttachmentsWorker(appContext: Context, params: WorkerParamet
             ctx.resolveAttachmentFile(folder, name)?.isFile == true
         }
 
-        val notes = dao.getAll()
+        val notes = dao.getAllIds()
         ctx.log(TAG, "Scanning ${notes.size} notes to check for missing attachments...")
-        notes.forEach { note ->
+        notes.forEach { id ->
+            val note = dao.get(id) ?: return@forEach
             val originalImages = ArrayList(note.images)
             val originalFiles = ArrayList(note.files)
             val originalAudios = ArrayList(note.audios)
@@ -60,18 +63,23 @@ class CleanupMissingAttachmentsWorker(appContext: Context, params: WorkerParamet
             val audRemoved = originalAudios.size - filteredAudios.size
 
             if (imgRemoved + fileRemoved + audRemoved > 0) {
-                affectedNotes++
-                if (imgRemoved > 0) {
-                    removedImages += imgRemoved
-                    dao.updateImages(note.id, filteredImages)
-                }
-                if (fileRemoved > 0) {
-                    removedFiles += fileRemoved
-                    dao.updateFiles(note.id, filteredFiles)
-                }
-                if (audRemoved > 0) {
-                    removedAudios += audRemoved
-                    dao.updateAudios(note.id, filteredAudios)
+                database.withTransaction {
+                    val current = dao.get(id) ?: return@withTransaction
+                    if (current.images != originalImages || current.files != originalFiles ||
+                        current.audios != originalAudios) return@withTransaction
+                    affectedNotes++
+                    if (imgRemoved > 0) {
+                        removedImages += imgRemoved
+                        dao.updateImages(note.id, filteredImages)
+                    }
+                    if (fileRemoved > 0) {
+                        removedFiles += fileRemoved
+                        dao.updateFiles(note.id, filteredFiles)
+                    }
+                    if (audRemoved > 0) {
+                        removedAudios += audRemoved
+                        dao.updateAudios(note.id, filteredAudios)
+                    }
                 }
             }
         }

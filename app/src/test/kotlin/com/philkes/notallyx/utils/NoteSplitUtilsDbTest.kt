@@ -2,6 +2,7 @@ package com.philkes.notallyx.utils
 
 import android.content.Context
 import androidx.room.Room
+import androidx.room.withTransaction
 import androidx.test.core.app.ApplicationProvider
 import com.philkes.notallyx.data.NotallyDatabase
 import com.philkes.notallyx.data.dao.BaseNoteDao
@@ -111,5 +112,22 @@ class NoteSplitUtilsDbTest {
 
         // Returned firstId should correspond to the first part's id (the one with link)
         assertEquals(firstPart.id, firstId)
+    }
+
+    @Test
+    fun chunkReadAndFailedRepairPreserveOriginal() = runBlocking {
+        val text = "a".repeat(65535) + "😀中文"
+        val id = dao.insert(base(text))
+        val bytes = dao.bodyChunk(id, 1) + dao.bodyChunk(id, 65537)
+        assertEquals(text, bytes.decodeToString())
+        assertTrue(dao.bodyChunk(id, bytes.size + 1).isEmpty())
+        val result = runCatching {
+            db.withTransaction {
+                dao.truncateBody(id, 0)
+                check(false) { "simulate metadata failure" }
+            }
+        }
+        assertTrue(result.isFailure)
+        assertEquals(text, dao.get(id)?.body)
     }
 }

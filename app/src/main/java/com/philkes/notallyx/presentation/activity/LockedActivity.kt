@@ -3,7 +3,6 @@ package com.philkes.notallyx.presentation.activity
 import android.app.Activity
 import android.app.KeyguardManager
 import android.content.Intent
-import android.database.sqlite.SQLiteBlobTooBigException
 import android.os.Build
 import android.os.Bundle
 import android.view.View.INVISIBLE
@@ -15,23 +14,16 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
 import androidx.viewbinding.ViewBinding
 import com.philkes.notallyx.NotallyXApplication
-import com.philkes.notallyx.R
 import com.philkes.notallyx.data.NotallyDatabase
 import com.philkes.notallyx.presentation.appearance.applyRandomAccent
-import com.philkes.notallyx.presentation.setupProgressDialog
 import com.philkes.notallyx.presentation.viewmodel.preference.NotallyXPreferences
 import com.philkes.notallyx.presentation.viewmodel.preference.applyNotesTheme
 import com.philkes.notallyx.presentation.viewmodel.progress.MigrationProgress
-import com.philkes.notallyx.utils.log
-import com.philkes.notallyx.utils.secondsBetween
 import com.philkes.notallyx.utils.security.AuthenticatorProvider
-import com.philkes.notallyx.utils.splitOversizedNotes
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import org.koin.android.ext.android.inject
 
@@ -53,7 +45,6 @@ abstract class LockedActivity<T : ViewBinding> : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setupGlobalExceptionHandler()
         initViewModel()
         notallyXApplication = (application as NotallyXApplication)
         applyNotesTheme(preferences)
@@ -69,46 +60,6 @@ abstract class LockedActivity<T : ViewBinding> : AppCompatActivity() {
     }
 
     open fun initViewModel() {}
-
-    private fun setupGlobalExceptionHandler() {
-        val previousHandler = Thread.getDefaultUncaughtExceptionHandler()
-        Thread.setDefaultUncaughtExceptionHandler { thread, throwable ->
-            if (
-                throwable is SQLiteBlobTooBigException ||
-                    throwable.cause is SQLiteBlobTooBigException
-            ) {
-                lifecycleScope.launch {
-                    EXCEPTION_HANDLER_MUTEX.withLock {
-                        val time = System.currentTimeMillis()
-                        if (!isExceptionAlreadyBeingHandled(time)) {
-                            EXCEPTION_HANDLER_MUTEX_LAST_TIMESTAMP = time
-                            migrationProgress.setupProgressDialog(this@LockedActivity)
-                            setMigrationProgress(
-                                MigrationProgress(
-                                    R.string.migration_splitting_notes,
-                                    indeterminate = true,
-                                )
-                            )
-                            log(
-                                TAG,
-                                msg =
-                                    "SQLiteBlobTooBigException occurred, trying to fix broken notes...",
-                            )
-                            withContext(Dispatchers.IO) { application.splitOversizedNotes() }
-                            setMigrationProgress(
-                                MigrationProgress(R.string.migrating_data, inProgress = false)
-                            )
-                        }
-                    }
-                }
-            } else {
-                previousHandler?.uncaughtException(thread, throwable)
-            }
-        }
-    }
-
-    private fun isExceptionAlreadyBeingHandled(time: Long): Boolean =
-        EXCEPTION_HANDLER_MUTEX_LAST_TIMESTAMP?.let { it.secondsBetween(time) < 20 } ?: false
 
     override fun onResume() {
         super.onResume()
@@ -205,11 +156,5 @@ abstract class LockedActivity<T : ViewBinding> : AppCompatActivity() {
                 false
             }
         } ?: false
-    }
-
-    companion object {
-        private const val TAG = "LockedActivity"
-        private val EXCEPTION_HANDLER_MUTEX = Mutex()
-        private var EXCEPTION_HANDLER_MUTEX_LAST_TIMESTAMP: Long? = null
     }
 }

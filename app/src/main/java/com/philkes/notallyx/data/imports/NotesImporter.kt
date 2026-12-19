@@ -4,6 +4,7 @@ import android.app.Application
 import android.net.Uri
 import android.util.Log
 import androidx.core.net.toUri
+import androidx.room.withTransaction
 import com.philkes.notallyx.R
 import com.philkes.notallyx.data.NotallyDatabase
 import com.philkes.notallyx.data.dao.BaseNoteDao.Companion.MAX_BODY_CHAR_LENGTH
@@ -27,6 +28,7 @@ import com.philkes.notallyx.utils.backup.importImage
 import java.io.File
 import java.util.UUID
 import java.util.concurrent.atomic.AtomicInteger
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 
 data class ImportResult(val inserted: Int, val duplicates: Int, val corruptedNotes: Int)
@@ -88,12 +90,14 @@ class NotesImporter(private val app: Application, private val database: NotallyD
                     try {
                         if (note.type == Type.NOTE && note.body.length > MAX_BODY_CHAR_LENGTH) {
                             // Split into parts, preserving spans and adding navigation links
-                            NoteSplitUtils.splitAndInsertForImport(note, dao)
+                            database.withTransaction { NoteSplitUtils.splitAndInsertForImport(note, dao) }
                         } else {
                             // Regular insert; ensure id is auto-generated
                             dao.insert(note.copy(id = 0))
                         }
                         insertedCount++
+                    } catch (e: CancellationException) {
+                        throw e
                     } catch (e: Exception) {
                         Log.e(
                             "Import",

@@ -44,6 +44,7 @@ import com.philkes.notallyx.utils.backup.scheduleAutoBackup
 import com.philkes.notallyx.utils.backup.updateAutoBackup
 import com.philkes.notallyx.utils.isSystemInDarkMode
 import com.philkes.notallyx.utils.log
+import com.philkes.notallyx.utils.oversizedRepairMarker
 import com.philkes.notallyx.utils.security.UnlockReceiver
 import com.philkes.notallyx.utils.security.scheduleAttachmentMigration
 import java.util.concurrent.TimeUnit
@@ -84,6 +85,19 @@ class NotallyXApplication : Application(), Application.ActivityLifecycleCallback
             }
         }
         CaocConfig.Builder.create().customCrashDataCollector(PidCrashDataCollector()).apply()
+        // Defer recovery until the database is unlocked. Never save editor state on a crash.
+        val previous = Thread.getDefaultUncaughtExceptionHandler()
+        if (previous != null && !isTestRunner()) {
+            Thread.setDefaultUncaughtExceptionHandler { thread, error ->
+                try {
+                    if (error is android.database.sqlite.SQLiteBlobTooBigException ||
+                        error.cause is android.database.sqlite.SQLiteBlobTooBigException
+                    ) runCatching { oversizedRepairMarker.createNewFile() }
+                } finally {
+                    previous.uncaughtException(thread, error)
+                }
+            }
+        }
         registerActivityLifecycleCallbacks(this)
         preferences = NotallyXPreferences.getInstance(this)
         systemDark = isSystemInDarkMode()

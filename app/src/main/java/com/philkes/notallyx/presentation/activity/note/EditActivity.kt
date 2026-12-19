@@ -110,7 +110,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import org.koin.androidx.viewmodel.ext.android.viewModel
 
@@ -165,9 +164,7 @@ abstract class EditActivity(
         }
     }
 
-    internal open fun updateModel() {
-        notallyModel.modifiedTimestamp = System.currentTimeMillis()
-    }
+    internal open fun updateModel() {}
 
     override fun onStop() {
         super.onStop()
@@ -226,17 +223,6 @@ abstract class EditActivity(
             val selectedId = intent.getLongExtra(EXTRA_SELECTED_BASE_NOTE, 0L)
             val id = persistedId ?: selectedId
             loadNote(id, persistedId, savedInstanceState, true)
-        }
-        Thread.setDefaultUncaughtExceptionHandler { thread, throwable ->
-            try {
-                updateModel()
-                runBlocking(Dispatchers.IO) { saveNote() }
-            } catch (e: Exception) {
-                log(TAG, msg = "Saving note on Crash failed", throwable = e)
-            } finally {
-                // Let the system handle the crash
-                DEFAULT_EXCEPTION_HANDLER?.uncaughtException(thread, throwable)
-            }
         }
     }
 
@@ -1207,6 +1193,5 @@ abstract class EditActivity(
         const val EXTRA_FOLDER_TO = "notallyx.intent.extra.FOLDER_TO"
         const val EXTRA_INITIAL_SEARCH_QUERY = "notallyx.intent.extra.INITIAL_SEARCH_QUERY"
 
-        val DEFAULT_EXCEPTION_HANDLER = Thread.getDefaultUncaughtExceptionHandler()
     }
 }

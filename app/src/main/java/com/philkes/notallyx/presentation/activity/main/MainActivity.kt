@@ -17,11 +17,11 @@ import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.graphics.ColorUtils
-import androidx.core.view.ViewCompat
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
+import androidx.core.view.MenuItemCompat
+import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
-import androidx.core.view.MenuItemCompat
 import androidx.core.view.children
 import androidx.core.view.updateLayoutParams
 import androidx.lifecycle.lifecycleScope
@@ -72,6 +72,7 @@ import com.philkes.notallyx.presentation.viewmodel.progress.MigrationProgress
 import com.philkes.notallyx.utils.LATEST_DATA_SCHEMA
 import com.philkes.notallyx.utils.backup.exportNotes
 import com.philkes.notallyx.utils.log
+import com.philkes.notallyx.utils.oversizedRepairMarker
 import com.philkes.notallyx.utils.runMigrations
 import com.philkes.notallyx.utils.security.AuthenticatorProvider
 import com.philkes.notallyx.utils.showErrorDialog
@@ -280,18 +281,27 @@ class MainActivity : LockedActivity<ActivityMainBinding>() {
                 navigateToStartView()
             }
         }
-        if (preferences.dataSchemaId.value < LATEST_DATA_SCHEMA) {
+        if (preferences.dataSchemaId.value < LATEST_DATA_SCHEMA || application.oversizedRepairMarker.exists()) {
             migrationProgress.setupProgressDialog(this)
             lifecycleScope.launch {
                 // Initial title
                 setMigrationProgress(
                     MigrationProgress(R.string.migrating_data, indeterminate = true)
                 )
-                val migrationResult = application.runMigrations { titleId ->
-                    setMigrationProgress(MigrationProgress(titleId, indeterminate = true))
+                val migrationResult = try {
+                    application.runMigrations { titleId ->
+                        setMigrationProgress(MigrationProgress(titleId, indeterminate = true))
+                    }
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    showErrorDialog(e, R.string.error,
+                        getString(R.string.error_loading_data, getString(R.string.migrating_data)))
+                        ?.setOnDismissListener { finish() }
+                    return@launch
+                } finally {
+                    setMigrationProgress(MigrationProgress(R.string.migrating_data, inProgress = false))
                 }
-                // Dismiss
-                setMigrationProgress(MigrationProgress(R.string.migrating_data, inProgress = false))
                 if (migrationResult.showBiometricWarning) {
                     showBiometricEncryptionWarningDialog()
                 }
