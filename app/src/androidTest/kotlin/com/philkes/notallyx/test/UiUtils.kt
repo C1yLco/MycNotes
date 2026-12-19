@@ -19,7 +19,6 @@ import androidx.test.espresso.Espresso.onView
 import androidx.test.espresso.NoMatchingRootException
 import androidx.test.espresso.Root
 import androidx.test.espresso.UiController
-import androidx.test.espresso.contrib.RecyclerViewActions
 import androidx.test.espresso.matcher.ViewMatchers.isDisplayingAtLeast
 import androidx.test.espresso.ViewAction
 import androidx.test.espresso.ViewInteraction
@@ -536,21 +535,32 @@ fun openNavigationDrawer() {
 fun navigateTo(fragmentId: Int) {
     openNavigationDrawer()
     val inDrawer = isDescendantOfA(withId(R.id.NavigationView))
-    // The last row can be attached but clipped while Material lays out the drawer.
+    // Material reuses its attached header. Never create probe holders to match rows.
     onView(allOf(isAssignableFrom(RecyclerView::class.java), inDrawer))
         .perform(
-            RecyclerViewActions.scrollTo<RecyclerView.ViewHolder>(withId(fragmentId)),
             object : ViewAction {
                 override fun getConstraints() = isAssignableFrom(RecyclerView::class.java)
 
                 override fun getDescription() = "wait for drawer item $fragmentId to be clickable"
 
                 override fun perform(uiController: UiController, view: View) {
+                    val list = view as RecyclerView
                     val visible = isDisplayingAtLeast(90)
+                    var resetToTop = false
                     val deadline = android.os.SystemClock.uptimeMillis() + 3000
                     while (android.os.SystemClock.uptimeMillis() < deadline) {
                         val item = view.findViewById<View>(fragmentId)
-                        if (item != null && visible.matches(item)) return
+                        if (item != null) {
+                            if (visible.matches(item)) return
+                            item.requestRectangleOnScreen(
+                                android.graphics.Rect(0, 0, item.width, item.height), true
+                            )
+                        } else if (!resetToTop) {
+                            list.scrollToPosition(0)
+                            resetToTop = true
+                        } else if (list.canScrollVertically(1)) {
+                            list.scrollBy(0, list.height / 2)
+                        }
                         uiController.loopMainThreadForAtLeast(16)
                     }
                     // Let Espresso report the hierarchy if the real click still cannot run.
