@@ -3,17 +3,19 @@ package com.philkes.notallyx.utils
 import android.app.Application
 import android.content.ContextWrapper
 import android.database.sqlite.SQLiteBlobTooBigException
+import androidx.room.withTransaction
 import com.philkes.notallyx.data.NotallyDatabase
 import com.philkes.notallyx.data.dao.BaseNoteDao.Companion.MAX_BODY_CHAR_LENGTH
 import com.philkes.notallyx.data.model.Type
 import com.philkes.notallyx.presentation.viewmodel.preference.NotallyXPreferences
-import com.philkes.notallyx.utils.NoteRepairUtils.truncateBodyAndFixSpans
 import com.philkes.notallyx.utils.NoteSplitUtils.splitOversizedExistingNoteForMigration
 import com.philkes.notallyx.utils.security.isEncryptedDatabase
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 private const val TAG = "DataSchemaMigrations"
+
+internal val Application.oversizedRepairMarker get() = java.io.File(noBackupFilesDir, "pending-note-repair")
 
 const val LATEST_DATA_SCHEMA = 3
 
@@ -38,10 +40,11 @@ suspend fun Application.runMigrations(onProgressTitle: (Int) -> Unit = {}): Migr
             newDataSchemaId = 1
             didWork = true
         }
-        if (newDataSchemaId < 2) {
+        if (newDataSchemaId < 2 || oversizedRepairMarker.exists()) {
             onProgressTitle(com.philkes.notallyx.R.string.migration_splitting_notes)
             splitOversizedNotes()
-            newDataSchemaId = 2
+            oversizedRepairMarker.delete()
+            newDataSchemaId = maxOf(newDataSchemaId, 2)
             didWork = true
         }
         if (newDataSchemaId < 3) {
@@ -96,39 +99,31 @@ suspend fun Application.splitOversizedNotes() {
     var affected = 0
     var repaired = 0
     ids.forEach { id ->
-        val original =
-            try {
+        db.withTransaction {
+            val original = try {
                 dao.get(id)
             } catch (e: SQLiteBlobTooBigException) {
-                // Repair the single offending row, then retry
-                log(
-                    TAG,
-                    "Note (id: $id) threw exception (${e.javaClass.simpleName}) since body is too large or corrupted to load. Repairing...",
-                    e,
-                )
-                repaired += 1
-                try {
-                    truncateBodyAndFixSpans(dao, id)
-                    dao.get(id)
-                } catch (e2: Exception) {
-                    log(TAG, "Note (id: $id) could not be repaired. Deleting...", e2)
-                    try {
-                        dao.delete(id)
-                    } catch (_: Exception) {}
-                    null
+                // Read UTF-8 bytes without a CursorWindow-sized row. Empty the body only
+                // inside this transaction to fetch metadata; any failure rolls it back.
+                val bytes = java.io.ByteArrayOutputStream()
+                while (true) {
+                    val chunk = dao.bodyChunk(id, bytes.size() + 1)
+                    if (chunk.isEmpty()) break
+                    bytes.write(chunk)
                 }
+                val body = bytes.toByteArray().decodeToString(throwOnInvalidSequence = true)
+                if (body.length <= MAX_BODY_CHAR_LENGTH) throw e
+                dao.truncateBody(id, 0)
+                val metadata = checkNotNull(dao.get(id))
+                check(metadata.type == Type.NOTE)
+                repaired++
+                metadata.copy(body = body)
+            } ?: return@withTransaction
+            if (original.type == Type.NOTE && original.body.length > MAX_BODY_CHAR_LENGTH) {
+                splitOversizedExistingNoteForMigration(original, dao)
+                affected++
             }
-        if (original == null) return@forEach
-        if (original.type != Type.NOTE) return@forEach
-        val bodyLen = original.body.length
-        if (bodyLen <= MAX_BODY_CHAR_LENGTH) return@forEach
-
-        affected += 1
-        val created = splitOversizedExistingNoteForMigration(original, dao)
-        log(
-            TAG,
-            "Note (id: ${original.id}) split into ${created+1} notes (was: $bodyLen characters).",
-        )
+        }
     }
 
     log(TAG, "Migration 2 finished. Processed $affected oversized notes. Repaired rows: $repaired")

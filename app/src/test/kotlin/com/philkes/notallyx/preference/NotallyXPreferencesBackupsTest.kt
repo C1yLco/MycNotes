@@ -5,6 +5,7 @@ import android.os.Environment
 import androidx.core.net.toUri
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
+import androidx.work.ListenableWorker.Result as WorkResult
 import com.philkes.notallyx.data.NotallyDatabase
 import com.philkes.notallyx.data.ShadowContextImplMedia
 import com.philkes.notallyx.data.model.BaseNote
@@ -16,19 +17,24 @@ import com.philkes.notallyx.presentation.viewmodel.preference.NotallyXPreference
 import com.philkes.notallyx.presentation.viewmodel.preference.PeriodicBackup
 import com.philkes.notallyx.test.FakeAndroidKeyStore
 import com.philkes.notallyx.utils.SUBFOLDER_BACKUPS
+import com.philkes.notallyx.utils.backup.BackupCrypto
 import com.philkes.notallyx.utils.backup.ON_SAVE_BACKUP_FILE
 import com.philkes.notallyx.utils.backup.PERIODIC_BACKUP_FILE_PREFIX
+import com.philkes.notallyx.utils.backup.SaveBackupQueue
 import com.philkes.notallyx.utils.backup.autoBackupOnSave
 import com.philkes.notallyx.utils.backup.autoBackupOnSaveFileExists
-import com.philkes.notallyx.utils.backup.BackupCrypto
 import com.philkes.notallyx.utils.backup.createBackup
 import com.philkes.notallyx.utils.backup.deleteModifiedNoteBackup
 import com.philkes.notallyx.utils.backup.modifiedNoteBackupExists
+import com.philkes.notallyx.utils.backup.periodicFailure
 import com.philkes.notallyx.utils.getDocumentFolder
 import com.philkes.notallyx.utils.getExternalBackupsDirectory
 import java.io.File
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.cancelChildren
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.After
 import org.junit.Before
@@ -341,5 +347,57 @@ class NotallyXPreferencesBackupsTest {
                 } ?: emptyList()
             assertThat(unreadableFiles).isEmpty()
         }
+    }
+
+    @Test
+    fun periodicFailuresRetryOnlyTransientErrorsWithinBudget() {
+        assertThat(periodicFailure(java.io.IOException(), 0)).isEqualTo(WorkResult.retry())
+        assertThat(periodicFailure(java.io.IOException(), 3)).isEqualTo(WorkResult.failure())
+        assertThat(periodicFailure(SecurityException(), 0)).isEqualTo(WorkResult.failure())
+    }
+
+    @Test
+    fun editsDuringBackupProduceOnlyOneFollowUp() = runBlocking {
+        val started = CompletableDeferred<Unit>()
+        val resume = CompletableDeferred<Unit>()
+        val done = CompletableDeferred<Unit>()
+        var writes = 0
+        val queue = SaveBackupQueue(this) {
+            if (++writes == 1) {
+                started.complete(Unit)
+                resume.await()
+            } else done.complete(Unit)
+        }
+        try {
+            withTimeout(5000) {
+                queue.request(application)
+                started.await()
+                repeat(100) { queue.request(application) }
+                resume.complete(Unit)
+                done.await()
+                assertThat(writes).isEqualTo(2)
+                Unit
+            }
+        } finally {
+            coroutineContext.cancelChildren()
+        }
+    }
+
+    @Test
+    fun reminderAloneKeepsNoteAndNoOpSavePreservesTime() = runBlocking {
+        val db = createFileDatabase()
+        val reminder = com.philkes.notallyx.data.model.Reminder(1L, java.util.Date(1000), null)
+        val note = createSampleNote("", "").copy(reminders = listOf(reminder), modifiedTimestamp = 123L)
+        val id = db.getBaseNoteDao().insert(note)
+        val model = com.philkes.notallyx.presentation.viewmodel.edit.NoteModel(application, preferences)
+        model.setState(id)
+        assertThat(model.isEmpty()).isFalse()
+        assertThat(model.isModified()).isFalse()
+        model.saveNote(false)
+        assertThat(db.getBaseNoteDao().get(id)?.modifiedTimestamp).isEqualTo(123L)
+        model.title = "edited"
+        model.saveNote(false)
+        assertThat(model.modifiedTimestamp).isGreaterThan(123L)
+        Unit
     }
 }

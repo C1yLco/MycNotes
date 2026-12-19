@@ -40,10 +40,10 @@ import com.philkes.notallyx.utils.FileError
 import com.philkes.notallyx.utils.backup.checkBackupOnSave
 import com.philkes.notallyx.utils.backup.importAudio
 import com.philkes.notallyx.utils.backup.importFile
-import com.philkes.notallyx.utils.changehistory.ChangeHistory
-import com.philkes.notallyx.utils.changehistory.EditTextHistoryTarget
 import com.philkes.notallyx.utils.cancelPinAndReminders
 import com.philkes.notallyx.utils.cancelReminder
+import com.philkes.notallyx.utils.changehistory.ChangeHistory
+import com.philkes.notallyx.utils.changehistory.EditTextHistoryTarget
 import com.philkes.notallyx.utils.deleteAttachments
 import com.philkes.notallyx.utils.getCurrentAudioDirectory
 import com.philkes.notallyx.utils.getCurrentFilesDirectory
@@ -349,7 +349,9 @@ open class NoteModel(
     private val saveMutex = Mutex()
 
     suspend fun saveNote(checkBackupOnSave: Boolean = true): Long = saveMutex.withLock {
-        val note = getBaseNote().deepCopy()
+        val snapshot = getBaseNote().deepCopy()
+        if (hasChanges(snapshot)) modifiedTimestamp = System.currentTimeMillis()
+        val note = snapshot.copy(modifiedTimestamp = modifiedTimestamp)
         return@withLock withContext(Dispatchers.IO) {
             val dao = baseNoteDao ?: throw DatabaseNotConnectedException()
             val previousReminders = originalNote?.reminders.orEmpty()
@@ -408,17 +410,23 @@ open class NoteModel(
     fun isEmpty(): Boolean {
         return title.isEmpty() &&
             body.isEmpty() &&
-            items.none { item -> item.body.isNotEmpty() || item.taskReminder != null } &&
+            reminders.value.none { !it.isTaskReminder } &&
+            items.none { item ->
+                item.body.isNotEmpty() || item.taskReminder != null ||
+                    item.children.any { it.body.isNotEmpty() || it.taskReminder != null }
+            } &&
             files.value.isEmpty() &&
             images.value.isEmpty() &&
             audios.value.isEmpty()
     }
 
-    fun isModified(): Boolean {
+    fun isModified(): Boolean = hasChanges(getBaseNote())
+
+    private fun hasChanges(snapshot: BaseNote): Boolean {
         val original = originalNote ?: return true
         fun BaseNote.withoutVisibleReminders() =
             copy(reminders = reminders.map { it.copy(isNotificationVisible = false) })
-        return getBaseNote().withoutVisibleReminders() != original.withoutVisibleReminders()
+        return snapshot.withoutVisibleReminders() != original.withoutVisibleReminders()
     }
 
     private suspend fun updateImages() {

@@ -9,6 +9,6 @@ class AutoBackupWorker(private val context: Context, params: WorkerParameters) :
     CoroutineWorker(context, params) {
 
     override suspend fun doWork(): Result {
-        return (context.applicationContext as ContextWrapper).createBackup()
+        return (context.applicationContext as ContextWrapper).createBackup(runAttemptCount)
     }
 }
