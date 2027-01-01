@@ -1,6 +1,6 @@
 # 上游更新与安全检查
 
-MycNotes 每周一北京时间 10:23 检查 [Crustack/NotallyX 的 main 分支](https://github.com/Crustack/NotallyX/tree/main)。也可以在 GitHub 的 **Actions → Upstream sync → Run workflow** 中选择 `main` 手动运行。工作流和脚本需要先进入 MycNotes 的 `main`，并在仓库设置中启用 Actions。
+MycNotes 不再定时检查 [Crustack/NotallyX 的 main 分支](https://github.com/Crustack/NotallyX/tree/main)。需要检查时，在 GitHub 的 **Actions → Upstream sync → Run workflow** 中选择 `main` 手动运行。工作流和脚本需要先进入 MycNotes 的 `main`，并在仓库设置中启用 Actions。
 
 ## 同步和审查
 
@@ -20,6 +20,6 @@ MycNotes 每周一北京时间 10:23 检查 [Crustack/NotallyX 的 main 分支](
 
 ## 依赖更新与漏洞检查
 
-Dependabot 每周检查 Gradle 和 GitHub Actions 的版本更新。维护者可在仓库的 **Settings → Advanced Security** 确认已启用 Dependency graph、Dependabot alerts 和 Dependabot security updates。安全更新由 GitHub 根据漏洞告警触发，与每周版本更新分开。
+Dependabot 每周检查 Gradle 和 GitHub Actions 的版本更新。维护者可在仓库的 **Settings → Advanced Security** 确认已启用 Dependency graph、Dependabot alerts 和 Dependabot security updates。安全更新由 GitHub 根据漏洞告警触发，与手动上游检查分开。
 
 GitHub Dependency Review 会尝试检查依赖图识别的新增依赖和已知漏洞。结果仅供参考，发现问题或遇到 API 拒绝访问时均不会阻止 PR。依赖图关闭时，请在审查时手动核对依赖变更。
